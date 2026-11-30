@@ -479,8 +479,10 @@ impl World {
     }
 
     /// Replaces the content tables from a fresh snapshot and leaves every live table
-    /// (`room_state`, active monsters, sessions, gangs, books, ownership) as it is. The
-    /// special rooms are checked again; on failure nothing is replaced.
+    /// (`room_state`, active monsters, sessions, gangs, books, ownership) as it is, but for
+    /// what a known monster's edit changed in its monsters in play
+    /// ([`crate::monsters::active::refresh_from_known`]). The special rooms are checked
+    /// again; on failure nothing is replaced.
     pub fn reload_content(&mut self, snapshot: &WorldSnapshot) -> Result<(), WorldError> {
         if snapshot.rooms.is_empty() {
             return Err(WorldError::NoRooms);
@@ -510,8 +512,8 @@ impl World {
             .collect();
         let active: BTreeMap<ItemNo, u16> =
             self.items.iter().map(|(&n, i)| (n, i.active)).collect();
-        let alive: BTreeMap<MonsterNo, (u16, i64)> = self
-            .monsters
+        let known = std::mem::take(&mut self.monsters);
+        let alive: BTreeMap<MonsterNo, (u16, i64)> = known
             .iter()
             .map(|(&n, m)| (n, (m.curalive, m.killed_at)))
             .collect();
@@ -542,6 +544,9 @@ impl World {
                 m.killed_at = killed;
             }
         }
+        // The monsters in play copied their known monsters when they were made: each takes
+        // what an edit to its known monster changed (and is written).
+        crate::monsters::active::refresh_from_known(self, &known);
         // A room new to the content gets a fresh live record; stale ones are kept so a
         // room taken out of the content and put back keeps its floor.
         for r in &snapshot.rooms {

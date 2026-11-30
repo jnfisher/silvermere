@@ -1,6 +1,7 @@
 //! `POST /v1/reload-world`: re-read the static world tables from the database into the
 //! running engine. The engine swaps them between two events (`World::reload_content`) and
-//! leaves players, room state, active monsters, gangs and books alone.
+//! leaves players, room state, active monsters, gangs and books alone, but for what an edit to
+//! a known monster changed in its monsters in play (`refresh_from_known`).
 
 use std::time::Instant;
 
