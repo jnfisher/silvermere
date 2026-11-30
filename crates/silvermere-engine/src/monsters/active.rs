@@ -635,6 +635,103 @@ pub fn delete_active_record(world: &mut World, n: ActiveMonsterId) {
     world.active_monsters.numbers.give_back(n);
 }
 
+/// The monsters in play brought up to date with their known monsters' edits, at a content
+/// reload (`World::reload_content`). A monster copies its known monster's name, level,
+/// armour, experience, hit points and the rest when it is made ([`super::generate`]), and
+/// shows and fights from that copy from then on, so a monster already in play (a
+/// shopkeeper who never dies, say) would keep its old name and numbers until it died and
+/// came back.
+///
+/// For each known monster whose record changed between `old` and the world's monsters now,
+/// each of its monsters in play takes the members the edit changed, and only those: what
+/// play changed in the others stays. A name one of the known monster's random names gave it
+/// is kept (only a monster with the old known name is renamed). Hit points and energy follow
+/// a changed maximum: one at its maximum goes to the new one, one below it stays, at most the
+/// new maximum. Each monster changed is written. Daydream's publishing makes the same change
+/// to the rows it writes (`daydream_store::actives`). Returns how many changed.
+pub fn refresh_from_known(
+    world: &mut World,
+    old: &BTreeMap<MonsterNo, silvermere_types::records::KnownMonster>,
+) -> usize {
+    let edited: BTreeMap<MonsterNo, (&silvermere_types::records::KnownMonster, _)> = old
+        .iter()
+        .filter_map(|(n, was)| {
+            let now = world.monsters.get(n)?;
+            (now != was).then(|| (*n, (was, now.clone())))
+        })
+        .collect();
+    if edited.is_empty() {
+        return 0;
+    }
+    let mut changed = Vec::new();
+    for m in world.active_monsters.values_mut() {
+        let Some((was, now)) = edited.get(&m.knownnum) else {
+            continue;
+        };
+        let before = m.clone();
+        refresh_one(m, was, now);
+        if *m != before {
+            changed.push(m.number);
+        }
+    }
+    for &n in &changed {
+        save_active_monster(world, n);
+    }
+    changed.len()
+}
+
+/// One monster in play, from its known monster as it `was` and is `now`.
+fn refresh_one(
+    m: &mut ActiveMonster,
+    was: &silvermere_types::records::KnownMonster,
+    now: &silvermere_types::records::KnownMonster,
+) {
+    macro_rules! follow {
+        ($($a:ident <- $k:ident),* $(,)?) => {
+            $(if was.$k != now.$k {
+                m.$a = now.$k.clone();
+            })*
+        };
+    }
+    follow!(
+        level <- level,
+        exp <- exp,
+        ac <- ac,
+        dr <- dr,
+        alignment <- alignment,
+        followpct <- followpct,
+        montype <- montype,
+        grouprole <- grouprole,
+        hpregen <- hpregen,
+        weapon <- weapon,
+        wornitem <- wornitem,
+    );
+    // the name, unless the monster has one of its random names
+    if was.name != now.name && m.name == was.name {
+        m.name = now.name.clone();
+    }
+    // a maximum, and the current value that follows it
+    if was.maxhp != now.maxhp {
+        let new_max = now.maxhp;
+        m.hp = if m.hp >= m.maxhp {
+            new_max
+        } else {
+            m.hp.min(new_max)
+        };
+        m.maxhp = new_max;
+    }
+    if was.energy != now.energy {
+        let new_max = now.energy as i16;
+        let full = i32::from(m.energy) >= i32::from(m.maxenergy);
+        m.energy = if full {
+            now.energy
+        } else {
+            m.energy.min(now.energy)
+        };
+        m.maxenergy = new_max;
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
