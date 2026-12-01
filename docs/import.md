@@ -230,7 +230,8 @@ included. Stop the BBS first (or copy the files from a clean shutdown).
   systems.
 - **Btrieve features of a live file.** The reader handles v5 and v6 files with records (the
   v6 ones through the page allocation table and the active FCR copy, tested on Worldgroup's
-  own `GALTELA.DAT` and `WGSMENU2.DAT`, `tests/btrieve_fixtures.rs`). These are refused, naming
+  own `GALTELA.DAT` and `WGSMENU2.DAT`, `tests/btrieve_fixtures.rs`; past the 30th PAT pair
+  Btrieve 6.15 leaves a 4096-byte gap, which the reader skips, as Daydream's does). These are refused, naming
   the file, before anything is written:
 
   | Found | Error |
