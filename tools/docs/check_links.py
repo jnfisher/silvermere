@@ -56,21 +56,33 @@ def main():
     for md in files():
         rel = md.relative_to(ROOT)
         fence = None
+        continued = None  # (first line, text so far) of a `\`-continued command
         for n, line in enumerate(md.read_text(encoding="utf-8").splitlines(), 1):
             m = FENCE.match(line)
             if m:
                 fence = None if fence is not None else m.group(1)
+                continued = None
                 continue
             if fence is not None:
-                if fence == "bash" and line.startswith("silvermere "):
-                    words = shlex.split(line.split("#")[0])[1:]
-                    sub = [w for w in words if not w.startswith("-")][:1]
-                    key = tuple(sub)
-                    if sub and key not in checked_cmds:
-                        checked_cmds.add(key)
-                        r = subprocess.run([exe, *sub, "--help"], capture_output=True)
-                        if r.returncode != 0:
-                            errors.append(f"{rel}:{n}: `silvermere {sub[0]} --help` failed")
+                if fence != "bash":
+                    continue
+                if continued is not None:
+                    start, text = continued
+                    line, n, continued = text + line.lstrip(), start, None
+                elif not line.startswith("silvermere "):
+                    continue
+                # a long example may wrap with a trailing backslash; join it first
+                if line.rstrip().endswith("\\"):
+                    continued = (n, line.rstrip()[:-1] + " ")
+                    continue
+                words = shlex.split(line.split("#")[0])[1:]
+                sub = [w for w in words if not w.startswith("-")][:1]
+                key = tuple(sub)
+                if sub and key not in checked_cmds:
+                    checked_cmds.add(key)
+                    r = subprocess.run([exe, *sub, "--help"], capture_output=True)
+                    if r.returncode != 0:
+                        errors.append(f"{rel}:{n}: `silvermere {sub[0]} --help` failed")
                 continue
             if "TODO(T-" in line:
                 continue
