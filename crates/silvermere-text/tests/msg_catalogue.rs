@@ -31,7 +31,7 @@ const CAPTURED_GREETING: &[u8] =
 // SHA-256 of the generated document, so a hand edit is noticed. Regenerate it with
 // tools/msgconv/README.md and update this.
 const SHA_CONFIG_DEFAULTS: &str =
-    "dbea3f6a864604e06e1004d8f7bf43bd71594ab66df7165bf794c80f241a3a52";
+    "0932f63e1c97bcce3dd1265a9c5c33ce317c9bf09f9a9d379dc0c69361473cf2";
 
 fn crate_dir() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
