@@ -439,9 +439,17 @@ mod tests {
     fn it_never_sees_the_database_url_or_password() {
         // a value only one variable holds stands for the password (setting a variable here
         // would race the other tests)
+        // The name is interpolated into a `grep -E` pattern below, so only a shell name is
+        // safe there.
+        fn is_shell_name(k: &str) -> bool {
+            let mut bytes = k.bytes();
+            matches!(bytes.next(), Some(b) if b.is_ascii_alphabetic() || b == b'_')
+                && bytes.all(|b| b.is_ascii_alphanumeric() || b == b'_')
+        }
         let vars: Vec<(String, String)> = std::env::vars().collect();
         let Some((secret_var, secret)) = vars.iter().find(|(k, v)| {
-            v.len() >= 12
+            is_shell_name(k.as_str())
+                && v.len() >= 12
                 && !v.contains(['"', '\'', '\\', '$', '`'])
                 && vars
                     .iter()
@@ -451,7 +459,7 @@ mod tests {
         };
         // the names that matter on one line, then the count of lines holding the secret
         let script = format!(
-            r#"env | cut -d= -f1 | grep -E "^(PATH|{secret_var}|SILVERMERE_.*|PGPASSWORD|DATABASE_URL)$" | tr "\n" " "; echo; env | grep -cF -- "{secret}" || true"#
+            r#"env | cut -d= -f1 | grep -E "^[A-Za-z_][A-Za-z0-9_]*$" | grep -E "^(PATH|{secret_var}|SILVERMERE_.*|PGPASSWORD|DATABASE_URL)$" | tr "\n" " "; echo; env | grep -cF -- "{secret}" || true"#
         );
         let out = sh(
             &script,
