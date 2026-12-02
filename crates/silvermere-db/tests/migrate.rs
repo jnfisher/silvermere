@@ -3,7 +3,13 @@
 
 use crate::common;
 
-use silvermere_db::{Db, Dialect, TestDb};
+use silvermere_db::{Db, Dialect, TestDb, WorldImport, world_import};
+use silvermere_types::flags::RoomFlags;
+use silvermere_types::ids::{RoomId, RoomKey};
+use sqlx::migrate::Migrator;
+
+// the first release shipped migrations 0001 and 0002: the oldest openable base.
+const OLDEST_SUPPORTED: i64 = 2;
 
 #[tokio::test]
 async fn migrations_apply_and_are_idempotent() {
@@ -15,6 +21,88 @@ async fn migrations_apply_and_are_idempotent() {
     assert_eq!(dialect, Dialect::from_url(test.url()).unwrap());
     assert_eq!(test.rooms().all().await.unwrap(), vec![]);
     assert_eq!(test.characters().count().await.unwrap(), 0);
+    test.close().await;
+}
+
+#[tokio::test]
+async fn a_first_release_database_upgrades_and_keeps_its_players() {
+    let test = TestDb::from_env_unmigrated().await.unwrap();
+
+    // the schema the first release shipped
+    let full = test.dialect().migrator();
+    let base: Vec<_> = full
+        .iter()
+        .filter(|m| m.version <= OLDEST_SUPPORTED)
+        .cloned()
+        .collect();
+    assert_eq!(base.len(), 2, "the first release shipped 0001 and 0002");
+    Migrator::with_migrations(base)
+        .run(&test.pool())
+        .await
+        .unwrap();
+
+    // the rows that release held
+    sqlx::raw_sql(include_str!("fixtures/v0_1_0.sql"))
+        .execute(&test.pool())
+        .await
+        .unwrap();
+
+    // every migration since, as a start applies them
+    test.migrate().await.unwrap();
+
+    // what the server reads afterwards: every row the fixture loaded
+    let account = test.accounts().by_username("Mira").await.unwrap().unwrap();
+    assert_eq!(account.account.roles, vec!["player".to_owned()]);
+    assert_eq!(
+        world_import::state(&test).await.unwrap(),
+        WorldImport::Finished
+    );
+
+    let row = test
+        .characters()
+        .by_account(account.id)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(row.account, account.id);
+    assert_eq!(row.character.userid, "Mira");
+    assert_eq!(row.character.firstname, "Mirabel");
+    assert_eq!(row.character.level, 7);
+    assert_eq!(row.character.version, 22);
+    // its child rows
+    assert_eq!(row.character.spells[0].0, 1);
+    assert_eq!(row.character.spellvals[0], 5);
+    assert_eq!(row.character.spellrnds[0], 3);
+    assert_eq!(row.character.items[0].0, 1);
+    assert_eq!(row.character.itemuses[0], 4);
+    assert_eq!(row.character.keys[0].0, 1);
+    assert_eq!(row.character.keyuses[0], 4);
+    assert_eq!(row.character.worn[0].0, 1);
+    assert_eq!(row.character.wornuses[0], 4);
+    assert_eq!(row.character.spellbook[0].0, 1);
+    assert_eq!(row.character.trailmaps[0].0, 1);
+    assert_eq!(row.character.trailrooms[0].0, 2140);
+    assert_eq!(row.character.abils[0].0.code(), 1);
+    assert_eq!(row.character.abils[0].1, 3);
+
+    // the room, its state and its child rows
+    let room = test
+        .rooms()
+        .get(RoomKey::new(1, 2140))
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(room.name, "The Old Road");
+    assert_eq!(room.owner, "Mira");
+    assert_eq!(room.coins.copper, 17);
+    assert!(room.flags.contains(RoomFlags::SPECALIVE));
+    assert_eq!(room.exits[0].target, RoomId(2139));
+    assert_eq!(room.items[0].item.0, 1);
+    assert_eq!(room.items[0].uses, 4);
+    assert_eq!(room.items[0].count, 2);
+    assert_eq!(room.monsters[0].0, 1);
+    assert_eq!(room.placed[0].0, 1);
+
     test.close().await;
 }
 
