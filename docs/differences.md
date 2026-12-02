@@ -36,8 +36,7 @@ Stated here so they are not read as differences from a stock install.
 
 - **Death at -200.** `game.death_hp = -200`, the value the distribution shipped (the compiled-in
   default was -10).
-- **One character per account.** `game.characters_per_account = 1`
-  ([config.md](config.md), [defaults](../crates/silvermere-types/src/config.rs)).
+- **One character per account.** Fixed; there is no setting for it ([auth.md](auth.md)).
 - **Open signup** and a **3600 second inactive timeout** are under Changed on purpose below.
 
 ## Changed on purpose

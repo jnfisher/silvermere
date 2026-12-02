@@ -56,7 +56,6 @@ silvermere` for the service).
 |---|---|
 | `game.death_hp` | `-200` |
 | `game.inactive_secs` | `3600` (one hour idle, then the player is logged off) |
-| `game.characters_per_account` | `1` |
 | `game.open_signup` | `true` (anyone can create an account with `NEW`) |
 
 ## Example
@@ -78,7 +77,6 @@ charset  = "cp437"
 [game]
 death_hp = -200
 inactive_secs = 3600
-characters_per_account = 1
 open_signup = true
 addons = ["all"]
 
@@ -146,7 +144,7 @@ options that were dropped are in [config-defaults.md](config-defaults.md).
 
 ### [game]
 
-Defaults are the values the original distribution shipped. `inactive_secs = 3600` replaces the shipped 900. `characters_per_account` and `open_signup` are new options. Every ranged key is rejected, not clamped, when out of range. See [config-defaults.md](config-defaults.md) for ranges, sources and the options that were dropped.
+Defaults are the values the original distribution shipped. `inactive_secs = 3600` replaces the shipped 900. `open_signup` is a new option. Every ranged key is rejected, not clamped, when out of range. See [config-defaults.md](config-defaults.md) for ranges, sources and the options that were dropped.
 
 | Key | Environment variable | Default | Meaning | Original name |
 |---|---|---|---|---|
@@ -154,7 +152,6 @@ Defaults are the values the original distribution shipped. `inactive_secs = 3600
 | `game.death_hp` | `SILVERMERE_GAME__DEATH_HP` | `-200` | Hit points at which a player dies. -20000..=0. | `DEATHHP` |
 | `game.rng_seed` | `SILVERMERE_GAME__RNG_SEED` | `absent` | Seed for the game RNG (`serve --seed N`). Absent means seeded from the OS. | — |
 | `game.blank_lastname_allowed` | `SILVERMERE_GAME__BLANK_LASTNAME_ALLOWED` | `false` | Allow characters with no last name. | `BLANK_LASTNAME_ALLOWED` |
-| `game.characters_per_account` | `SILVERMERE_GAME__CHARACTERS_PER_ACCOUNT` | `1` | Characters per account (1). 1..=255. | — |
 | `game.open_signup` | `SILVERMERE_GAME__OPEN_SIGNUP` | `true` | Anyone may create an account with NEW (true). | — |
 | `game.addons` | `SILVERMERE_GAME__ADDONS` | `["all"]` | Add-on packs to load; `["all"]`. | — |
 | `game.sec_create` | `SILVERMERE_GAME__SEC_CREATE` | `5` | Seconds between monster creation. | `SECCREATE` |
@@ -239,5 +236,9 @@ The daily backup the server takes, and the command run after each backup
 | `COINSWP`, `GCOINSW` | Defined in the original but never read. No key. |
 | `SYS_RESET_ROOMS`, `SYS_DISABLE_GANGS` and the other `SYS_*_KEY` options | Became account roles instead of game settings. |
 | `SECBUFF`, `DELUSER`, `ACTIVATE`, `DEMOLVL` | Removed. See [differences.md](differences.md). |
+
+An account has one character; there is no setting for it. `game.characters_per_account` was
+removed after 1.0.7 because nothing read it. A `silvermere.toml` that still has it starts as
+before: the key is ignored.
 
 The full list, with ranges and the reason for each, is [config-defaults.md](config-defaults.md).

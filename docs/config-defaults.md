@@ -25,7 +25,7 @@ Regenerate this page with `python3 -I tools/msgconv/msgconv.py --msg WCCMMUD.MSG
 - **Shipped value**: the value in the distributed `WCCMMUD.MSG` (the game as the captures saw it).
 - **GameConfig default**: what `silvermere-types::config::GameConfig::default()` has. For `.MSG` options it is
   the shipped value (John, 2026-10-14), except `inactive_secs = 3600`; for INI options the module default.
-  `characters_per_account = 1` and `open_signup = true` are also John's. The test `crates/silvermere-text/tests/msg_catalogue.rs`
+  `open_signup = true` is also John's. The test `crates/silvermere-text/tests/msg_catalogue.rs`
   checks this column against `GameConfig::default()`.
 - **TOML key**: `[game]` in `silvermere.toml`, the snake_case of the original name unless noted.
 

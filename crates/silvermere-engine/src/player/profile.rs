@@ -5,8 +5,8 @@
 //! and [`World::evil_points`] and written through [`PersistRequest::Profile`] and
 //! [`PersistRequest::EvilPoints`].
 //!
-//! Both are keyed by account. `characters_per_account` is 1, so "the account's next
-//! character" and "the same account" coincide; if it ever grows above 1, the key must
+//! Both are keyed by account. An account has one character, so "the account's next
+//! character" and "the same account" coincide; if that ever changes, the key must
 //! become the character slot (needs John), as a per-account key no longer says which
 //! character inherits.
 //!

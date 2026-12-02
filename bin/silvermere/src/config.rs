@@ -703,6 +703,18 @@ mod tests {
         );
     }
 
+    /// #49: `game.characters_per_account` is gone; a file that still sets it, even to a value
+    /// the old range refused, loads and the key is ignored.
+    #[test]
+    fn a_settings_file_with_the_removed_characters_per_account_still_loads() {
+        for v in ["1", "2", "0"] {
+            let text = format!("[game]\ncharacters_per_account = {v}\nmax_top = 20\n");
+            let cfg = Config::check_file_text(&text).unwrap();
+            assert_eq!(cfg.game.max_top, 20);
+            assert!(!cfg.to_toml().unwrap().contains("characters_per_account"));
+        }
+    }
+
     /// T-150: a settings file from before `[backup]` existed (an upgraded install) gets the
     /// defaults: backups on, daily at 04:30, keeping 30, no command.
     #[test]
