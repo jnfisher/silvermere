@@ -26,8 +26,9 @@ fn scratch(name: &str) -> PathBuf {
     dir
 }
 
-/// The options `ImportCmd::options` gives the stock package: the package's directory,
-/// `WCCUPDAT.DAT` applied, the assets written to the operator's `<data_dir>/assets/`.
+/// The options the stock `silvermere import` builds: the package's directory,
+/// `WCCUPDAT.DAT` applied, the assets written to the operator's `<data_dir>/assets/`
+/// (`ImportCmd::options`, with `stock_package` set once the source is chosen, in `run`).
 fn stock_options(assets: PathBuf) -> ImportOptions {
     let mut opts = ImportOptions::new(stock_data::dir());
     opts.assets = Some(assets);
