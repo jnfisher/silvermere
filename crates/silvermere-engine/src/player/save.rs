@@ -2,7 +2,7 @@
 //! [`save_characters`].
 //!
 //! A save is a [`PersistRequest::Character`] on the persistence channel, keyed by account
-//! (`characters_per_account` is 1); the persistence worker upserts it. Every account may
+//! (an account has one character); the persistence worker upserts it. Every account may
 //! save: the "unpaid accounts may not save" rule (`PS_PAYING`) is not carried.
 //!
 //! # Save points

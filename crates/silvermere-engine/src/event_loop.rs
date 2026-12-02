@@ -383,8 +383,8 @@ impl GameEvent {
 /// `bin`). T-023 and later cards add the variants they save.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum PersistRequest {
-    /// Save a character record (`save_player`), keyed by account: `characters_per_account`
-    /// is 1. The worker upserts it.
+    /// Save a character record (`save_player`), keyed by account: an account has one
+    /// character. The worker upserts it.
     Character {
         account: silvermere_types::ids::AccountId,
         character: Box<silvermere_types::records::Character>,

@@ -53,7 +53,6 @@ fn print_config_defaults() {
     assert!(t.contains("inactive_secs = 3600"));
     assert!(t.contains("death_hp = -200"));
     assert!(t.contains("telnet_bind = \"0.0.0.0:2323\""));
-    assert!(t.contains("characters_per_account = 1"));
     assert!(t.contains("open_signup = true"));
 }
 

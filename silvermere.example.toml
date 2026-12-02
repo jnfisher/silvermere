@@ -43,7 +43,6 @@ inactive_secs = 3600   # 60..=32000; INACTIVE
 death_hp = -200   # -20000..=0; DEATHHP (John: -200, the module default is -10)
 # rng_seed = 1   # u64; seed of the game RNG, absent = from the OS (serve --seed N)
 blank_lastname_allowed = false
-characters_per_account = 1   # 1..=255
 open_signup = true
 addons = ["all"]   # add-on packs
 sec_create = 5

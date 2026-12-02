@@ -49,7 +49,7 @@ Everything else is read only when the server starts: restart it to apply those. 
 every key outside `[game]`, and these game options, which set up the game's timers and
 caches at startup:
 
-`game.inactive_secs`, `game.rng_seed`, `game.characters_per_account`, `game.open_signup`,
+`game.inactive_secs`, `game.rng_seed`, `game.open_signup`,
 `game.addons`, `game.sec_create`, `game.sec_oth`, `game.sec_slow`, `game.sec_med`,
 `game.sec_fast`, `game.sec_energy`, `game.cleanup.at`, `game.cleanup.tz` and
 `game.buffers.monsbuf`.

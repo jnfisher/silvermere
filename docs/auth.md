@@ -27,7 +27,7 @@ An account is loaded once at login and read from then on, as the module set a
 player's sysop flag once at entry. A role change takes effect at the
 account's next login.
 
-One account has one character (`game.characters_per_account = 1`, John 2026-10-14) and one
+One account has one character (John 2026-10-14; there is no setting for it) and one
 session at a time.
 
 ## The dialogue

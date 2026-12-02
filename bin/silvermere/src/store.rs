@@ -5,7 +5,7 @@
 //! in order, and one task works through them:
 //!
 //! - `PersistRequest::Character` goes to the persistence worker as `Write::Character`,
-//!   keyed by the account's character row (`characters_per_account` is 1); the first save
+//!   keyed by the account's character row (an account has one character); the first save
 //!   of a new character inserts the row directly, since the worker only updates
 //!   (`docs/engine/player-record.md`, "Persistence").
 //! - `DeleteCharacter` flushes the worker, then deletes the row (`delete_player`).

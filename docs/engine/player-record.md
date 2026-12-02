@@ -30,7 +30,7 @@ health probe watches. The same task answers `EngineOutput::NameCheck` from
 | `PersistRequest::Profile { account, record }` | `profile::save` | `character_profiles` |
 | `PersistRequest::EvilPoints { account, record }` | `profile::save_evil_points` | `evil_points` |
 
-All four are keyed by account: `characters_per_account` is 1. If that ever changes, the
+All four are keyed by account: an account has one character. If that ever changes, the
 profile key (account or character slot) needs a decision from John.
 
 The flush after a logoff sends the logoff's save in the same event (`Engine::flush`).

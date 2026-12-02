@@ -23,7 +23,6 @@ use crate::config::{Config, Overrides};
 pub const GAME_KEYS_AT_STARTUP: &[&str] = &[
     "game.inactive_secs",
     "game.rng_seed",
-    "game.characters_per_account",
     "game.open_signup",
     "game.addons",
     "game.sec_create",
@@ -50,7 +49,6 @@ pub fn keep_startup_values(
 ) -> silvermere_types::config::GameConfig {
     new.inactive_secs = running.inactive_secs;
     new.rng_seed = running.rng_seed;
-    new.characters_per_account = running.characters_per_account;
     new.open_signup = running.open_signup;
     new.addons = running.addons.clone();
     new.sec_create = running.sec_create;
@@ -443,7 +441,6 @@ mod startup_keys {
         let mut new = running.game.clone();
         new.inactive_secs += 1;
         new.rng_seed = Some(42);
-        new.characters_per_account += 1;
         new.open_signup = !new.open_signup;
         new.addons = vec!["none".into()];
         new.sec_create += 1;

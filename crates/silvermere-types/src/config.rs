@@ -2,8 +2,7 @@
 //!
 //! Names are the original option names in snake_case. Defaults: the values the distributed
 //! `WCCMMUD.MSG` ships for its options (John, 2026-10-14), the original's defaults for the
-//! `WCCMMUD.INI` options, and `inactive_secs = 3600`, `characters_per_account`,
-//! `open_signup` as John decided (`docs/config-defaults.md`).
+//! `WCCMMUD.INI` options, and `inactive_secs = 3600` and `open_signup` as John decided (`docs/config-defaults.md`).
 //! Ranges are the `numopt` ranges the original declares for its options.
 //! `docs/config-defaults.md` documents every option.
 
@@ -37,8 +36,6 @@ pub struct GameConfig {
     pub rng_seed: Option<u64>,
     /// `BLANK_LASTNAME_ALLOWED`.
     pub blank_lastname_allowed: bool,
-    /// Characters per account (John: 1). 1..=255.
-    pub characters_per_account: u32,
     /// Anyone may create an account with NEW (John: true).
     pub open_signup: bool,
     /// Add-on packs to load; `["all"]`.
@@ -230,7 +227,6 @@ impl Default for GameConfig {
             death_hp: -200,
             rng_seed: None,
             blank_lastname_allowed: false,
-            characters_per_account: 1,
             open_signup: true,
             addons: vec!["all".to_owned()],
             sec_create: 5,
@@ -304,12 +300,6 @@ impl GameConfig {
         }
         chk("inactive_secs", self.inactive_secs.into(), 60, 32000)?;
         chk("death_hp", self.death_hp.into(), -20000, 0)?;
-        chk(
-            "characters_per_account",
-            self.characters_per_account.into(),
-            1,
-            255,
-        )?;
         chk("sec_oth", self.sec_oth.into(), 1, 20000)?;
         chk("xtra_lvl", self.xtra_lvl.into(), 0, 16)?;
         chk("gang_exp", self.gang_exp.into(), 0, 32767)?;
