@@ -75,9 +75,10 @@ const EURMSK: u16 = 0x7F;
 const ANSILN: u16 = 25;
 
 /// Full screen on an ANSI terminal of at least 23 rows and 80 columns. A MUD client
-/// (`mud_client`: it agreed to GMCP, as Mudlet does) gets the line-mode editor: it shows the
-/// text as a scrolling log with its own input line, so it neither moves a cursor around the
-/// screen nor sends single keys.
+/// (`mud_client`: Mudlet and the like, by their GMCP `Core.Hello` name) gets the line-mode
+/// editor: it shows the text as a scrolling log with its own input line, so it neither moves a
+/// cursor around the screen nor sends single keys. Agreeing to GMCP alone is not enough:
+/// MudPlay speaks GMCP and is an ANSI terminal too.
 pub fn fits(caps: &Caps, mud_client: bool) -> bool {
     caps.ansi && caps.rows >= 23 && caps.columns >= 80 && !mud_client
 }
@@ -471,7 +472,7 @@ mod tests {
         assert!(!fits(&caps(79, 25, true), false));
         assert!(!fits(&caps(80, 22, true), false));
         assert!(!fits(&caps(80, 25, false), false));
-        // Mudlet and the like: the line-mode editor whatever the window
+        // Mudlet and the like (by their GMCP name): the line-mode editor whatever the window
         assert!(!fits(&caps(200, 60, true), true));
     }
 }

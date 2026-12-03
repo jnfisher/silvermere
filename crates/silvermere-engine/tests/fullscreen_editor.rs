@@ -761,3 +761,28 @@ fn train_stats_on_the_form() {
     assert_eq!(plr.lastname, "Stonefist");
     assert!(plain(&writes(&outs, watcher)).contains("Kraag just entered the Realm."));
 }
+
+/// Race 1, class 1, not lawful, on a session that agreed to GMCP and named itself `client`
+/// in `Core.Hello`. Whether the form came up full screen (character mode).
+fn gmcp_form_is_full_screen(client: &str) -> bool {
+    let (mut engine, rx) = new_engine();
+    let id = start(&mut engine, &rx, default_caps());
+    engine.handle(EngineInput::Gmcp { id, on: true });
+    engine.handle(EngineInput::GmcpMessage {
+        id,
+        text: format!(r#"Core.Hello {{"client":"{client}","version":"1"}}"#),
+    });
+    common::drain(&rx);
+    line(&mut engine, &rx, id, "1");
+    line(&mut engine, &rx, id, "1");
+    let outs = line(&mut engine, &rx, id, "N");
+    char_mode(&outs, id) == Some(true)
+}
+
+// Mudlet shows a scrolling log and gets the line-mode editor; MudPlay speaks GMCP but is an
+// ANSI terminal too, so it keeps the full-screen form (issue #59)
+#[test]
+fn gmcp_clients_by_name() {
+    assert!(!gmcp_form_is_full_screen("Mudlet"));
+    assert!(gmcp_form_is_full_screen("MudPlay"));
+}
