@@ -33,6 +33,7 @@ use silvermere_types::flags::{PlayerFlags, PlayerSettings, PlayerStatus2};
 use silvermere_types::ids::{ClassNo, RaceNo, SessionId};
 use silvermere_types::records::Character;
 
+use crate::gmcp::Gmcp;
 use crate::state::login::{menu_bytes, show_menu};
 use crate::state::{Input, Outcome};
 use crate::world::World;
@@ -387,7 +388,12 @@ pub fn edit_character_stats(world: &mut World, id: SessionId, newchar: bool) {
     } else {
         StatEditor::open_existing(plr, rac, blanklast)
     };
-    let mut sf = StatForm::prepare(plr, rac, cls, form::fits(&s.caps, s.gmcp.is_some()));
+    let mut sf = StatForm::prepare(
+        plr,
+        rac,
+        cls,
+        form::fits(&s.caps, s.gmcp.as_ref().is_some_and(Gmcp::scrolling_client)),
+    );
     if sf.is_full_screen() {
         s.output.push_raw(sf.background());
         sf.lock_keyboard();

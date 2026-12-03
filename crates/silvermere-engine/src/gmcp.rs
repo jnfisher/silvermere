@@ -37,6 +37,12 @@ const DIRS: [&str; 10] = ["n", "s", "e", "w", "ne", "nw", "se", "sw", "u", "d"];
 /// Room numbers per map in [`room_num`].
 pub const ROOMS_PER_MAP: u64 = 1_000_000;
 
+/// `Core.Hello` client names (lower case) of MUD clients that show the game as a scrolling
+/// log with their own input line: they neither move a cursor around the screen nor send
+/// single keys, so they get the line-mode stat editor. A client that speaks GMCP but is an
+/// ANSI terminal as well (MudPlay) is not one of them.
+const SCROLLING_CLIENTS: [&str; 5] = ["mudlet", "mushclient", "tintin++", "blightmud", "axmud"];
+
 /// One session's GMCP state; present once the client agreed to GMCP.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Gmcp {
@@ -60,6 +66,15 @@ impl Gmcp {
         let lower = package.to_ascii_lowercase();
         let module = lower.split('.').next().unwrap_or_default();
         module == "core" || supports.contains(module) || supports.contains(&lower)
+    }
+
+    /// Whether the client named itself in `Core.Hello` as one of the [`SCROLLING_CLIENTS`].
+    pub fn scrolling_client(&self) -> bool {
+        let Some(client) = &self.client else {
+            return false;
+        };
+        let name = client.split_whitespace().next().unwrap_or_default();
+        SCROLLING_CLIENTS.contains(&name.to_ascii_lowercase().as_str())
     }
 
     /// Forgets what was sent, so the next [`refresh`] sends it all again.
@@ -320,6 +335,19 @@ mod tests {
         assert!(g.wants("Char.Vitals"));
         assert!(!g.wants("Room.Info"));
         assert!(g.wants("Core.Ping"));
+    }
+
+    #[test]
+    fn scrolling_clients_by_hello_name() {
+        let hello = |client: Option<&str>| Gmcp {
+            client: client.map(str::to_owned),
+            ..Gmcp::default()
+        };
+        assert!(hello(Some("Mudlet 4.19.1")).scrolling_client());
+        assert!(hello(Some("TinTin++ 2.02")).scrolling_client());
+        // an ANSI terminal that also speaks GMCP keeps the full-screen form
+        assert!(!hello(Some("MudPlay 1.4.0")).scrolling_client());
+        assert!(!hello(None).scrolling_client());
     }
 
     #[test]

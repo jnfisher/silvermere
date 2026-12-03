@@ -44,8 +44,9 @@ Stated here so they are not read as differences from a stock install.
 - **GMCP.** Telnet clients are offered GMCP (`net.gmcp`): room data for Mudlet's mapper and
   health, mana and status for its gauges. A client that agrees also gets the direction names
   without their hidden anti-script letter, which it would otherwise show, since such clients
-  apply no backspaces, and the line-mode stat editor instead of the full-screen form, which
-  such clients cannot draw. MegaMud and plain telnet decline GMCP and see the original text. See
+  apply no backspaces. Mudlet and other scrolling-log clients, named by their GMCP
+  `Core.Hello`, also get the line-mode stat editor instead of the full-screen form, which they
+  cannot draw; a GMCP client that is an ANSI terminal too (MudPlay) keeps the form. MegaMud and plain telnet decline GMCP and see the original text. See
   [net.md](net.md#gmcp) and [clients.md](clients.md#mudlet).
 - **Character set negotiation.** Telnet clients are told the text is CP437 (telnet CHARSET,
   `net.charset_negotiation`), so Mudlet switches its encoding by itself. Clients that
