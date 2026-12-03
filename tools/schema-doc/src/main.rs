@@ -256,7 +256,8 @@ fn render(sqlite: &Schema, postgres: &Schema, sources: &[String]) -> String {
         out.push_str(&format!(
             "| [`{}`](#{}) | {} | {} |\n",
             t.name,
-            t.name.replace('_', "-"),
+            // the heading is `## text_blocks`, and GitHub keeps underscores in anchors
+            t.name,
             t.columns.len(),
             first
         ));
