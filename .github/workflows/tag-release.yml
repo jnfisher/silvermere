@@ -1,0 +1,63 @@
+name: tag-release
+
+# Tags a release once its version bump reaches main (RELEASING.md). The tag name comes from the
+# commit it lands on: `vX.Y.Z` is the `[workspace.package] version` in that commit's Cargo.toml.
+# So the tag can never sit on a commit that still carries the old version, and nobody pushes a
+# tag by hand.
+#
+# A tag pushed with GITHUB_TOKEN starts no `push` workflow, so this job starts release.yml itself
+# with a workflow_dispatch on the new tag; dispatch is the event GITHUB_TOKEN may start.
+on:
+  push:
+    branches: [main]
+    paths: [Cargo.toml]
+  # to retry after this job failed: run it on main; it does nothing when the tag already exists
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: tag-release
+  cancel-in-progress: false
+
+jobs:
+  tag:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Version from Cargo.toml
+        id: v
+        run: |
+          v="$(sed -n '/^\[workspace.package\]/,/^\[/s/^version = "\(.*\)"$/\1/p' Cargo.toml | head -n1)"
+          if ! printf '%s' "$v" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$'; then
+            echo "::error::no workspace version in Cargo.toml (got '$v')"; exit 1
+          fi
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          echo "tag=v$v" >> "$GITHUB_OUTPUT"
+      - name: Tag the commit
+        id: tag
+        env:
+          TAG: ${{ steps.v.outputs.tag }}
+          VERSION: ${{ steps.v.outputs.version }}
+        run: |
+          if git ls-remote --exit-code --tags origin "refs/tags/$TAG" > /dev/null; then
+            echo "$TAG already exists; no new release."
+            echo "created=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -a "$TAG" -m "Silvermere $VERSION" "$GITHUB_SHA"
+          git push origin "refs/tags/$TAG"
+          echo "created=true" >> "$GITHUB_OUTPUT"
+          echo "Tagged $GITHUB_SHA as $TAG" >> "$GITHUB_STEP_SUMMARY"
+      - name: Start the release
+        if: steps.tag.outputs.created == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.v.outputs.tag }}
+        run: |
+          gh workflow run release.yml --repo "$GITHUB_REPOSITORY" --ref "$TAG" -f dry_run=false
+          echo "Started release.yml on $TAG" >> "$GITHUB_STEP_SUMMARY"
