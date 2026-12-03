@@ -76,3 +76,8 @@ copy it, replace `NAME`, add it to the workspace members and to
 - Comments say why, not what. Describe behaviour, never the original's internals: no source
   file names or line numbers, no names of its functions or variables, no quoted code.
   `tools/release/wording-guard.pl` (run by CI) fails on them.
+
+## Releases
+
+A release is a version-bump pull request; merging it tags and publishes the release. See
+[RELEASING.md](RELEASING.md).

@@ -21,7 +21,25 @@ permissions:
 # unknown visibility goes to a hosted runner (fail closed: here it waits visibly instead of running
 # on the basement).
 jobs:
+  # A release tag must name the version its commit carries (RELEASING.md). 1.0.7 and 1.0.8 were
+  # first tagged on the commit before the version bump, and their binaries reported the old
+  # version; this stops such a run before it builds anything.
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tag matches Cargo.toml
+        if: github.ref_type == 'tag'
+        run: |
+          v="$(sed -n '/^\[workspace.package\]/,/^\[/s/^version = "\(.*\)"$/\1/p' Cargo.toml | head -n1)"
+          if [ "v$v" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::tag $GITHUB_REF_NAME is on a commit whose Cargo.toml says $v; tag the version-bump commit (RELEASING.md)"
+            exit 1
+          fi
+          echo "tag $GITHUB_REF_NAME matches Cargo.toml $v"
+
   binaries:
+    needs: check
     name: binary (${{ matrix.name }})
     runs-on: ${{ (matrix.name == 'universal-apple-darwin' && 'macos-latest' || matrix.name == 'x86_64-pc-windows-msvc' && 'windows-latest' || 'ubuntu-latest') }}
     timeout-minutes: 120
@@ -138,6 +156,7 @@ jobs:
   # last stage only copies files, so no emulation is needed for arm64. QEMU stays on hosted runners
   # only, so the basement host's binfmt settings are never changed.
   image:
+    needs: check
     runs-on: ubuntu-latest
     timeout-minutes: 90
     env:
