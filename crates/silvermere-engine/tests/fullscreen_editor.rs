@@ -775,8 +775,15 @@ fn gmcp_form_is_full_screen(client: &str) -> bool {
     common::drain(&rx);
     line(&mut engine, &rx, id, "1");
     line(&mut engine, &rx, id, "1");
-    let outs = line(&mut engine, &rx, id, "N");
-    char_mode(&outs, id) == Some(true)
+    line(&mut engine, &rx, id, "N");
+    let s = engine.world.session(id).unwrap();
+    s.editor
+        .as_ref()
+        .unwrap()
+        .form
+        .as_ref()
+        .unwrap()
+        .is_full_screen()
 }
 
 // Mudlet shows a scrolling log and gets the line-mode editor; MudPlay speaks GMCP but is an
