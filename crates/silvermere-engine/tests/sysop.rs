@@ -1206,9 +1206,11 @@ mod sysop {
         assert!(!h.engine.world.sysop.reports.contains_key(&s));
         // a second report asks the store again
         let from = h.type_line(s, "sysop report users");
-        assert!(h.log[from..]
-            .iter()
-            .any(|o| matches!(o, EngineOutput::Roster { .. })));
+        assert!(
+            h.log[from..]
+                .iter()
+                .any(|o| matches!(o, EngineOutput::Roster { .. }))
+        );
     }
 
     // a failure that arrives after the report was interrupted changes nothing

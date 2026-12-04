@@ -676,7 +676,11 @@ fn failed_name_check_after_validation_changes_nothing() {
     assert_eq!(state(&engine, id), SessionState::Playing);
     let outs = name_failed(&mut engine, &rx, id);
     assert_eq!(state(&engine, id), SessionState::Playing);
-    assert!(writes(&outs, id).is_empty(), "{:?}", plain(&writes(&outs, id)));
+    assert!(
+        writes(&outs, id).is_empty(),
+        "{:?}",
+        plain(&writes(&outs, id))
+    );
 }
 
 // the field and SAVE: a blank last name is refused

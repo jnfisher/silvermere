@@ -766,10 +766,9 @@ mod gang {
                 "The character records could not be read. Please try again.\n"
             );
             assert!(
-                !h.log[from..].iter().any(|o| matches!(
-                    o,
-                    EngineOutput::Persist(PersistRequest::Character { .. })
-                )),
+                !h.log[from..]
+                    .iter()
+                    .any(|o| matches!(o, EngineOutput::Persist(PersistRequest::Character { .. }))),
                 "{cmd}: a failed read changes no record"
             );
             // the retry works
@@ -781,10 +780,9 @@ mod gang {
                 gangs::on_query_answer(w, bob, q, GangAnswer::Offline(Some((account, Box::new(d)))))
             });
             assert!(
-                h.log[from..].iter().any(|o| matches!(
-                    o,
-                    EngineOutput::Persist(PersistRequest::Character { .. })
-                )),
+                h.log[from..]
+                    .iter()
+                    .any(|o| matches!(o, EngineOutput::Persist(PersistRequest::Character { .. }))),
                 "{cmd}: the retry saves the record"
             );
             h.store_caught_up();
@@ -799,10 +797,7 @@ mod gang {
         h.w().gangs.get_mut("WOLVES").unwrap().members = 3;
         let from = h.log.len();
         let _ = h.line(bob, "gb");
-        assert_eq!(
-            h.w().session(bob).unwrap().state,
-            SessionState::Listing
-        );
+        assert_eq!(h.w().session(bob).unwrap().state, SessionState::Listing);
         assert!(
             h.w()
                 .session(bob)
@@ -812,7 +807,12 @@ mod gang {
                 .contains(SessionFlags::GANGLIST)
         );
         let q = h.queries(from)[0].1.clone();
-        assert_eq!(q, GangQuery::Members { gang: "Wolves".into() });
+        assert_eq!(
+            q,
+            GangQuery::Members {
+                gang: "Wolves".into()
+            }
+        );
         let q2 = q.clone();
         assert_eq!(
             h.answer(bob, move |w| gangs::on_query_answer(
@@ -823,10 +823,7 @@ mod gang {
             )),
             "The character records could not be read. Please try again.\n"
         );
-        assert_eq!(
-            h.w().session(bob).unwrap().state,
-            SessionState::Playing
-        );
+        assert_eq!(h.w().session(bob).unwrap().state, SessionState::Playing);
         assert!(
             !h.w()
                 .session(bob)
@@ -838,10 +835,7 @@ mod gang {
         // a new list asks the store again
         let from = h.log.len();
         let _ = h.line(bob, "gb");
-        assert_eq!(
-            h.w().session(bob).unwrap().state,
-            SessionState::Listing
-        );
+        assert_eq!(h.w().session(bob).unwrap().state, SessionState::Listing);
         assert_eq!(h.queries(from).len(), 1);
     }
 
