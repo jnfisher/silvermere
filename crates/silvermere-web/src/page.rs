@@ -135,6 +135,34 @@ pub fn console(c: &Chrome<'_>, csrf: &str, notices: &[String]) -> String {
       </div>
       <ul class="feed" id="feed"></ul>
     </section>
+    <section class="panel" id="mods-panel">
+      <h2>Mods <span class="count" id="mods-count"></span></h2>
+      <p class="meta">A Nightmare Redux mod: the <code>.mdb</code>, or the <code>.zip</code> it was posted as. It is previewed first; applying it backs the database up, writes it and reloads the game, and puts it all back if the reload fails.</p>
+      <form class="inline mod-form" id="mod-form">
+        <input type="file" id="mod-file" accept=".mdb,.zip" required>
+        <label>Records it already has <select id="mod-existing"><option value="update" selected>replace them</option><option value="skip">keep ours</option></select></label>
+        <label>Only <input id="mod-only" placeholder="all tables, or spells,items" autocomplete="off" size="18"></label>
+        <button type="submit">Preview</button>
+      </form>
+      <div class="mod-report" id="mod-report" hidden>
+        <h3 id="mod-title"></h3>
+        <p class="meta" id="mod-meta"></p>
+        <p class="banner warn" id="mod-error" hidden></p>
+        <div id="mod-packs"></div>
+        <ul class="list" id="mod-steps"></ul>
+        <div class="table"><table id="mod-counts"><thead><tr><th>Table</th><th>Added</th><th>Updated</th><th>Unchanged</th><th>Skipped</th></tr></thead><tbody></tbody></table></div>
+        <ul class="list warnings" id="mod-warnings"></ul>
+        <details id="mod-changes-box"><summary>Every change <span class="count" id="mod-nchanges"></span></summary><ul class="changes" id="mod-changes"></ul></details>
+        <details id="mod-readme-box" hidden><summary>Readme</summary><pre class="readme" id="mod-readme"></pre></details>
+        <div class="buttons">
+          <button type="button" class="danger" id="mod-apply" hidden>Apply…</button>
+          <button type="button" id="mod-undo" hidden>Undo…</button>
+          <button type="button" class="link" id="mod-close">Close</button>
+        </div>
+      </div>
+      <ul class="list" id="mods"></ul>
+      <p class="hint" id="no-mods">No mod has been applied.</p>
+    </section>
   </div>
   <div class="col side">
     <section class="panel" id="detail" hidden>

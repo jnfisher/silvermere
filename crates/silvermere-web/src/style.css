@@ -249,3 +249,22 @@ dialog label { display: grid; gap: 0.25rem; margin: 0.6rem 0; }
   .statusbar .buttons { margin-left: 0; }
   .drawer .drawer-head .hint { display: none; }
 }
+
+/* the console's mods panel */
+.mod-form { display: flex; flex-wrap: wrap; gap: 0.4rem 0.8rem; align-items: center; }
+.mod-report { border-top: 1px solid var(--line); margin-top: 0.7rem; padding-top: 0.2rem; }
+.mod-report h3 { font-size: 0.98rem; margin: 0.5rem 0 0.2rem; }
+.mod-report .banner { margin: 0.4rem 0; }
+.mod-report fieldset.packs { border: 1px solid var(--line); border-radius: 6px; margin: 0.5rem 0; padding: 0.3rem 0.7rem 0.6rem; display: flex; flex-direction: column; gap: 0.2rem; font-size: 0.9rem; }
+.mod-report fieldset.packs button { align-self: flex-start; margin-top: 0.3rem; }
+.mod-report table { margin: 0.5rem 0; }
+.mod-report details { margin: 0.5rem 0; }
+.mod-report summary { cursor: pointer; }
+.list li.warn, .warnings li { color: var(--warn); }
+.changes { list-style: none; margin: 0.3rem 0; padding: 0; max-height: 24rem; overflow-y: auto; font-size: 0.86rem; }
+.changes > li { padding: 0.2rem 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+.changes > li > b { text-transform: capitalize; }
+.changes > li.added > b { color: var(--ok); }
+.changes > li.updated > b { color: var(--warn); }
+.changes ul { margin: 0.15rem 0 0.1rem 1.2rem; padding: 0; color: var(--muted); font-family: var(--mono, monospace); font-size: 0.82rem; }
+.readme { max-height: 20rem; overflow: auto; white-space: pre-wrap; font-size: 0.82rem; }
