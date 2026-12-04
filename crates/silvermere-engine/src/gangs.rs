@@ -20,8 +20,8 @@
 
 use silvermere_rules::abilities::item_ability_value;
 use silvermere_text::Msg;
-use silvermere_types::enums::DebugLevel;
-use silvermere_types::flags::{GangFlags, PlayerFlags};
+use silvermere_types::enums::{DebugLevel, SessionState};
+use silvermere_types::flags::{GangFlags, PlayerFlags, SessionFlags};
 use silvermere_types::ids::{AccountId, ActiveMonsterId, SessionId, ShopNo};
 use silvermere_types::records::{BankBook, Character, Gang, Shop};
 use silvermere_types::sizes::NSHOPITEMS;
@@ -418,6 +418,8 @@ pub enum GangAnswer {
     Members(Vec<Character>),
     /// For [`GangQuery::Offline`]: the character and its account, if found.
     Offline(Option<(AccountId, Box<Character>)>),
+    /// The store could not answer the query.
+    Failed(String),
 }
 
 /// The store lookup of the character named `name` for `op`.
@@ -442,6 +444,21 @@ pub fn on_query_answer(world: &mut World, id: SessionId, query: GangQuery, answe
         }
         (GangQuery::Offline { name, gang, op }, GangAnswer::Offline(found)) => {
             offline_edit(world, id, &name, &gang, op, found);
+        }
+        // the store could not read: the error and the prompt, nothing changed
+        (GangQuery::Members { .. }, GangAnswer::Failed(_)) => {
+            if let Some(s) = world.session_mut(id) {
+                s.output.push(Msg::StoreReadFailed);
+                s.ust.flags.remove(SessionFlags::GANGLIST);
+                s.state = SessionState::Playing;
+                s.push_prompt();
+            }
+        }
+        (GangQuery::Offline { .. }, GangAnswer::Failed(_)) => {
+            if let Some(s) = world.session_mut(id) {
+                s.output.push(Msg::StoreReadFailed);
+                s.push_prompt();
+            }
         }
         _ => {}
     }

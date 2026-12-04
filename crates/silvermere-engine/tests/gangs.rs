@@ -731,6 +731,114 @@ mod gang {
         );
     }
 
+    // a failed offline lookup: the error and the prompt, nothing changed, and the retry
+    // works
+    #[test]
+    fn a_failed_offline_query_answers_and_changes_nothing() {
+        let mut h = Harness::new();
+        let (bob, _ann) = wolves(&mut h);
+        let account = AccountId(77);
+        let dan = stored("Dan", "Wolves", 10, PlayerFlags::empty());
+        for (cmd, op) in [
+            ("promote dan", OfflineOp::Promote),
+            ("demote dan", OfflineOp::Demote),
+            ("uninvite member dan", OfflineOp::Uninvite),
+        ] {
+            let from = h.log.len();
+            assert_eq!(h.line(bob, cmd), "");
+            let q = h.queries(from)[0].1.clone();
+            assert_eq!(
+                q,
+                GangQuery::Offline {
+                    name: "dan".into(),
+                    gang: "Wolves".into(),
+                    op
+                }
+            );
+            let q2 = q.clone();
+            assert_eq!(
+                h.answer(bob, move |w| gangs::on_query_answer(
+                    w,
+                    bob,
+                    q2,
+                    GangAnswer::Failed("down".into())
+                )),
+                "The character records could not be read. Please try again.\n"
+            );
+            assert!(
+                !h.log[from..]
+                    .iter()
+                    .any(|o| matches!(o, EngineOutput::Persist(PersistRequest::Character { .. }))),
+                "{cmd}: a failed read changes no record"
+            );
+            // the retry works
+            let from = h.log.len();
+            assert_eq!(h.line(bob, cmd), "");
+            let q = h.queries(from)[0].1.clone();
+            let d = dan.clone();
+            h.answer(bob, move |w| {
+                gangs::on_query_answer(w, bob, q, GangAnswer::Offline(Some((account, Box::new(d)))))
+            });
+            assert!(
+                h.log[from..]
+                    .iter()
+                    .any(|o| matches!(o, EngineOutput::Persist(PersistRequest::Character { .. }))),
+                "{cmd}: the retry saves the record"
+            );
+            h.store_caught_up();
+        }
+    }
+
+    // a failed gang list leaves the paging state and answers with the error and the prompt
+    #[test]
+    fn a_failed_gang_list_returns_from_listing() {
+        let mut h = Harness::new();
+        let (bob, _ann) = wolves(&mut h);
+        h.w().gangs.get_mut("WOLVES").unwrap().members = 3;
+        let from = h.log.len();
+        let _ = h.line(bob, "gb");
+        assert_eq!(h.w().session(bob).unwrap().state, SessionState::Listing);
+        assert!(
+            h.w()
+                .session(bob)
+                .unwrap()
+                .ust
+                .flags
+                .contains(SessionFlags::GANGLIST)
+        );
+        let q = h.queries(from)[0].1.clone();
+        assert_eq!(
+            q,
+            GangQuery::Members {
+                gang: "Wolves".into()
+            }
+        );
+        let q2 = q.clone();
+        assert_eq!(
+            h.answer(bob, move |w| gangs::on_query_answer(
+                w,
+                bob,
+                q2,
+                GangAnswer::Failed("down".into())
+            )),
+            "The character records could not be read. Please try again.\n"
+        );
+        assert_eq!(h.w().session(bob).unwrap().state, SessionState::Playing);
+        assert!(
+            !h.w()
+                .session(bob)
+                .unwrap()
+                .ust
+                .flags
+                .contains(SessionFlags::GANGLIST)
+        );
+        // a new list asks the store again
+        let from = h.log.len();
+        let _ = h.line(bob, "gb");
+        assert_eq!(h.w().session(bob).unwrap().state, SessionState::Listing);
+        assert_eq!(h.queries(from).len(), 1);
+    }
+
     // the full list with a 35-character name cut to 29
     #[test]
     fn full_member_list() {

@@ -204,6 +204,31 @@ mod sysop {
             self.pump();
         }
 
+        /// Answers every `Roster` request since `from` as a failed store read.
+        fn fail_roster(&mut self, from: usize) {
+            let ids: Vec<SessionId> = self.log[from..]
+                .iter()
+                .filter_map(|o| match o {
+                    EngineOutput::Roster { id } => Some(*id),
+                    _ => None,
+                })
+                .collect();
+            for id in ids {
+                self.fail_roster_one(id);
+            }
+        }
+
+        /// A failed store read for `id`, as its `Roster` answer.
+        fn fail_roster_one(&mut self, id: SessionId) {
+            self.engine.handle(EngineInput::Custom {
+                session: Some(id),
+                run: Box::new(move |w| {
+                    silvermere_engine::state::sysop_menu::on_roster_failed(w, id);
+                }),
+            });
+            self.pump();
+        }
+
         fn room(&self, id: SessionId) -> u32 {
             self.plr(id).room.0
         }
@@ -1157,6 +1182,57 @@ mod sysop {
         );
     }
 
+    // a failed roster for the report returns to play with the error and the prompt
+    #[test]
+    fn report_users_failure_returns_to_play() {
+        let mut h = Harness::new();
+        let s = h.who("Sid", Role::Sysop);
+        let from = h.type_line(s, "sysop report users");
+        assert!(h.got(from, s).starts_with("Users of the Realm\nUserid "));
+        assert_eq!(
+            h.engine.world.session(s).unwrap().state,
+            SessionState::UserReport
+        );
+        let at = h.log.len();
+        h.fail_roster(from);
+        assert_eq!(
+            h.got(at, s),
+            format!("The character records could not be read. Please try again.\n{P}")
+        );
+        assert_eq!(
+            h.engine.world.session(s).unwrap().state,
+            SessionState::Playing
+        );
+        assert!(!h.engine.world.sysop.reports.contains_key(&s));
+        // a second report asks the store again
+        let from = h.type_line(s, "sysop report users");
+        assert!(
+            h.log[from..]
+                .iter()
+                .any(|o| matches!(o, EngineOutput::Roster { .. }))
+        );
+    }
+
+    // a failure that arrives after the report was interrupted changes nothing
+    #[test]
+    fn a_failed_roster_after_the_report_was_interrupted_changes_nothing() {
+        let mut h = Harness::new();
+        let s = h.who("Sid", Role::Sysop);
+        let from = h.type_line(s, "sysop report users");
+        assert_eq!(
+            h.line(s, "x"),
+            "Sysop user report interrupted\n",
+            "no prompt follows"
+        );
+        let at = h.log.len();
+        h.fail_roster(from);
+        assert_eq!(h.got(at, s), "");
+        assert_eq!(
+            h.engine.world.session(s).unwrap().state,
+            SessionState::Playing
+        );
+    }
+
     // LIST USERS is the sysop's WHO (display_scan_of_users(1)): no paging
     #[test]
     fn list_users() {
@@ -1302,6 +1378,92 @@ mod sysop {
             h.engine.world.session(s).unwrap().state,
             SessionState::SysopMenu(SysopStep::Menu)
         );
+    }
+
+    // D: a failed roster returns to the menu with the error and the prompt, the job gone,
+    // and a second D starts a new check
+    #[test]
+    fn menu_d_failure_returns_to_the_menu() {
+        let mut h = Harness::new();
+        let s = at_menu(&mut h);
+        let from = h.type_line(s, "d");
+        assert_eq!(h.got(from, s), "Checking for deleted users:  ");
+        h.fail_roster(from);
+        assert_eq!(
+            h.engine.world.session(s).unwrap().state,
+            SessionState::SysopMenu(SysopStep::Menu)
+        );
+        assert!(!h.engine.world.sysop.jobs.contains_key(&s));
+        let out = h.got(from, s);
+        assert!(
+            out.ends_with(
+                "\u{8}The character records could not be read. Please try again.\n[MAJORMUD Sysop]: "
+            ),
+            "{out:?}"
+        );
+        // a second D starts a new check
+        let from = h.type_line(s, "d");
+        assert_eq!(h.got(from, s), "Checking for deleted users:  ");
+        assert_eq!(
+            h.engine.world.session(s).unwrap().state,
+            SessionState::SysopMenu(SysopStep::XrefUsers)
+        );
+    }
+
+    // H: a failed roster clears the H flag when it was the last items check, and another
+    // H starts
+    #[test]
+    fn menu_h_failure_clears_the_flag_and_lets_another_check_start() {
+        let mut h = Harness::new();
+        let s = at_menu(&mut h);
+        let from = h.type_line(s, "h");
+        assert!(h.engine.world.sysop.item_check_running);
+        h.fail_roster(from);
+        assert!(!h.engine.world.sysop.item_check_running);
+        assert!(!h.engine.world.sysop.jobs.contains_key(&s));
+        assert_eq!(
+            h.engine.world.session(s).unwrap().state,
+            SessionState::SysopMenu(SysopStep::Menu)
+        );
+        let out = h.got(from, s);
+        assert!(
+            out.ends_with(
+                "\u{8}The character records could not be read. Please try again.\n[MAJORMUD Sysop]: "
+            ),
+            "{out:?}"
+        );
+        // with the flag clear, a second H starts without the "another check running" line
+        let from = h.type_line(s, "h");
+        assert_eq!(
+            h.got(from, s),
+            "Checking for users with limited items:  \n "
+        );
+        assert_eq!(
+            h.engine.world.session(s).unwrap().state,
+            SessionState::SysopMenu(SysopStep::XrefItems)
+        );
+    }
+
+    // H: a failed roster does not clear the flag another items check still needs
+    #[test]
+    fn menu_h_failure_keeps_the_flag_for_another_check() {
+        let mut h = Harness::new();
+        let first = at_menu(&mut h);
+        let second = h.who("Syd", Role::Sysop);
+        h.engine.world.session_mut(second).unwrap().state =
+            SessionState::SysopMenu(SysopStep::Menu);
+        h.type_line(first, "h");
+        let from = h.type_line(second, "h");
+        assert!(h.engine.world.sysop.item_check_running);
+        // the first failure leaves the second check's flag alone
+        h.fail_roster_one(first);
+        assert!(h.engine.world.sysop.item_check_running);
+        assert!(!h.engine.world.sysop.jobs.contains_key(&first));
+        assert!(h.engine.world.sysop.jobs.contains_key(&second));
+        // the last items check's failure clears it
+        h.fail_roster(from);
+        assert!(!h.engine.world.sysop.item_check_running);
+        assert!(!h.engine.world.sysop.jobs.contains_key(&second));
     }
 
     // H: the menu reads the hoarder's record again by user-id when the sysop
