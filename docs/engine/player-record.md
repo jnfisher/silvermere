@@ -21,7 +21,11 @@ The engine never touches the database. A save is an `EngineOutput::Persist` requ
 persistence channel; `bin` (`bin/silvermere/src/store.rs`, fed in order by the bridge)
 maps it to `silvermere-db`'s `Write` and the persistence worker, whose status the admin
 health probe watches. The same task answers `EngineOutput::NameCheck` from
-`characters.by_first_name` through `EngineInput::Custom`:
+`characters.by_first_name` through `EngineInput::Custom`. A read that fails is answered
+too: the waiting state gets the error and its prompt back, so a store failure never
+leaves a player or a sysop waiting for an answer that will not come.
+
+The persistence requests and their rows:
 
 | Request | When | Row |
 |---|---|---|

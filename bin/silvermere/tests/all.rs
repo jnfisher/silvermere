@@ -32,6 +32,7 @@ mod shutdown;
 mod shutdown_barrier;
 mod single_writer;
 mod startup_coalescing;
+mod store_read_failures;
 mod text_assets;
 mod web;
 mod world_load_db;
