@@ -97,6 +97,7 @@ fn harness() -> Harness {
         backup: Arc::new(silvermere_api::NoBackups),
         shutdown: Arc::new(silvermere_api::NoShutdown),
         moderation: Arc::new(silvermere_api::NoModeration),
+        mods: Arc::new(silvermere_api::NoMods),
         console: None,
         tokens: Arc::new(vec![
             Token::new("reader", "read-secret", &[Scope::Read]),

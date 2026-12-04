@@ -213,6 +213,61 @@ impl<'a> Archive<'a> {
     }
 }
 
+/// A zip of `files` (name, bytes), deflated: what `silvermere mod apply` sends a running
+/// server for a folder of packs. No zip64: each file and the whole under 4 GiB.
+pub fn write(files: &[(String, Vec<u8>)]) -> Vec<u8> {
+    let mut out = Vec::new();
+    let mut central = Vec::new();
+    let le16 = |v: &mut Vec<u8>, x: u16| v.extend_from_slice(&x.to_le_bytes());
+    let le32 = |v: &mut Vec<u8>, x: u32| v.extend_from_slice(&x.to_le_bytes());
+    for (name, data) in files {
+        let packed = miniz_oxide::deflate::compress_to_vec(data, 6);
+        let crc = crc32(data);
+        let offset = out.len() as u32;
+        let n = name.as_bytes();
+        le32(&mut out, LOCAL);
+        le16(&mut out, 20); // version needed
+        le16(&mut out, 0x0800); // flags: UTF-8 names
+        le16(&mut out, 8); // deflate
+        le32(&mut out, 0); // DOS time and date
+        le32(&mut out, crc);
+        le32(&mut out, packed.len() as u32);
+        le32(&mut out, data.len() as u32);
+        le16(&mut out, n.len() as u16);
+        le16(&mut out, 0);
+        out.extend_from_slice(n);
+        out.extend_from_slice(&packed);
+        le32(&mut central, 0x0201_4b50);
+        le16(&mut central, 20); // made by
+        le16(&mut central, 20);
+        le16(&mut central, 0x0800);
+        le16(&mut central, 8);
+        le32(&mut central, 0);
+        le32(&mut central, crc);
+        le32(&mut central, packed.len() as u32);
+        le32(&mut central, data.len() as u32);
+        le16(&mut central, n.len() as u16);
+        le16(&mut central, 0); // extra
+        le16(&mut central, 0); // comment
+        le16(&mut central, 0); // disk
+        le16(&mut central, 0); // internal attributes
+        le32(&mut central, 0); // external attributes
+        le32(&mut central, offset);
+        central.extend_from_slice(n);
+    }
+    let at = out.len() as u32;
+    let size = central.len() as u32;
+    out.extend_from_slice(&central);
+    le32(&mut out, 0x0605_4b50);
+    le32(&mut out, 0); // disks
+    le16(&mut out, files.len() as u16);
+    le16(&mut out, files.len() as u16);
+    le32(&mut out, size);
+    le32(&mut out, at);
+    le16(&mut out, 0);
+    out
+}
+
 /// CRC-32 (IEEE, reflected), as PKZIP stores it.
 pub fn crc32(data: &[u8]) -> u32 {
     static TABLE: std::sync::OnceLock<[u32; 256]> = std::sync::OnceLock::new();
@@ -239,6 +294,21 @@ mod tests {
     #[test]
     fn crc32_check_value() {
         assert_eq!(crc32(b"123456789"), 0xCBF4_3926);
+    }
+
+    #[test]
+    fn what_is_written_reads_back() {
+        let files = vec![
+            ("a/One.mdb".to_string(), vec![7u8; 5000]),
+            ("readme.txt".to_string(), b"hello".to_vec()),
+        ];
+        let zip = write(&files);
+        let a = Archive::new("t.zip", &zip).unwrap();
+        let names: Vec<&str> = a.entries().iter().map(|e| e.name.as_str()).collect();
+        assert_eq!(names, vec!["a/One.mdb", "readme.txt"]);
+        for (e, (_, data)) in a.entries().iter().zip(&files) {
+            assert_eq!(&a.read(e).unwrap(), data);
+        }
     }
 
     #[test]

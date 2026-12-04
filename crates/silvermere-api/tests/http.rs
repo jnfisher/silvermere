@@ -207,6 +207,7 @@ async fn server() -> Server {
         backup: Arc::new(FakeBackups),
         shutdown: shutdown.clone(),
         moderation: moderator.clone(),
+        mods: Arc::new(silvermere_api::NoMods),
         console: Some(Token::new("web-console", "console-secret", &[Scope::Admin])),
         tokens: Arc::new(
             TOKENS
