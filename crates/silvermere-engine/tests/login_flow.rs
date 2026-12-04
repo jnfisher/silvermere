@@ -18,10 +18,10 @@ use silvermere_engine::{
 use silvermere_rules::combat::Move;
 use silvermere_types::config::{GameConfig, PunHup};
 use silvermere_types::enums::{Ability, MessageLevel, SessionState, StatlineMode};
-use silvermere_types::flags::{PlayerFlags, PlayerStatus};
+use silvermere_types::flags::{PlayerFlags, PlayerSettings, PlayerStatus};
 use silvermere_types::ids::ActiveMonsterId;
 use silvermere_types::ids::{AccountId, ClassNo, ItemNo, MapId, RaceNo, RoomId, RoomKey};
-use silvermere_types::records::Character;
+use silvermere_types::records::{Character, EvilRecord, PermanentRecord};
 
 const CAPTURE: &[u8] = include_bytes!("../../../tests/captures/entry-existing/raw.bin");
 
@@ -101,6 +101,18 @@ impl Harness {
     }
 
     fn login_as(&mut self, id: SessionId, account: AccountId, character: Option<Character>) {
+        self.login_with_records(id, account, character, None, None);
+    }
+
+    /// As [`login_as`](Self::login_as), with the kept records the gate reads at login.
+    fn login_with_records(
+        &mut self,
+        id: SessionId,
+        account: AccountId,
+        character: Option<Character>,
+        profile: Option<PermanentRecord>,
+        evil_points: Option<EvilRecord>,
+    ) {
         let name = character
             .as_ref()
             .map_or("Newbie".to_string(), |c| c.firstname.clone());
@@ -115,6 +127,8 @@ impl Harness {
                     sex: b'M',
                 },
                 character: character.map(Box::new),
+                profile,
+                evil_points,
                 may_gossip: true,
                 may_auction: true,
                 sysop_keys: silvermere_engine::commands::sysop::Keys::empty(),
@@ -509,6 +523,142 @@ fn new_account_reaches_the_menu() {
     assert!(
         h.engine.world.session(id).unwrap().player().is_some(),
         "create_player"
+    );
+}
+
+// T-021: the gate reads the account's kept profile and evil points, and the login puts them
+// in the world. A save in this run puts a newer record there first; the login must keep it.
+fn kept_profile(userid: &str, expbil: u32, exprem: u32, statfmt: &str) -> PermanentRecord {
+    PermanentRecord {
+        userid: userid.into(),
+        deathdate: 0,
+        palette: 0,
+        msglevel: MessageLevel::High,
+        settings: PlayerSettings::empty(),
+        pagemax: 0,
+        hairlen: 0,
+        haircol: 0,
+        eyecol: 0,
+        statline: StatlineMode::Full,
+        fasttalk: 0,
+        verbose: 0,
+        exp: 0,
+        firstname: "Kept".into(),
+        lastname: String::new(),
+        flags: PlayerFlags::empty(),
+        statfmt: statfmt.into(),
+        gossmax: 0,
+        auctmax: 0,
+        daybyte: 0,
+        expbil,
+        exprem,
+    }
+}
+
+fn kept_evil(userid: &str, evil: i16) -> EvilRecord {
+    EvilRecord {
+        userid: userid.into(),
+        evil,
+    }
+}
+
+#[test]
+fn a_login_keeps_the_profile_and_evil_points() {
+    let mut h = Harness::default();
+    let id = h.connect();
+    let account = AccountId(i64::from(id.0) + 1);
+    let profile = kept_profile("Aldric", 0, 2500, "&H&R&N");
+    let evil = kept_evil("Aldric", 7);
+    h.login_with_records(id, account, None, Some(profile.clone()), Some(evil.clone()));
+    assert_eq!(h.engine.world.profiles.get(&account), Some(&profile));
+    assert_eq!(h.engine.world.evil_points.get(&account), Some(&evil));
+}
+
+#[test]
+fn a_login_does_not_replace_a_newer_record() {
+    let mut h = Harness::default();
+    let id = h.connect();
+    let account = AccountId(i64::from(id.0) + 1);
+    let newer = kept_profile("Aldric", 0, 9000, "");
+    let newer_evil = kept_evil("Aldric", 30);
+    h.engine.world.profiles.insert(account, newer.clone());
+    h.engine
+        .world
+        .evil_points
+        .insert(account, newer_evil.clone());
+    h.login_with_records(
+        id,
+        account,
+        None,
+        Some(kept_profile("Aldric", 0, 1000, "")),
+        Some(kept_evil("Aldric", 2)),
+    );
+    assert_eq!(h.engine.world.profiles.get(&account), Some(&newer));
+    assert_eq!(h.engine.world.evil_points.get(&account), Some(&newer_evil));
+}
+
+// A restart leaves the maps empty, so the login is what a new account's character is
+// restored from: `create_player` takes the evil points and the kept experience.
+#[test]
+fn a_new_character_inherits_the_kept_records_at_login() {
+    let mut h = Harness::default();
+    let id = h.connect();
+    let account = AccountId(i64::from(id.0) + 1);
+    h.login_with_records(
+        id,
+        account,
+        None,
+        Some(kept_profile("Kept", 0, 2500, "")),
+        Some(kept_evil("Kept", 12)),
+    );
+    h.line(id, "M");
+    h.line(id, "E");
+    let player = h.engine.world.session(id).unwrap().player().unwrap();
+    assert_eq!(player.evil, 12);
+    assert_eq!(player.expbil, 0);
+    assert_eq!(player.exprem, 2500);
+}
+
+#[test]
+fn a_login_for_a_deleted_account_keeps_no_records() {
+    let mut h = Harness::default();
+    let id = h.connect();
+    let account = AccountId(i64::from(id.0) + 1);
+    h.engine.world.deleted_accounts.insert(account);
+    h.login_with_records(
+        id,
+        account,
+        None,
+        Some(kept_profile("Kept", 0, 2500, "")),
+        Some(kept_evil("Kept", 12)),
+    );
+    assert!(!h.engine.world.profiles.contains_key(&account));
+    assert!(!h.engine.world.evil_points.contains_key(&account));
+}
+
+// The quieter second fix: `load_player` reads the custom statline from the kept profile
+// on entry (`player/load.rs`). A restart used to leave the map empty, so it reverted.
+#[test]
+fn a_custom_statline_survives_a_restart() {
+    let mut h = Harness::default();
+    let id = h.connect();
+    let account = AccountId(i64::from(id.0) + 1);
+    let mut c = aldric();
+    c.statline = StatlineMode::Custom;
+    h.login_with_records(
+        id,
+        account,
+        Some(c),
+        Some(kept_profile("aldric", 0, 0, "&H&R&N")),
+        None,
+    );
+    h.line(id, "M");
+    h.line(id, "E");
+    assert_eq!(h.state(id), Some(SessionState::Playing));
+    assert_eq!(
+        h.engine.world.session(id).unwrap().ust.statline,
+        "&H&R&N",
+        "the custom statline from the kept profile"
     );
 }
 

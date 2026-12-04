@@ -149,15 +149,16 @@ pub fn on_disconnect(world: &mut World, id: SessionId) {
 
 /// An account was deleted, and its character (`stored`, not in a session) goes with it.
 /// `DELUSER` is not an option in silvermere: accounts own their characters, so this is
-/// always the original's `YES` (`docs/config-defaults.md`). The evil points, bank books and
-/// the character row go with the account row (`ON DELETE CASCADE`); here the engine's
-/// copies go, every carried item is handed back (a limited copy is released), the gang
-/// counts one member fewer and is flagged disbanded if he led it, and the character row is
-/// deleted.
+/// always the original's `YES` (`docs/config-defaults.md`). The evil points, the profile,
+/// the bank books and the character row go with the account row (`ON DELETE CASCADE`); here
+/// the engine's copies go, every carried item is handed back (a limited copy is released),
+/// the gang counts one member fewer and is flagged disbanded if he led it, and the
+/// character row is deleted.
 pub fn on_account_deleted(world: &mut World, account: AccountId, stored: Option<Character>) {
     tracing::info!(target: "mmlog", account = account.0, "Deleting Mud user");
-    // The evil points and the bankbooks
+    // The evil points and the profile, then the bankbooks
     world.evil_points.remove(&account);
+    world.profiles.remove(&account);
     world.bank_books.retain(|(a, _), _| *a != account);
     let Some(mut c) = stored else {
         return;

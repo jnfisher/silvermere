@@ -550,13 +550,20 @@ async fn refuse(
     Ok(None)
 }
 
-/// The engine's view of a logged-in account, with its character.
+/// The engine's view of a logged-in account, with its character and kept records.
 async fn login_for(db: &Db, account: Account) -> anyhow::Result<Login> {
-    let character = db
-        .characters()
-        .by_account(account.id)
-        .await?
-        .map(|row| Box::new(row.character));
+    // The three reads are independent, so they run concurrently (`sanctions` follows).
+    // The profile and evil points are read even with no character: `create_player`
+    // restores the account's next character from them (`newchar::begin`).
+    let characters = db.characters();
+    let profiles = db.profiles();
+    let evil_repo = db.evil_points();
+    let (character, profile, evil_points) = tokio::try_join!(
+        characters.by_account(account.id),
+        profiles.get(account.id),
+        evil_repo.get(account.id),
+    )?;
+    let character = character.map(|row| Box::new(row.character));
     Ok(Login {
         account: AccountRef {
             id: account.id,
@@ -566,6 +573,8 @@ async fn login_for(db: &Db, account: Account) -> anyhow::Result<Login> {
             sex: account.sex.as_byte(),
         },
         character,
+        profile,
+        evil_points,
         may_gossip: has_permission(&account, Perm::Gossip),
         may_auction: has_permission(&account, Perm::Auction),
         sysop_keys: sysop_keys(&account),
@@ -658,5 +667,179 @@ pub async fn pass_through(
                 }
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use silvermere_auth::{AccountStore, NewAccount, RoleSet, Sex};
+    use silvermere_db::TestDb;
+    use silvermere_engine::{
+        Caps, ConnId, Engine, EngineInput, EngineOutput, SeededRng, SystemClock, World,
+        clear_player,
+    };
+    use silvermere_types::config::GameConfig;
+    use silvermere_types::enums::{MessageLevel, StatlineMode};
+    use silvermere_types::flags::{PlayerFlags, PlayerSettings};
+    use silvermere_types::ids::RoomKey;
+    use silvermere_types::records::{EvilRecord, PermanentRecord};
+
+    async fn an_account(db: &Db, name: &str) -> silvermere_auth::Account {
+        <Db as AccountStore>::insert(
+            db,
+            &NewAccount {
+                username: name.to_owned(),
+                password_hash: String::new(),
+                email: None,
+                sex: Sex::Male,
+                roles: RoleSet::empty(),
+            },
+            jiff::Timestamp::now(),
+        )
+        .await
+        .expect("account")
+    }
+
+    fn kept_profile(userid: &str) -> PermanentRecord {
+        PermanentRecord {
+            userid: userid.into(),
+            deathdate: 0,
+            palette: 0,
+            msglevel: MessageLevel::High,
+            settings: PlayerSettings::empty(),
+            pagemax: 0,
+            hairlen: 0,
+            haircol: 0,
+            eyecol: 0,
+            statline: StatlineMode::Full,
+            fasttalk: 0,
+            verbose: 0,
+            exp: 0,
+            firstname: "Kept".into(),
+            lastname: String::new(),
+            flags: PlayerFlags::empty(),
+            statfmt: String::new(),
+            gossmax: 0,
+            auctmax: 0,
+            daybyte: 0,
+            expbil: 0,
+            exprem: 2500,
+        }
+    }
+
+    fn kept_evil(userid: &str) -> EvilRecord {
+        EvilRecord {
+            userid: userid.into(),
+            evil: 21,
+        }
+    }
+
+    fn a_character(userid: &str, firstname: &str) -> silvermere_types::records::Character {
+        let mut c = clear_player();
+        c.userid = userid.into();
+        c.firstname = firstname.into();
+        c
+    }
+
+    // T-021: the gate reads the character, the kept profile and the evil points in the
+    // same login.
+    #[tokio::test]
+    async fn login_for_reads_the_kept_records() {
+        let t = TestDb::sqlite_temp().await.expect("test database");
+        let db = t.db().clone();
+        let account = an_account(&db, "aldric").await;
+        let id = account.id;
+        let profile = kept_profile("aldric");
+        let evil = kept_evil("aldric");
+        db.profiles().put(id, &profile).await.unwrap();
+        db.evil_points().put(id, &evil).await.unwrap();
+        db.characters()
+            .insert(id, &a_character("aldric", "Aldric"))
+            .await
+            .unwrap();
+
+        let login = login_for(&db, account).await.expect("login");
+        assert!(login.character.is_some());
+        assert_eq!(login.profile, Some(profile));
+        assert_eq!(login.evil_points, Some(evil));
+    }
+
+    // No character yet (a new account, or a dead character's successor): piecemeal creation
+    // still needs both kept records.
+    #[tokio::test]
+    async fn login_for_reads_the_kept_records_without_a_character() {
+        let t = TestDb::sqlite_temp().await.expect("test database");
+        let db = t.db().clone();
+        let account = an_account(&db, "aldric").await;
+        let id = account.id;
+        let profile = kept_profile("aldric");
+        let evil = kept_evil("aldric");
+        db.profiles().put(id, &profile).await.unwrap();
+        db.evil_points().put(id, &evil).await.unwrap();
+
+        let login = login_for(&db, account).await.expect("login");
+        assert!(login.character.is_none());
+        assert_eq!(login.profile, Some(profile));
+        assert_eq!(login.evil_points, Some(evil));
+    }
+
+    #[tokio::test]
+    async fn login_for_reads_no_records_when_none_are_kept() {
+        let t = TestDb::sqlite_temp().await.expect("test database");
+        let db = t.db().clone();
+        let account = an_account(&db, "aldric").await;
+
+        let login = login_for(&db, account).await.expect("login");
+        assert!(login.profile.is_none());
+        assert!(login.evil_points.is_none());
+    }
+
+    // The regression the change exists for: the snapshot leaves the maps empty, so only
+    // the login can fill them after a restart.
+    #[tokio::test]
+    async fn a_restart_keeps_the_records_for_the_next_login() {
+        let t = TestDb::sqlite_temp().await.expect("test database");
+        let db = t.db().clone();
+        let account = an_account(&db, "aldric").await;
+        let id = account.id;
+        let profile = kept_profile("aldric");
+        let evil = kept_evil("aldric");
+        db.profiles().put(id, &profile).await.unwrap();
+        db.evil_points().put(id, &evil).await.unwrap();
+
+        let mut snapshot = crate::bridge::load_snapshot(&db).await.expect("snapshot");
+        assert!(snapshot.profiles.is_empty());
+        assert!(snapshot.evil_points.is_empty());
+        let config = GameConfig::default();
+        for (_, room) in World::special_rooms(&config) {
+            snapshot
+                .rooms
+                .push(silvermere_engine::world::blank::clear_room(RoomKey::new(
+                    1, room,
+                )));
+        }
+        let world = World::load(config, 8, snapshot).expect("world");
+        let (tx, rx) = std::sync::mpsc::channel();
+        let mut engine = Engine::new(world, SystemClock, SeededRng::new(1), tx);
+        engine.handle(EngineInput::Connected {
+            conn: ConnId(1),
+            caps: Caps::default(),
+        });
+        let session = rx
+            .try_iter()
+            .find_map(|o| match o {
+                EngineOutput::Opened { id, .. } => Some(id),
+                _ => None,
+            })
+            .expect("opened");
+
+        let login = login_for(&db, account).await.expect("login");
+        engine.handle(EngineInput::LoggedIn {
+            id: session,
+            login: Box::new(login),
+        });
+        assert_eq!(engine.world.profiles.get(&id), Some(&profile));
+        assert_eq!(engine.world.evil_points.get(&id), Some(&evil));
     }
 }
