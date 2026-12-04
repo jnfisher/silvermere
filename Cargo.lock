@@ -2362,6 +2362,7 @@ version = "1.0.8"
 dependencies = [
  "jiff",
  "metrics",
+ "serde",
  "serde_json",
  "silvermere-engine",
  "silvermere-types",
@@ -2411,6 +2412,7 @@ dependencies = [
  "jiff",
  "miniz_oxide",
  "proptest",
+ "serde",
  "serde_json",
  "sha2 0.11.1",
  "silvermere-db",
