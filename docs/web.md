@@ -80,6 +80,9 @@ with the sysop's name.
 - **Activity**: logins, logoffs, deaths, levels, sign-ins and every staff action as they
   happen, with filters.
 - **Backups**: the schedule and the latest backups.
+- **Mods**: a [Nightmare Redux mod pack](mods.md) (`.mdb` or `.zip`) previewed record by
+  record, then applied: a backup, the write, the game reloads, and a rollback if it refuses.
+  The mods applied, each with its report and an **Undo…**.
 - **The command line** at the bottom: the commands of `silvermere sysop`
   ([cli.md](cli.md#silvermere-sysop)), typed as they are there (`jail Lars --for 1h "fighting
   in town"`; `help` lists them, `help jail` explains one). Every button runs one of these
@@ -103,7 +106,8 @@ then reconnects by itself, still signed in.
 
 Actions that cannot be undone ask for your password again unless you gave it in the last 10
 minutes: a ban, an IP ban, deleting an account, closing the realm, a planned shutdown or
-restart, a line typed as a player, and the game's `SYSOP` commands.
+restart, a line typed as a player, the game's `SYSOP` commands, and applying or undoing a
+mod.
 
 ## Signing in
 

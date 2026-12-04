@@ -222,6 +222,41 @@ silvermere import [OPTIONS] [ZIP|DIR|FILE.mdb]
 
 A run that writes refuses while a server runs on the store.
 
+## `silvermere mod`
+
+Nightmare Redux mod packs: an `.mdb`, a `.zip` as the mod was posted, or a folder of `.mdb`
+files. Details: [mods.md](mods.md).
+
+```
+silvermere mod show [--readme] <PACK>
+silvermere mod apply [--dry-run] [--skip-existing] [--only <TABLES>] [--file <NAME>]... [--no-backup] [--fields] [--json] <PACK>
+silvermere mod list [--json]
+silvermere mod report [--fields] [--json] <ID>
+silvermere mod undo [--force] [--no-backup] [--json] <ID>
+```
+
+| Command and flag | Meaning |
+|---|---|
+| `mod show` | the pack's files, the NMR version and data files each came from, the rows per table and the readmes; reads nothing else |
+| `--readme` | print the readmes too |
+| `mod apply` | back up, write the pack in one transaction and have the running game take it; a reload the game refuses is rolled back. Prints the report |
+| `--dry-run` | work it out against the world and print what would change; write nothing |
+| `--skip-existing` | add only the records the world lacks (NMR's "Existing Records: Skip") |
+| `--only <TABLES>` | only these tables, comma separated: `rooms`, `items`, `monsters`, `spells`, `classes`, `races`, `shops`, `messages`, `text_blocks`, `actions` |
+| `--file <NAME>` | only this file of a zip or folder of several (repeat for more); by default every `.mdb` but those with `undo` in the name, in name order |
+| `--no-backup` | do not back up first (a stopped server only) |
+| `--fields` | list the fields each record changes, before and after |
+| `--json` | print the record as JSON |
+| `mod list` | the mods applied, newest first, with what became of each |
+| `mod report` | one mod's report: every step, every record it changed |
+| `mod undo` | put back what a mod changed: the records it added are removed, the ones it changed get their earlier values back |
+| `--force` | undo even where a later mod changed the same records |
+
+With a server running on the database, `apply` and `undo` go through its admin API and need
+an `admin` token (`SILVERMERE_ADMIN_TOKEN`); with none, they write the database and the
+server takes the world at its next start. Exit status 1 when a mod is refused, fails or is
+rolled back.
+
 ## `silvermere backup`
 
 Write a consistent copy of the database; safe while the server runs. Details:

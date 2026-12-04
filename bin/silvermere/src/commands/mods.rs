@@ -46,6 +46,7 @@ pub enum ModCmd {
     },
     /// One mod's report: every step, every record it changed.
     Report {
+        /// The mod's id, as `silvermere mod list` shows it.
         id: String,
         /// List the fields each record changed.
         #[arg(long)]
@@ -57,6 +58,7 @@ pub enum ModCmd {
     /// Put back what a mod changed (records it added are removed, the ones it changed get
     /// their earlier values back).
     Undo {
+        /// The mod's id, as `silvermere mod list` shows it.
         id: String,
         /// Even where a later mod changed the same records.
         #[arg(long)]
@@ -249,9 +251,9 @@ fn apply(cfg: &Config, a: &ApplyArgs) -> anyhow::Result<ExitCode> {
     if a.dry_run {
         return offline(cfg, false, |inst| async move {
             let src = inst.source_at(&a.pack, &a.files).map_err(|e| (e, None))?;
-            inst.preview(&src, &opts)
-                .await
-                .map_err(|f| (f.record.error.clone().unwrap_or_default(), Some(f.record)))
+            inst.preview(&src, &opts).await.map_err(|f| {
+                Box::new((f.record.error.clone().unwrap_or_default(), Some(*f.record)))
+            })
         })
         .map(|code| finish(code, a.fields, a.json, true));
     }
@@ -270,12 +272,12 @@ fn apply(cfg: &Config, a: &ApplyArgs) -> anyhow::Result<ExitCode> {
         };
         inst.apply(&src, original.as_deref(), &opts, "cli", None)
             .await
-            .map_err(|f| (f.record.error.clone().unwrap_or_default(), Some(f.record)))
+            .map_err(|f| Box::new((f.record.error.clone().unwrap_or_default(), Some(*f.record))))
     })
     .map(|code| finish(code, a.fields, a.json, false))
 }
 
-type Outcome = Result<Record, (String, Option<Record>)>;
+type Outcome = Result<Record, Box<(String, Option<Record>)>>;
 
 /// Runs `f` on an installer over the store: under the writer guard when `write`.
 fn offline<F, Fut>(cfg: &Config, write: bool, f: F) -> anyhow::Result<Outcome>
@@ -311,17 +313,19 @@ fn finish(out: Outcome, fields: bool, json: bool, dry: bool) -> ExitCode {
             print_record(&r, fields || (dry && !json && r.changes.len() <= 200), json);
             ExitCode::SUCCESS
         }
-        Err((e, Some(r))) => {
-            print_record(&r, fields, json);
-            if !json {
-                eprintln!("mod not applied: {e}");
+        Err(b) => match *b {
+            (e, Some(r)) => {
+                print_record(&r, fields, json);
+                if !json {
+                    eprintln!("mod not applied: {e}");
+                }
+                ExitCode::from(1)
             }
-            ExitCode::from(1)
-        }
-        Err((e, None)) => {
-            eprintln!("{e}");
-            ExitCode::from(1)
-        }
+            (e, None) => {
+                eprintln!("{e}");
+                ExitCode::from(1)
+            }
+        },
     }
 }
 
@@ -380,21 +384,21 @@ fn encode(s: &str) -> String {
 fn send(cfg: &Config, path: &str, body: &[u8]) -> Outcome {
     let bind = &cfg.server.admin_bind;
     let addr = reach(bind)
-        .ok_or_else(|| (format!("server.admin_bind `{bind}` is not host:port"), None))?;
+        .ok_or_else(|| Box::new((format!("server.admin_bind `{bind}` is not host:port"), None)))?;
     let token = token_for(cfg, TokenScope::Admin).ok_or_else(|| {
-        (
+        Box::new((
             "a server is running, and the config has no admin API token with its secret to \
              ask it: set SILVERMERE_ADMIN_TOKEN to the server's token, or stop the server"
                 .to_string(),
             None,
-        )
+        ))
     })?;
     let (status, text) = call_bytes(addr, "POST", path, Some(&token), body, TIMEOUT)
-        .map_err(|e| (format!("calling POST {path} on {addr}: {e}"), None))?;
+        .map_err(|e| Box::new((format!("calling POST {path} on {addr}: {e}"), None)))?;
     let v: Value = serde_json::from_str(&text).unwrap_or(Value::Null);
     let rec: Option<Record> = serde_json::from_value(v.clone()).ok();
     if status == 200 {
-        return rec.ok_or_else(|| (format!("the server answered: {text}"), None));
+        return rec.ok_or_else(|| Box::new((format!("the server answered: {text}"), None)));
     }
     let msg = v
         .get("error")
@@ -402,10 +406,10 @@ fn send(cfg: &Config, path: &str, body: &[u8]) -> Outcome {
         .filter(|_| rec.is_some())
         .map(str::to_owned)
         .unwrap_or_else(|| super::sysop::error_message(&text));
-    Err((
+    Err(Box::new((
         format!("the server on {addr} answered {status}: {msg}"),
         rec,
-    ))
+    )))
 }
 
 fn online_apply(cfg: &Config, a: &ApplyArgs) -> anyhow::Result<ExitCode> {
@@ -453,7 +457,7 @@ fn undo(
         inst.backup = !no_backup;
         inst.undo(id, "cli", force, None)
             .await
-            .map_err(|f| (f.record.error.clone().unwrap_or_default(), Some(f.record)))
+            .map_err(|f| Box::new((f.record.error.clone().unwrap_or_default(), Some(*f.record))))
     })?;
     Ok(finish(out, false, json, false))
 }

@@ -309,6 +309,8 @@ sign in with a sysop's game account. It shows, live:
 - logins, deaths, levels, sign-ins and every staff action as they happen;
 - the server's health, the last backup, and buttons to **close the realm** to all but sysops,
   **back up now**, **restart** or **shut down**;
+- **mods**: upload a Nightmare Redux mod pack, preview what it changes, apply it (a backup
+  first, a rollback if the game refuses it) and undo it later ([Mod packs](#mod-packs));
 - a command line taking the same commands as `silvermere sysop` below, the game's own `SYSOP`
   commands among them. Every button runs one of them there, so you always see what was done.
 
@@ -364,6 +366,25 @@ editors work on; leave it out to read `.VIR` files instead. `--content-only` is 
 players and the state as they are, and running it twice gives the same result. The update file
 `WCCUPDAT.DAT` in `DIR` is applied over the content, as the original applied it at every start;
 `--no-patches` skips it. [docs/import.md](docs/import.md#content-and-state) has the details.
+
+### Mod packs
+
+The mods sysops have shared for years as Nightmare Redux `.mdb` files (a spell set, a quest, a
+shop, a reworked area) go straight into the running game, with nobody disconnected:
+
+```sh
+silvermere mod apply SpellMod_v2.1.zip --dry-run   # every record it would add or change
+silvermere mod apply SpellMod_v2.1.zip             # back up, apply, reload the game
+silvermere mod list                                # what has been applied
+silvermere mod undo 20261204-032008-spellmod-v2-1  # put it all back
+```
+
+It takes the `.mdb`, the `.zip` as the mod was posted (several `.mdb` files are applied in
+order, undo files left out) or a folder. Each apply takes a backup, writes in one transaction
+and has the game reload; if the game refuses the new world, it is rolled back. The report lists
+every record changed, field by field, and what lies on the floors, in the shops and in play
+stays as it was. The console's **Mods** panel does the same from the browser: upload,
+preview, apply, undo. [docs/mods.md](docs/mods.md) has the details.
 
 ## How we know it's faithful
 
@@ -471,6 +492,7 @@ anywhere else needs `admin.allow_remote = true` and logs a warning at every star
 | [docs/faq.md](docs/faq.md) | short answers to what sysops ask first |
 | [docs/differences.md](docs/differences.md) | how this differs from the original |
 | [docs/import.md](docs/import.md) | importing the legacy world files |
+| [docs/mods.md](docs/mods.md) | Nightmare Redux mod packs: preview, apply, roll back, undo |
 | [docs/auth.md](docs/auth.md) | accounts, login dialogue, lockout, BBS door (rlogin) |
 | [docs/admin-api.md](docs/admin-api.md) | admin HTTP API and tokens |
 | [docs/metrics.md](docs/metrics.md) | metrics, shutdown and backups |

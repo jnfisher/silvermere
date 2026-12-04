@@ -103,6 +103,11 @@ file publishes the port on the host's `127.0.0.1` only.
 | `GET` | `/v1/players/{name}/screen` | `admin` | none | SSE stream: `screen`, `out`, `end` |
 | `POST` | `/v1/players/{name}/input` | `admin` | `{"line":"look"}` | `{"player":"Lars","line":"look"}` |
 | `POST` | `/v1/sysop` | `admin` | `{"line":"SYSOP LIST USERS"}` | `{"output":"..."}` |
+| `GET` | `/v1/mods` | `read` | none | `{"mods":[...]}` |
+| `POST` | `/v1/mods/preview` | `write` | the pack's bytes; `?name=&existing=&only=&file=` | the record, `"status":"preview"` |
+| `POST` | `/v1/mods/apply` | `admin` | as preview | the record, `"status":"applied"` |
+| `GET` | `/v1/mods/{id}` | `read` | none | the record |
+| `POST` | `/v1/mods/{id}/undo` | `admin` | `?force=true` (optional) | the record, `"status":"undone"` |
 <!-- built-routes:end -->
 
 Examples (`$T` is a token):
@@ -408,6 +413,43 @@ false` and the `error`. Audited as `admin.backup`.
 Cancels the plan: `{"cancelled": true}`, and the players are told `The planned shutdown is
 cancelled.`; `{"cancelled": false}` when none was planned. Audited as `admin.shutdown` with
 `cancelled`.
+
+### `/v1/mods`: mod packs
+
+[Nightmare Redux mod packs](mods.md), as `silvermere mod` and the console apply them.
+`POST /v1/mods/preview` and `/v1/mods/apply` take the file itself as the request body (an
+`.mdb` or a `.zip`, up to 256 MB, any `Content-Type`) and these in the query:
+
+| Parameter | Meaning |
+|---|---|
+| `name` | the file's name, for the report (`SpellMod_v2.1.zip`) |
+| `existing` | `update` (default) or `skip`: leave the records the world has alone |
+| `only` | tables, comma separated or repeated (`only=spells,items`); all by default |
+| `file` | a file of a zip of several, repeated for more; by default every `.mdb` but undo files |
+
+Both answer with the mod's **record**: `id`, `source`, `status` (`preview`, `unchanged`,
+`applied`, `failed`, `rolled_back`, `undone`), `at`, `by` (the token's name, or
+`web:<sysop>`), `packs` (each file with its NMR `info` and rows per table), `left_out`,
+`readmes`, `counts` per table (`added`, `updated`, `unchanged`, `skipped`), `changes` (every
+record: `table`, `key`, `name`, `kind`, and for an update `fields` with `before` and
+`after`), `warnings`, `steps` (`{"step":"backup","ok":true,"detail":"..."}` in order),
+`backup`, `error` and `undone`. A preview writes nothing. An apply takes a backup, holds the
+game's writes, writes in one transaction and reloads; when the reload is refused it writes the
+old records back and reloads again (`rolled_back`). `GET /v1/mods` lists the records newest
+first without `changes` and `readmes` (`change_count` instead); `GET /v1/mods/{id}` is one
+whole record (`404 no_such_mod`).
+
+`POST /v1/mods/{id}/undo` puts back what the mod changed, with the same backup, hold and
+rollback. A failure answers with the record and its `error_code`:
+
+| Status | `error_code` | When |
+|---|---|---|
+| 400 | `no_file`, `bad_existing`, `bad_table`, `bad_pack` | no body, a bad parameter, or not an NMR `.mdb` or a `.zip` of them |
+| 409 | `held` | an editor's [world hold](#v1world-hold-publishing-into-the-running-game) is held |
+| 409 | `later_mods` | undo: a mod applied later changed the same records (`force=true` to go on) |
+| 409 | `not_applied` | undo: the mod is not applied (failed, or undone already) |
+| 500 | `backup_failed`, `store_failed`, `save_failed`, `hold_unavailable` | nothing was written |
+| 500 | `reload_failed` | the game refused the new world; the record says whether the rollback worked |
 
 ### Single-writer guard
 

@@ -135,7 +135,7 @@ impl ModInstaller for NoMods {
 
 /// The request from the query and the body. `name`, `existing`, `only` (comma separated or
 /// repeated) and `file` (repeated).
-fn request(query: Option<String>, body: Bytes) -> Result<ModRequest, Response> {
+fn request(query: Option<String>, body: Bytes) -> Result<ModRequest, ApiError> {
     let mut req = ModRequest {
         bytes: body.to_vec(),
         ..ModRequest::default()
@@ -147,7 +147,7 @@ fn request(query: Option<String>, body: Bytes) -> Result<ModRequest, Response> {
             "existing" => match v.as_str() {
                 "update" => req.skip_existing = false,
                 "skip" => req.skip_existing = true,
-                _ => return Err(ApiError(StatusCode::BAD_REQUEST, "bad_existing").into_response()),
+                _ => return Err(ApiError(StatusCode::BAD_REQUEST, "bad_existing")),
             },
             "only" => req.only.extend(
                 v.split(',')
@@ -156,11 +156,11 @@ fn request(query: Option<String>, body: Bytes) -> Result<ModRequest, Response> {
                     .map(String::from),
             ),
             "file" => req.files.push(v),
-            _ => return Err(ApiError(StatusCode::BAD_REQUEST, "bad_query").into_response()),
+            _ => return Err(ApiError(StatusCode::BAD_REQUEST, "bad_query")),
         }
     }
     if req.bytes.is_empty() {
-        return Err(ApiError(StatusCode::BAD_REQUEST, "no_file").into_response());
+        return Err(ApiError(StatusCode::BAD_REQUEST, "no_file"));
     }
     if req.name.is_empty() {
         req.name = "upload".into();
@@ -294,7 +294,7 @@ pub async fn preview(
     }
     let req = match request(query, body) {
         Ok(r) => r,
-        Err(resp) => return resp,
+        Err(e) => return e.into_response(),
     };
     match state.mods.preview(req).await {
         Ok(v) => Json(v).into_response(),
@@ -317,7 +317,7 @@ pub async fn apply(
     }
     let req = match request(query, body) {
         Ok(r) => r,
-        Err(resp) => return resp,
+        Err(e) => return e.into_response(),
     };
     match state
         .mods

@@ -29,7 +29,15 @@ const GROUPS: &[(&str, &[&str])] = &[
     ("Play", &["clients", "legacy-clients"]),
     (
         "Run",
-        &["config", "web", "cli", "sysop", "admin-api", "metrics"],
+        &[
+            "config",
+            "web",
+            "cli",
+            "sysop",
+            "mods",
+            "admin-api",
+            "metrics",
+        ],
     ),
     ("Reference", &[]),
 ];

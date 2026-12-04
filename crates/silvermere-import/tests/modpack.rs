@@ -259,9 +259,9 @@ fn scratch() -> PathBuf {
     d
 }
 
-/// The stock world in a fresh database, and its content.
+/// The stock world on the backend `SILVERMERE_DATABASE_URL` names (SQLite by default).
 async fn stock_world() -> (TestDb, WorldContent) {
-    let db = TestDb::sqlite_temp().await.unwrap();
+    let db = TestDb::from_env().await.unwrap();
     import(&db, None).await;
     let world = WorldContent::read(&db).await.unwrap();
     (db, world)

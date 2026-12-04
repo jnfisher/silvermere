@@ -258,7 +258,7 @@ fn verb(k: ChangeKind) -> &'static str {
 pub struct Failure {
     pub status: StatusCode,
     pub code: &'static str,
-    pub record: Record,
+    pub record: Box<Record>,
 }
 
 impl Failure {
@@ -270,7 +270,7 @@ impl Failure {
         Self {
             status,
             code,
-            record,
+            record: Box::new(record),
         }
     }
 
@@ -512,7 +512,7 @@ impl Installer {
                 if !dest.exists() {
                     return crate::backups::take(&cfg, &dest).map_err(|e| e.to_string());
                 }
-                at = at + jiff::SignedDuration::from_secs(1);
+                at += jiff::SignedDuration::from_secs(1);
             }
         })
         .await

@@ -307,6 +307,10 @@ unless `--reset-state` (replace the game state) or `--content-only` (keep it) sa
 of the state there; `--live` with a database is an error. A file with none of NMR's `Items`,
 `Monsters`, `Rooms` or `Spells` tables is not an NMR export.
 
+**Mod packs.** The smaller `.mdb` files sysops share as mods (a spell set, a quest, a shop)
+are applied with `silvermere mod apply` instead, over the world the server has, with a
+preview, a backup, a rollback and an undo: [mods.md](mods.md).
+
 **Checked** (2026-11-27) with the MudRev (`MudRevV11p.mdb`, NMR 1.6, 2005) and SiliconRev
 (`SiliconRev.mdb`, NMR 1.6.1, 2010) databases from mudinfo.net: both import (72,571 and 72,677
 rooms, 25 classes, 18 races), the dry run's checks are clean (149 unreadable room names of
