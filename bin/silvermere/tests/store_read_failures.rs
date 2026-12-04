@@ -1,9 +1,10 @@
 //! #46: a store read a waiting state needs is answered when it fails, not dropped.
 //!
 //! The pool is closed under a running store, so every character read below fails. Each
-//! job must produce exactly one `EngineInput::Custom` for its session: one answer per
-//! job, or a second answer goes unnoticed. The session ids are distinct, so a second
-//! answer would repeat an id and leave another job unanswered.
+//! job must produce exactly one `EngineInput::Custom`: one answer per job, so a second
+//! send is a duplicate and a missing one leaves a state waiting. The four session jobs
+//! have distinct ids, so a duplicate is a repeated id rather than a shifted set; the
+//! cleanup and account-delete scans have no session and are counted apart.
 //!
 //! The pool is reconnected before the job queue closes. The persistence worker retries
 //! a closed pool forever, so the final flush would otherwise hang the test on the wrong
@@ -16,6 +17,7 @@ use std::time::Duration;
 use silvermere::store::{self, Job};
 use silvermere_engine::gangs::{GangQuery, OfflineOp};
 use silvermere_engine::{EngineInput, SessionId};
+use silvermere_types::ids::AccountId;
 
 const WAIT: Duration = Duration::from_secs(5);
 
@@ -60,6 +62,10 @@ async fn a_closed_pool_gets_an_answer_for_every_read() {
                 op: OfflineOp::Promote,
             },
         },
+        Job::CleanupScan,
+        Job::AccountDeleteScan {
+            account: AccountId(99),
+        },
     ] {
         jobs.send(job).unwrap();
     }
@@ -67,10 +73,10 @@ async fn a_closed_pool_gets_an_answer_for_every_read() {
     // the answers come on the store's std channel: receive them off the runtime
     let (answers, from_store) = tokio::task::spawn_blocking(move || {
         let mut got = Vec::new();
-        for id in 1..=4 {
+        for n in 1..=6 {
             let answer = from_store
                 .recv_timeout(WAIT)
-                .unwrap_or_else(|_| panic!("no answer for session {id} within {WAIT:?}"));
+                .unwrap_or_else(|_| panic!("answer {n} of 6 did not arrive within {WAIT:?}"));
             got.push(answer);
         }
         (got, from_store)
@@ -78,26 +84,37 @@ async fn a_closed_pool_gets_an_answer_for_every_read() {
     .await
     .unwrap();
 
-    let mut answered: Vec<SessionId> = answers
-        .iter()
-        .map(|a| match a {
+    let mut answered: Vec<SessionId> = Vec::new();
+    let mut sessionless = 0usize;
+    for answer in &answers {
+        match answer {
             EngineInput::Custom {
                 session: Some(id), ..
-            } => *id,
-            _ => panic!("not a Custom answer for a session: {a:?}"),
-        })
-        .collect();
+            } => answered.push(*id),
+            EngineInput::Custom { session: None, .. } => sessionless += 1,
+            other => panic!("not a Custom answer: {other:?}"),
+        }
+    }
     answered.sort_by_key(|id| id.0);
     assert_eq!(
         answered,
         [SessionId(1), SessionId(2), SessionId(3), SessionId(4)],
-        "one answer per job"
+        "one answer per session job"
+    );
+    assert_eq!(
+        sessionless, 2,
+        "one answer each for the cleanup and account-delete scans"
     );
 
     // before the queue closes: the worker retries a closed pool forever
     db.reconnect().await.unwrap();
     drop(jobs);
-    drop(from_store);
     store.await.unwrap();
+    // the store dropped its sender: a seventh answer would still be in the channel
+    let extra = from_store.try_recv();
+    assert!(
+        matches!(extra, Err(std::sync::mpsc::TryRecvError::Disconnected)),
+        "a second answer for one job: {extra:?}"
+    );
     t.close().await;
 }
