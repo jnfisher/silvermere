@@ -396,9 +396,10 @@ async fn a_write_that_meets_a_held_lock_is_retried_not_dropped() {
 /// back to the pool, or the retry reports a commit that never happened and leaves a
 /// transaction open that holds the write lock.
 ///
-/// Mounts a small tmpfs, so it needs root and Linux: `cargo test -- --ignored`.
+/// Mounts a small tmpfs, so it needs `CAP_SYS_ADMIN`: root, or an unprivileged user
+/// namespace (`unshare -r -m`). Linux only: `cargo test -- --ignored`.
 #[tokio::test]
-#[ignore = "mounts a tmpfs: needs root"]
+#[ignore = "mounts a tmpfs: needs CAP_SYS_ADMIN (root or a user namespace)"]
 async fn a_full_disk_is_retried_and_leaves_no_open_transaction() {
     use std::io::Write as _;
     use std::process::Command;
