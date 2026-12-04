@@ -325,8 +325,12 @@ async fn auth_matrix_on_every_route() {
                 for (name, secret, scopes) in TOKENS {
                     let allowed = scopes.contains(&Scope::Admin) || scopes.contains(&needed);
                     let r = call(Some(secret)).await;
-                    if allowed && spec.path.starts_with("/v1/world-hold") {
-                        // one hold at a time and made-up ids: its own test has the answers
+                    if allowed
+                        && (spec.path.starts_with("/v1/world-hold")
+                            || spec.path.starts_with("/v1/mods"))
+                    {
+                        // one hold at a time and made-up ids, and no mod installer here: their
+                        // own tests have the answers (mods: bin/silvermere/tests/mods_e2e.rs)
                         assert!(![401, 403].contains(&r.status), "{who} with {name}");
                     } else if allowed {
                         let ok = if spec.built { 200 } else { 501 };
