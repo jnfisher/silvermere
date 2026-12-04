@@ -130,6 +130,23 @@ pub fn on_checked(world: &mut World, id: SessionId, taken: bool) {
     }
 }
 
+/// The store could not answer [`EngineOutput::NameCheck`]: the error and the name prompt,
+/// the record kept. The player types a name to retry, so no check is asked again against
+/// the dead store. A failed check is never a free name.
+pub fn on_check_failed(world: &mut World, id: SessionId) {
+    let Some(s) = world.sessions.get(&id) else {
+        return;
+    };
+    if s.state != SessionState::NewChar(NewCharStep::Validating) || s.player().is_none() {
+        return;
+    }
+    if let Some(s) = world.session_mut(id) {
+        s.output.push(Msg::StoreReadFailed);
+        s.output.push(Msg::NewNamePrompt);
+        s.state = SessionState::NewChar(NewCharStep::Name);
+    }
+}
+
 /// `NewCharStep::Validating`: input is ignored while the check runs.
 pub fn on_validating(world: &mut World, input: Input<'_>) -> Outcome {
     tell(world, input.id, Msg::ValidatingWait);
