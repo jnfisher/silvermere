@@ -386,6 +386,8 @@ every record changed, field by field, and what lies on the floors, in the shops 
 stays as it was. The console's **Mods** panel does the same from the browser: upload,
 preview, apply, undo. [docs/mods.md](docs/mods.md) has the details.
 
+<p align="center"><img src="docs/images/console-mods.png" alt="The console's Mods panel: the file picker and Preview button, and two packs applied from it, 5thWeaponTrader.zip (186 records) and SpellMod_v2.1.zip (326 records)" width="600"></p>
+
 ## How we know it's faithful
 
 We ran the original `WCCMMUD.DLL` under [MBBSEmu](https://github.com/mbbsemu/MBBSEmu) and used
