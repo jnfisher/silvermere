@@ -284,6 +284,11 @@ async fn the_export_is_the_open_pages_as_files() {
     assert!(home.contains("href=\"/silvermere/docs/install\""));
     assert!(!home.contains("Sign in"), "nobody signs in to a copy");
     assert!(read("docs/install.html").contains("/silvermere/assets/style.css"));
+    // the URLs carry the assets' version, so an upgraded server's pages never run with the
+    // style sheet or script a browser kept from the last one
+    let v = silvermere_web::page::asset_version();
+    assert!(read("docs/install.html").contains(&format!("/silvermere/assets/style.css?v={v}")));
+    assert!(read("docs/install.html").contains(&format!("/silvermere/assets/app.js?v={v}")));
     assert!(read("settings.html").contains("server.telnet_bind"));
     assert!(read("faq.html").contains("<h1"));
     assert!(dir.join("assets/images/silvermere-logo.png").exists());

@@ -14,6 +14,26 @@ pub const SCRIPT: &str = include_str!("app.js");
 /// The console, served as `/assets/console.js`.
 pub const CONSOLE_SCRIPT: &str = include_str!("console.js");
 
+/// A short hash of the style sheet and the scripts, put on their URLs (`?v=...`). The
+/// browser keeps them for an hour; a server upgraded within that hour serves pages whose
+/// URLs it has not seen, so the page never runs with the last version's script (1.1.0's
+/// console ran 1.0.8's, whose Mods form did nothing but reload the page).
+pub fn asset_version() -> &'static str {
+    static V: std::sync::LazyLock<String> = std::sync::LazyLock::new(|| {
+        // FNV-1a, 64 bits: a cache key, not a checksum
+        let mut h: u64 = 0xcbf2_9ce4_8422_2325;
+        for b in [STYLE, SCRIPT, CONSOLE_SCRIPT]
+            .iter()
+            .flat_map(|s| s.bytes())
+        {
+            h ^= u64::from(b);
+            h = h.wrapping_mul(0x0100_0000_01b3);
+        }
+        format!("{:012x}", h & 0xffff_ffff_ffff)
+    });
+    &V
+}
+
 /// Which entry of the top navigation is the current one.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Nav {
@@ -61,7 +81,7 @@ pub fn layout(c: &Chrome<'_>, title: &str, nav: Nav, body: &str) -> String {
         "<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n\
          <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n\
          <title>{title} · Silvermere</title>\n\
-         <link rel=\"stylesheet\" href=\"{base}/assets/style.css\">\n\
+         <link rel=\"stylesheet\" href=\"{base}/assets/style.css?v={v}\">\n\
          <link rel=\"icon\" href=\"{base}/assets/images/silvermere-logo.png\">\n\
          </head>\n<body>\n<header>\n\
          <a class=\"brand\" href=\"{base}/\"><img src=\"{base}/assets/images/silvermere-logo.png\" \
@@ -70,7 +90,7 @@ pub fn layout(c: &Chrome<'_>, title: &str, nav: Nav, body: &str) -> String {
          <footer>Silvermere {} · these pages were built with the server and describe this version · \
          <a href=\"{base}/docs/web\">about these pages</a> · \
          <a href=\"https://github.com/jnfisher/silvermere\">source</a></footer>\n\
-         <script src=\"{base}/assets/app.js\"></script>\n</body>\n</html>\n",
+         <script src=\"{base}/assets/app.js?v={v}\"></script>\n</body>\n</html>\n",
         link("/", "Home", nav == Nav::Home),
         link("/docs", "Documentation", nav == Nav::Docs),
         link("/faq", "FAQ", nav == Nav::Faq),
@@ -82,6 +102,7 @@ pub fn layout(c: &Chrome<'_>, title: &str, nav: Nav, body: &str) -> String {
         },
         escape(c.version),
         title = escape(title),
+        v = asset_version(),
     )
 }
 
@@ -216,9 +237,10 @@ pub fn console(c: &Chrome<'_>, csrf: &str, notices: &[String]) -> String {
     <div class="buttons"><button type="submit" value="ok">Go on</button> <button type="button" id="password-cancel" class="link">Cancel</button></div>
   </form>
 </dialog>
-<script src="{base}/assets/console.js"></script>
+<script src="{base}/assets/console.js?v={v}"></script>
 </main>"#,
         csrf = escape(csrf),
+        v = asset_version(),
     );
     layout(c, "Console", Nav::Console, &body)
 }
