@@ -13,6 +13,7 @@ pub mod config;
 pub mod console;
 pub mod gate;
 pub mod moderation;
+pub mod mods;
 pub mod planned;
 pub mod restart;
 pub mod spectate;
@@ -483,6 +484,10 @@ pub async fn serve_world_with_db(
         events_db.clone(),
         Some(persist.hold_handle()),
     ));
+    // Nightmare Redux mod packs (`/v1/mods`), kept in <data_dir>/mods/
+    state.mods = std::sync::Arc::new(mods::ApiInstaller(std::sync::Arc::new(
+        mods::Installer::new(cfg.clone(), events_db.clone()),
+    )));
     // the web console's token: in memory only, for the console's in-process calls
     let console_secret = console::new_secret();
     state.console = Some(silvermere_api::Token::new(
@@ -850,6 +855,7 @@ pub fn run(args: impl IntoIterator<Item = std::ffi::OsString>) -> anyhow::Result
         Character { action } => commands::character::run(&cfg, action),
         Admin { action } => commands::admin::run(&cfg, action),
         Sysop { action, json } => Ok(commands::sysop::run(&cfg, action, *json)),
+        Mod { action } => commands::mods::run(&cfg, action),
         Setup(a) => commands::first_start::setup(
             &cfg,
             a.yes,

@@ -82,6 +82,12 @@ pub enum Command {
     /// asks for a sysop account if there is none, and on a first install how to back up
     /// (install.sh runs it).
     Setup(SetupArgs),
+    /// Nightmare Redux mod packs: show, apply (with a backup and rollback), list, undo.
+    #[command(name = "mod")]
+    Mod {
+        #[command(subcommand)]
+        action: crate::commands::mods::ModCmd,
+    },
     /// Show and change the settings file (silvermere.toml).
     #[command(name = "config")]
     Settings {

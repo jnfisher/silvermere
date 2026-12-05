@@ -24,7 +24,10 @@
 //! appearing. The stock `WCCUPDAT.DAT` pass runs on the base before the rows are applied, and
 //! not after, so it cannot turn edited records back into stock ones.
 
+pub mod back;
 mod columns;
+pub mod modpack;
+pub mod source;
 
 use std::collections::HashMap;
 use std::hash::Hash;
@@ -55,7 +58,8 @@ pub enum NmrError {
     },
     /// The database has none of NMR's tables.
     #[error(
-        "{0}: not a Nightmare Redux export (no Items, Monsters, Rooms or Spells table); \
+        "{0}: not a Nightmare Redux export (none of its Items, Rooms, Spells, Monsters, Shops, \
+         Classes, Races, Actions, Messages or Textblocks tables); \
          export the realm from Nightmare Redux with Database > Export"
     )]
     NotNmr(String),
@@ -175,9 +179,10 @@ pub struct Database {
 }
 
 /// The tables NMR exports.
-const TABLES: [&str; 10] = [
+const TABLES: [&str; 11] = [
     "Actions",
     "Classes",
+    "Info",
     "Items",
     "Messages",
     "Monsters",
@@ -195,6 +200,11 @@ impl Database {
             .file_name()
             .map(|n| n.to_string_lossy().into_owned())
             .unwrap_or_else(|| path.display().to_string());
+        Self::open_as(path, name)
+    }
+
+    /// [`Database::open`], named `name` in its errors and counts (an unpacked copy).
+    pub fn open_as(path: &Path, name: String) -> Result<Self, NmrError> {
         let open_err = |e: &dyn std::fmt::Display| NmrError::Open {
             file: name.clone(),
             reason: e.to_string(),
@@ -228,9 +238,9 @@ impl Database {
                 },
             );
         }
-        if !["Items", "Monsters", "Rooms", "Spells"]
+        if !TABLES
             .iter()
-            .any(|t| tables.contains_key(*t))
+            .any(|t| *t != "Info" && tables.contains_key(*t))
         {
             return Err(NmrError::NotNmr(name));
         }

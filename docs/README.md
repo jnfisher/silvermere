@@ -15,6 +15,7 @@
 | [config-defaults.md](config-defaults.md) | every option of the original and what became of it (generated) |
 | [differences.md](differences.md) | what is different from the original |
 | [import.md](import.md) | importing the legacy world files |
+| [mods.md](mods.md) | Nightmare Redux mod packs: preview, apply, roll back, undo |
 | [admin-api.md](admin-api.md) | the admin HTTP API |
 | [metrics.md](metrics.md) | Prometheus metrics, shutdown, backups |
 | [auth.md](auth.md) | accounts, login dialogue, lockout, BBS door (rlogin) |
