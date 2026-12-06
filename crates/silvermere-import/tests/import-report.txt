@@ -1,0 +1,34 @@
+rooms [WCCMP001.VIR]: 26720 records read, 26720 written, 0 skipped
+rooms [NEWMP001.VIR]: 0 records read, 0 written, 0 skipped
+items [WCCITEMS.VIR]: 1950 records read, 1950 written, 0 skipped
+monsters [WCCKNMSR.VIR]: 1101 records read, 1101 written, 0 skipped
+active_monsters [WCCACMSR.VIR]: 0 records read, 0 written, 0 skipped
+spells [WCCSPELS.VIR]: 1379 records read, 1379 written, 0 skipped
+classes [WCCCLASS.VIR]: 15 records read, 15 written, 0 skipped
+races [WCCRACE.VIR]: 13 records read, 13 written, 0 skipped
+shops [WCCSHOPS.VIR]: 178 records read, 178 written, 0 skipped
+messages [WCCMSG.VIR]: 3867 records read, 3867 written, 0 skipped
+text_blocks [WCCTEXT.VIR]: 3467 records read, 3467 written, 0 skipped
+actions [WCCACTS.VIR]: 64 records read, 64 written, 0 skipped
+gangs [WCCGANGS.VIR]: 0 records read, 0 written, 0 skipped
+bank_books [WCCBANKS.VIR]: 0 records read, 0 written, 0 skipped
+item_ownership [WCCITOWN.VIR]: 0 records read, 0 written, 0 skipped
+characters [WCCUSERS.VIR]: 0 records read, 0 written, 0 skipped
+patches [WCCUPDAT.DAT] UPD_RACE    13 applied (0 rewritten), 0 inserted
+patches [WCCUPDAT.DAT] UPD_CLASS   15 applied (0 rewritten), 0 inserted
+patches [WCCUPDAT.DAT] UPD_ROOM    26720 applied (6948 rewritten), 0 inserted
+patches [WCCUPDAT.DAT] UPD_SHOP    178 applied (0 rewritten), 0 inserted
+patches [WCCUPDAT.DAT] UPD_ITEM    1950 applied (0 rewritten), 0 inserted
+patches [WCCUPDAT.DAT] UPD_SPELL   1379 applied (0 rewritten), 0 inserted
+patches [WCCUPDAT.DAT] UPD_KNMON   1101 applied (0 rewritten), 0 inserted
+patches [WCCUPDAT.DAT] UPD_MESSAGE 3867 applied (0 rewritten), 0 inserted
+patches [WCCUPDAT.DAT] UPD_TEXT    3467 applied (0 rewritten), 0 inserted
+patches [WCCUPDAT.DAT] UPD_ACTION  64 applied (64 rewritten), 0 inserted
+patches [WCCUPDAT.DAT]: 38754 records, seqnum 1..38754, 21 gang shops left alone
+assets [WCCHSE.ZIP]: 47 files, 47 written, 0 kept
+assets [WCCEMB.ZIP]: 10 files, 10 written, 0 kept
+assets [WCCBAN.ZIP]: 10 files, 10 written, 0 kept
+assets [WCCSTA.ZIP]: 14 files, 14 written, 0 kept
+assets [WCCSTO.ZIP]: 7 files, 7 written, 0 kept
+assets [text files]: 8 files, 8 written, 0 kept
+assets [WCCMMUD.DLL]: 1 files, 1 written, 0 kept
