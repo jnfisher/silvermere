@@ -10,61 +10,61 @@ Rendered from `migrations/sqlite/0001_schema.sql` and `migrations/sqlite/0002_wo
 | Table | Columns | Description |
 |---|---|---|
 | [`accounts`](#accounts) | 7 | A login account |
-| [`account_roles`](#account-roles) | 2 | Roles granted to an account: player, sysop, gameop (the original SYSOPKEY/GAMOPKEY) |
+| [`account_roles`](#account_roles) | 2 | Roles granted to an account: player, sysop, gameop (the original SYSOPKEY/GAMOPKEY) |
 | [`rooms`](#rooms) | 32 | Room record, WCCMP001: the static part |
-| [`room_exits`](#room-exits) | 9 | exits[d], exittypes[d], exitpar1s..4s[d], one row per used slot |
-| [`room_placed_items`](#room-placed-items) | 3 | placed[NPLACED]: items placed in the room by the sysop |
+| [`room_exits`](#room_exits) | 9 | exits[d], exittypes[d], exitpar1s..4s[d], one row per used slot |
+| [`room_placed_items`](#room_placed_items) | 3 | placed[NPLACED]: items placed in the room by the sysop |
 | [`items`](#items) | 44 | Item record, WCCITEMS |
-| [`item_abilities`](#item-abilities) | 4 | abilities[NITEMABILS] with abilvals[] |
-| [`item_classes`](#item-classes) | 3 | classes[10]: classes allowed, none stored = any |
-| [`item_races`](#item-races) | 3 | races[10]: races allowed, none stored = any |
-| [`item_negates`](#item-negates) | 3 | negates[10]: spells negated while worn |
+| [`item_abilities`](#item_abilities) | 4 | abilities[NITEMABILS] with abilvals[] |
+| [`item_classes`](#item_classes) | 3 | classes[10]: classes allowed, none stored = any |
+| [`item_races`](#item_races) | 3 | races[10]: races allowed, none stored = any |
+| [`item_negates`](#item_negates) | 3 | negates[10]: spells negated while worn |
 | [`monsters`](#monsters) | 42 | Known-monster record, WCCKNMSR |
-| [`monster_abilities`](#monster-abilities) | 4 | abilities[NRECABILS] with abilvals[] |
-| [`monster_attacks`](#monster-attacks) | 12 | The five attack slots: atktypes, atkaccs, atkpcts, atkmins, atkmaxs, hitmsgs, defmsgs, missmsgs, atkenergy, hitspells at one index |
-| [`monster_items`](#monster-items) | 5 | items[NMONITEMS] with itemuses[] and itempcts[] |
-| [`monster_spells`](#monster-spells) | 5 | spells[NMONSPELLS] with spellpcts[] and spelllvls[]: cast after combat rounds |
+| [`monster_abilities`](#monster_abilities) | 4 | abilities[NRECABILS] with abilvals[] |
+| [`monster_attacks`](#monster_attacks) | 12 | The five attack slots: atktypes, atkaccs, atkpcts, atkmins, atkmaxs, hitmsgs, defmsgs, missmsgs, atkenergy, hitspells at one index |
+| [`monster_items`](#monster_items) | 5 | items[NMONITEMS] with itemuses[] and itempcts[] |
+| [`monster_spells`](#monster_spells) | 5 | spells[NMONSPELLS] with spellpcts[] and spelllvls[]: cast after combat rounds |
 | [`spells`](#spells) | 30 | Spell record, WCCSPELS |
-| [`spell_abilities`](#spell-abilities) | 4 | abilities[NRECABILS] with abilvals[] |
+| [`spell_abilities`](#spell_abilities) | 4 | abilities[NRECABILS] with abilvals[] |
 | [`classes`](#classes) | 14 | Class record, WCCCLASS |
-| [`class_abilities`](#class-abilities) | 4 | abilities[NRECABILS] with abilvals[] |
+| [`class_abilities`](#class_abilities) | 4 | abilities[NRECABILS] with abilvals[] |
 | [`races`](#races) | 19 | Race record, WCCRACE |
-| [`race_abilities`](#race-abilities) | 4 | abilities[NRECABILS] with abilvals[] |
+| [`race_abilities`](#race_abilities) | 4 | abilities[NRECABILS] with abilvals[] |
 | [`shops`](#shops) | 12 | Shop record, WCCSHOPS |
-| [`shop_items`](#shop-items) | 7 | items[NSHOPITEMS] with maxqty[], regentime[], regennum[], regenpct[] |
+| [`shop_items`](#shop_items) | 7 | items[NSHOPITEMS] with maxqty[], regentime[], regennum[], regenpct[] |
 | [`messages`](#messages) | 4 | Message record, WCCMSG: a three-part message |
-| [`text_blocks`](#text-blocks) | 5 | Text-block record, WCCTEXT: one part of a text block |
+| [`text_blocks`](#text_blocks) | 5 | Text-block record, WCCTEXT: one part of a text block |
 | [`actions`](#actions) | 3 | Action record, WCCACTS: a social verb |
-| [`action_texts`](#action-texts) | 3 | texts[NACTTEXTS]: 0/1 single, 2-4 user, 5/6 monster, 7/8 inventory, 9/10 floor |
-| [`help_topics`](#help-topics) | 3 | Help topics from WCCMMHLP.MSG (filled by T-011) |
-| [`room_state`](#room-state) | 18 | The live part of the room record, one-to-one with rooms; a fresh import copies it from the content (the .VIR is the virgin state) |
-| [`room_floor_items`](#room-floor-items) | 6 | items[NROOMITEMS]/itemuses/itemcounts (hidden 0) and hiditems[NHIDITEMS]/hiditemuses/ hiditemcounts (hidden 1) |
-| [`room_monsters`](#room-monsters) | 3 | monsters[NROOMMONS]: active monsters standing in the room |
-| [`active_monsters`](#active-monsters) | 37 | Active-monster record, WCCACMSR: a live monster |
-| [`active_monster_trail`](#active-monster-trail) | 3 | trail[NAMTRAIL]: rooms passed, slot 0 latest |
-| [`active_monster_hunters`](#active-monster-hunters) | 3 | hunters[10]: active monsters tracking it |
-| [`active_monster_items`](#active-monster-items) | 4 | items[NMONITEMS] with itemuses[]: items carried |
-| [`active_monster_spells`](#active-monster-spells) | 5 | spells[NMONSPELLS] with spellvals[] and spelldurs[]: spells in effect |
-| [`monster_state`](#monster-state) | 3 | The live part of the known-monster record, one-to-one with monsters (the kill time) |
-| [`shop_stock`](#shop-stock) | 3 | qty[NSHOPITEMS]: live stock of each shop slot, one-to-one with shop_items |
+| [`action_texts`](#action_texts) | 3 | texts[NACTTEXTS]: 0/1 single, 2-4 user, 5/6 monster, 7/8 inventory, 9/10 floor |
+| [`help_topics`](#help_topics) | 3 | Help topics from WCCMMHLP.MSG (filled by T-011) |
+| [`room_state`](#room_state) | 18 | The live part of the room record, one-to-one with rooms; a fresh import copies it from the content (the .VIR is the virgin state) |
+| [`room_floor_items`](#room_floor_items) | 6 | items[NROOMITEMS]/itemuses/itemcounts (hidden 0) and hiditems[NHIDITEMS]/hiditemuses/ hiditemcounts (hidden 1) |
+| [`room_monsters`](#room_monsters) | 3 | monsters[NROOMMONS]: active monsters standing in the room |
+| [`active_monsters`](#active_monsters) | 37 | Active-monster record, WCCACMSR: a live monster |
+| [`active_monster_trail`](#active_monster_trail) | 3 | trail[NAMTRAIL]: rooms passed, slot 0 latest |
+| [`active_monster_hunters`](#active_monster_hunters) | 3 | hunters[10]: active monsters tracking it |
+| [`active_monster_items`](#active_monster_items) | 4 | items[NMONITEMS] with itemuses[]: items carried |
+| [`active_monster_spells`](#active_monster_spells) | 5 | spells[NMONSPELLS] with spellvals[] and spelldurs[]: spells in effect |
+| [`monster_state`](#monster_state) | 3 | The live part of the known-monster record, one-to-one with monsters (the kill time) |
+| [`shop_stock`](#shop_stock) | 3 | qty[NSHOPITEMS]: live stock of each shop slot, one-to-one with shop_items |
 | [`characters`](#characters) | 130 | Player record, WCCUSERS, without the session-only members (leader, group, scanpos) and the unk_* spans |
-| [`character_spells_cast`](#character-spells-cast) | 5 | spells[NSPELLCAST] with spellvals[] and spellrnds[]: spells cast on the character |
-| [`character_inventory`](#character-inventory) | 4 | items[NINVITEMS] with itemuses[]: the inventory |
-| [`character_keys`](#character-keys) | 4 | keys[NKEYS] with keyuses[]: the key ring |
-| [`character_spellbook`](#character-spellbook) | 3 | spellbook[NSPELLBOOK]: known spells |
-| [`character_worn`](#character-worn) | 4 | worn[NWORN] with wornuses[]: worn items |
-| [`character_trail`](#character-trail) | 4 | trailmaps[NTRAIL] with trailrooms[]: the last rooms (track) |
-| [`character_abilities`](#character-abilities) | 4 | abils[NABILITY] with abilvals[]: the character's abilities |
-| [`character_profiles`](#character-profiles) | 23 | Permanent-info record, genbb "WCC PERMANENT USER": settings kept across deaths and rerolls, one per account |
-| [`evil_points`](#evil-points) | 3 | Evil-points record, genbb "WCC MAJOR MUD EVIL": evil points kept over a death, one per account |
-| [`bank_books`](#bank-books) | 6 | Bank-book record, WCCBANKS: key 0 is (userid, bank) |
+| [`character_spells_cast`](#character_spells_cast) | 5 | spells[NSPELLCAST] with spellvals[] and spellrnds[]: spells cast on the character |
+| [`character_inventory`](#character_inventory) | 4 | items[NINVITEMS] with itemuses[]: the inventory |
+| [`character_keys`](#character_keys) | 4 | keys[NKEYS] with keyuses[]: the key ring |
+| [`character_spellbook`](#character_spellbook) | 3 | spellbook[NSPELLBOOK]: known spells |
+| [`character_worn`](#character_worn) | 4 | worn[NWORN] with wornuses[]: worn items |
+| [`character_trail`](#character_trail) | 4 | trailmaps[NTRAIL] with trailrooms[]: the last rooms (track) |
+| [`character_abilities`](#character_abilities) | 4 | abils[NABILITY] with abilvals[]: the character's abilities |
+| [`character_profiles`](#character_profiles) | 23 | Permanent-info record, genbb "WCC PERMANENT USER": settings kept across deaths and rerolls, one per account |
+| [`evil_points`](#evil_points) | 3 | Evil-points record, genbb "WCC MAJOR MUD EVIL": evil points kept over a death, one per account |
+| [`bank_books`](#bank_books) | 6 | Bank-book record, WCCBANKS: key 0 is (userid, bank) |
 | [`gangs`](#gangs) | 10 | Gang record, WCCGANGS |
-| [`item_ownership`](#item-ownership) | 7 | Item-ownership record, WCCITOWN: where one copy of a limited item is |
+| [`item_ownership`](#item_ownership) | 7 | Item-ownership record, WCCITOWN: where one copy of a limited item is |
 | [`events`](#events) | 8 | Append-only game events; the shocst call sites write here as well as to tracing |
-| [`world_import`](#world-import) | 3 | One row: `silvermere import` writes started_at (and clears finished_at) before its first table and finished_at after its last, so a start can tell a world an import left half written from a whole one |
-| [`account_sanctions`](#account-sanctions) | 6 | What a sysop has put on an account: a ban (no login), a jail (held in the jail room) or a mute (no gossip or auction) |
-| [`ip_bans`](#ip-bans) | 6 | Telnet connections from these addresses are closed before the login screen |
-| [`realm_closed`](#realm-closed) | 4 | One row while the realm is closed: only sysops may log in |
+| [`world_import`](#world_import) | 3 | One row: `silvermere import` writes started_at (and clears finished_at) before its first table and finished_at after its last, so a start can tell a world an import left half written from a whole one |
+| [`account_sanctions`](#account_sanctions) | 6 | What a sysop has put on an account: a ban (no login), a jail (held in the jail room) or a mute (no gossip or auction) |
+| [`ip_bans`](#ip_bans) | 6 | Telnet connections from these addresses are closed before the login screen |
+| [`realm_closed`](#realm_closed) | 4 | One row while the realm is closed: only sysops may log in |
 
 ## accounts
 
