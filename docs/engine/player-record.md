@@ -33,6 +33,13 @@ health probe watches. The same task answers `EngineOutput::NameCheck` from
 All four are keyed by account: an account has one character. If that ever changes, the
 profile key (account or character slot) needs a decision from John.
 
+The gate reads the profile and evil-point rows at login (`gate::login_for`), and
+`logged_in` inserts each only when the map does not already hold the account: a save in
+this run put its record there first and is newer than the gate's read. `WorldSnapshot`
+leaves both lists empty on purpose, so this read is what keeps a kept record across a
+restart. A sysop clear (`CP`/`C`) that runs while a login's read is in flight can still
+be undone by that login: the read started before the row was deleted and arrives after it.
+
 The flush after a logoff sends the logoff's save in the same event (`Engine::flush`).
 
 Every character write and deletion goes through `player::queue_character` or
