@@ -4274,6 +4274,10 @@ note = "SYSOP DEBUG only."
 text = "{@ANSI_CLRLINE}{@ANSI_LTRED}MUD Internal Error - Please tell your sysop\r{msg}"
 example = { msg = "cant find gang" }
 note = "An internal error reported to a player: msg follows with no line end of its own (the prompt follows on the same line)."
+
+[messages.store_read_failed]
+text = "{@ANSI_LTRED}The character records could not be read. Please try again.\r"
+note = "[new] Not in the original game (Btrieve reads did not fail): a store read a waiting state needed failed; the state returns to its prompt so the player or sysop can retry."
 # ---- T-054: the text block script engine, exit actions, monster talk.
 
 [messages.script_message]

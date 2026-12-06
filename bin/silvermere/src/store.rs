@@ -51,6 +51,11 @@
 //! flush and the same read would give. They read only characters (and accounts, which
 //! are written directly), so the room, monster and shop writes queued before them do not
 //! change their answer, and over a slow database a name check does not wait for them.
+//!
+//! A read that fails is answered as well: `Failure` is computed before `handle` takes
+//! the job, and the error branch sends the waiting state its failure answer, so no state
+//! waits for an answer that is never coming. Cleanup and account deletion answer through
+//! the same table rather than sending their own.
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -96,6 +101,64 @@ pub enum Job {
     },
 }
 
+/// What a failed job owes the state that waits for it, computed before `handle` consumes
+/// the job. The failure answer goes back on the engine channel, so no wait is left for an
+/// answer that is never coming.
+enum Failure {
+    NameCheck(SessionId),
+    Roster(SessionId),
+    Gang(SessionId, GangQuery),
+    Cleanup,
+    AccountDelete(AccountId),
+}
+
+impl Failure {
+    /// The failure answer `job` owes, or `None` for a write (and `Reload`).
+    fn of(job: &Job) -> Option<Self> {
+        match job {
+            Job::NameCheck { id, .. } => Some(Self::NameCheck(*id)),
+            Job::Roster { id } => Some(Self::Roster(*id)),
+            Job::GangQuery { id, query } => Some(Self::Gang(*id, query.clone())),
+            Job::CleanupScan => Some(Self::Cleanup),
+            Job::AccountDeleteScan { account } => Some(Self::AccountDelete(*account)),
+            Job::Persist(_) | Job::Reload { .. } => None,
+        }
+    }
+
+    /// The engine input that gives the waiting state its failure answer.
+    fn answer(self, e: &silvermere_db::DbError) -> EngineInput {
+        let message = e.to_string();
+        match self {
+            Self::NameCheck(id) => EngineInput::Custom {
+                session: Some(id),
+                run: Box::new(move |w| validate_name::on_check_failed(w, id)),
+            },
+            Self::Roster(id) => EngineInput::Custom {
+                session: Some(id),
+                run: Box::new(move |w| {
+                    silvermere_engine::state::sysop_menu::on_roster_failed(w, id);
+                }),
+            },
+            Self::Gang(id, query) => EngineInput::Custom {
+                session: Some(id),
+                run: Box::new(move |w| {
+                    gangs::on_query_answer(w, id, query, GangAnswer::Failed(message));
+                }),
+            },
+            Self::Cleanup => EngineInput::Custom {
+                session: None,
+                run: Box::new(silvermere_engine::cleanup::on_scan_failed),
+            },
+            Self::AccountDelete(account) => EngineInput::Custom {
+                session: None,
+                run: Box::new(move |w| {
+                    session::on_account_scan(w, account, AccountScan::Failed(message));
+                }),
+            },
+        }
+    }
+}
+
 /// Runs until every sender of `jobs` is gone (the bridge stops at `EngineOutput::Stopped`),
 /// then flushes the worker and returns.
 pub async fn run(
@@ -120,6 +183,7 @@ pub async fn run(
             job,
             Job::Persist(PersistRequest::Character { .. } | PersistRequest::DeleteCharacter { .. })
         );
+        let failure = Failure::of(&job);
         match handle(&db, &persist, &mut rows, &to_engine, job).await {
             Ok(()) => {
                 written += u64::from(character);
@@ -130,6 +194,9 @@ pub async fn run(
             }
             Err(e) => {
                 tracing::error!(%e, "persistence request failed");
+                if let Some(f) = failure {
+                    let _ = to_engine.send(f.answer(&e));
+                }
                 if character {
                     acking = false;
                 }
@@ -410,56 +477,30 @@ async fn handle(
             });
         }
         Job::CleanupScan => {
-            let scan = async {
-                let rows: Vec<_> = all_characters(db, persist)
-                    .await?
-                    .into_iter()
-                    .map(|r| (r.account, r.character))
-                    .collect();
-                Ok::<_, silvermere_db::DbError>(rows)
-            };
-            match scan.await {
-                Ok(rows) => {
-                    let _ = to_engine.send(EngineInput::Custom {
-                        session: None,
-                        run: Box::new(move |w| {
-                            silvermere_engine::cleanup::on_scan(w, rows);
-                        }),
-                    });
-                }
-                Err(e) => {
-                    // the run must not wait for an answer that never comes
-                    let _ = to_engine.send(EngineInput::Custom {
-                        session: None,
-                        run: Box::new(silvermere_engine::cleanup::on_scan_failed),
-                    });
-                    return Err(e);
-                }
-            }
+            let rows: Vec<_> = all_characters(db, persist)
+                .await?
+                .into_iter()
+                .map(|r| (r.account, r.character))
+                .collect();
+            let _ = to_engine.send(EngineInput::Custom {
+                session: None,
+                run: Box::new(move |w| {
+                    silvermere_engine::cleanup::on_scan(w, rows);
+                }),
+            });
         }
         Job::AccountDeleteScan { account } => {
-            let scan = async {
-                // accounts are written directly, never queued
-                if db.accounts().get(account).await?.is_none() {
-                    return Ok(AccountScan::NoAccount);
-                }
+            // accounts are written directly, never queued
+            let answer = if db.accounts().get(account).await?.is_none() {
+                AccountScan::NoAccount
+            } else {
                 let stored = by_account(db, persist, account).await?;
-                Ok::<_, silvermere_db::DbError>(AccountScan::Found(
-                    stored.map(|r| Box::new(r.character)),
-                ))
+                AccountScan::Found(stored.map(|r| Box::new(r.character)))
             };
-            let (answer, failed) = match scan.await {
-                Ok(a) => (a, None),
-                Err(e) => (AccountScan::Failed(e.to_string()), Some(e)),
-            };
-            // the request must not wait for an answer that never comes
             let _ = to_engine.send(EngineInput::Custom {
                 session: None,
                 run: Box::new(move |w| session::on_account_scan(w, account, answer)),
             });
-            if let Some(e) = failed {
-                return Err(e);
-            }
         }
         Job::Persist(PersistRequest::DeleteAccount(account)) => {
             persist.flush().await?;

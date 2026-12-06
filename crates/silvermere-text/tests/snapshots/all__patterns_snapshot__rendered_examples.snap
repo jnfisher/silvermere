@@ -4752,6 +4752,11 @@ stealth_line_end
   palette 1: \r\n
   palette 2: \r\n
   palette 3: \r\n
+store_read_failed
+  palette 0: \x1b[1;31mThe character records could not be read. Please try again.\r\n
+  palette 1: \x1b[1;31mThe character records could not be read. Please try again.\r\n
+  palette 2: \x1b[1;31mThe character records could not be read. Please try again.\r\n
+  palette 3: \x1b[1;31mThe character records could not be read. Please try again.\r\n
 stun_rise
   palette 0: \x1b[79D\x1b[K\x1b[0;33mSlightly dazed you get back onto your feet.\r\n
   palette 1: \x1b[79D\x1b[K\x1b[0;33mSlightly dazed you get back onto your feet.\r\n
