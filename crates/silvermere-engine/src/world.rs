@@ -499,10 +499,18 @@ impl World {
         // (`shop_stock`), a gang shop's slots and markup (its members change them), the copies
         // of a limited item in play (`item.active`) and a monster's alive count and last
         // kill (`monster_state`).
-        let stock: BTreeMap<ShopNo, [u16; silvermere_types::sizes::NSHOPITEMS]> = self
+        // A slot's stock is kept only while it sells the same item: a slot given another
+        // item (an item added to the shop) takes the database's quantity, or it would show
+        // as out of stock until it restocked.
+        let stock: BTreeMap<ShopNo, [(ItemNo, u16); silvermere_types::sizes::NSHOPITEMS]> = self
             .shops
             .iter()
-            .map(|(&n, s)| (n, std::array::from_fn(|i| s.stock[i].qty)))
+            .map(|(&n, s)| {
+                (
+                    n,
+                    std::array::from_fn(|i| (s.stock[i].item, s.stock[i].qty)),
+                )
+            })
             .collect();
         let gang_shops: BTreeMap<ShopNo, Shop> = self
             .shops
@@ -518,10 +526,12 @@ impl World {
             .map(|(&n, m)| (n, (m.curalive, m.killed_at)))
             .collect();
         self.replace_content(snapshot);
-        for (n, qty) in stock {
+        for (n, had) in stock {
             if let Some(s) = self.shops.get_mut(&n) {
-                for (slot, q) in s.stock.iter_mut().zip(qty) {
-                    slot.qty = q;
+                for (slot, (item, q)) in s.stock.iter_mut().zip(had) {
+                    if slot.item == item {
+                        slot.qty = q;
+                    }
                 }
             }
         }
@@ -544,6 +554,11 @@ impl World {
                 m.killed_at = killed;
             }
         }
+        // Restocks are queued at start-up only: a timed slot new to the content (a new
+        // shop, or an item added to one) is queued now, or it would never restock.
+        let mut rng = self.rng.clone();
+        crate::shops::queue_new_timed_slots(self, &mut rng);
+        self.rng = rng;
         // The monsters in play copied their known monsters when they were made: each takes
         // what an edit to its known monster changed (and is written).
         crate::monsters::active::refresh_from_known(self, &known);

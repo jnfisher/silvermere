@@ -373,6 +373,43 @@ pub fn check_initiate_restocking(world: &mut World, shop: ShopNo, rng: &mut dyn 
     }
 }
 
+/// After a content reload: every timed slot of a shop in `0..NRESTOCK` that is not a gang
+/// shop and has nothing queued (an item a sysop added to a shop while the game ran) is queued
+/// as start-up queues it, its first restock a random 1..max(2,`regentime`) minutes away.
+/// Slots already queued keep their place; nothing is topped up or cut back. Returns the
+/// number of slots queued.
+pub fn queue_new_timed_slots(world: &mut World, rng: &mut dyn Rng) -> usize {
+    let now = world.scheduler.tick();
+    let mut nodes = Vec::new();
+    for k in 0..NRESTOCK {
+        let shop = ShopNo(k);
+        let Some(shp) = world.shops.get(&shop) else {
+            continue;
+        };
+        if shp.shop_type == ShopType::GangShop {
+            continue;
+        }
+        for (i, s) in shp.stock.iter().enumerate() {
+            if s.item == ItemNo(0) || s.regentime == 0 {
+                continue;
+            }
+            if world.restock.iter().any(|n| n.shop == shop && n.slot == i) {
+                continue;
+            }
+            let top = (s.regentime as i16).max(2);
+            let minutes = rng.range(1, i32::from(top)) as i16;
+            nodes.push(RestockNode {
+                shop,
+                slot: i,
+                due: due_in(now, minutes),
+            });
+        }
+    }
+    let queued = nodes.len();
+    world.restock.extend(nodes);
+    queued
+}
+
 /// [`check_initiate_restocking`] for every shop in `0..NRESTOCK`.
 pub fn initiate_all(world: &mut World, rng: &mut dyn Rng) {
     for k in 0..NRESTOCK {

@@ -216,7 +216,9 @@ is missing from the new tables), nothing is replaced and the answer is
 The live parts of the content records stay as the running game has them: a limited item's
 copies in play (`items.active`), a known monster's alive count and last kill
 (`monster_state`), a shop's stock and a gang shop's slots and markup. The rest of each
-record comes from the database.
+record comes from the database. A shop slot keeps its stock only while it sells the same item:
+a slot given another item (an item added to the shop) takes the database's quantity, and a
+timed slot new to the world is queued to restock, as start-up queues it.
 
 ### `/v1/world-hold`: publishing into the running game
 
