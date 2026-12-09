@@ -1966,6 +1966,8 @@ pub enum PlusStep {
     DescriptionMenu,
     /// Confirm the description charge.
     DescriptionConfirm,
+    /// Confirm the charge for an additional life.
+    LifeConfirm,
     /// The full-screen description editor, or its line-by-line fallback.
     DescriptionEditor,
     /// The about screen for descriptions.
@@ -2017,6 +2019,7 @@ impl PlusStep {
             Self::RegistrySearch => 15,
             Self::RegistryListing => 16,
             Self::RegistryRemove => 17,
+            Self::LifeConfirm => 18,
         }
     }
 
@@ -2040,6 +2043,7 @@ impl PlusStep {
             Self::RegistrySearch => "plus_registry_search",
             Self::RegistryListing => "plus_registry_listing",
             Self::RegistryRemove => "plus_registry_remove",
+            Self::LifeConfirm => "plus_life_confirm",
         }
     }
 }

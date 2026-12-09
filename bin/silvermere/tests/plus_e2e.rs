@@ -1,6 +1,6 @@
 //! MajorMUD Plus over a real socket (Layer 3): the `*` menu and its gate, descriptions in the
-//! line and full-screen editors, approval, the sysop tools, the description charge and the
-//! character registries. The engine's own tests
+//! line and full-screen editors, approval, the sysop tools, the description charge, the
+//! character registries and the life purchase. The engine's own tests
 //! (`crates/silvermere-engine/tests/plus.rs`) pin the state machine; these pin the socket, the
 //! login gate and the store round trip. The add-on's long screens are placeholders here: the
 //! testkit's stock assets leave `WCCMMPLS.MSG` out.
@@ -766,4 +766,110 @@ async fn plus_records_survive_a_restart() {
     let pending = stored_description(&url, pending).await.expect("pending");
     assert!(!pending.approved);
     assert_eq!(pending.text, PENDING);
+}
+
+/// The life purchase refusals: the cap, the copper, a zero price and `buy_life = false`.
+#[tokio::test]
+async fn life_purchase_refusals_over_socket() {
+    let (_t, url) = common::seeded(&[]).await;
+    let capped = seed_account(&url, "capped", Role::Player).await;
+    seed_character(&url, capped, "capped", "Capped", room(), 50_000, 9).await;
+    let poor = seed_account(&url, "poor", Role::Player).await;
+    seed_character(&url, poor, "poor", "Poor", room(), 5_000, 0).await;
+    let freebie = seed_account(&url, "freebie", Role::Player).await;
+    seed_character(&url, freebie, "freebie", "Freebie", room(), 0, 0).await;
+    let nobuy = seed_account(&url, "nobuy", Role::Player).await;
+    seed_character(&url, nobuy, "nobuy", "NoBuy", room(), 50_000, 0).await;
+
+    // the default price: the cap first, then the copper
+    let r = start_with(&url, |cfg| cfg.game.plus.buy_life = true).await;
+    let mut c = TelnetClient::connect(r.telnet_addr)
+        .await
+        .unwrap()
+        .with_naws(79, 24);
+    plus_menu(&mut c, "capped").await;
+    c.send_line("L").await.unwrap();
+    let price = c
+        .until("Are you sure that you wish to continue?", WAIT)
+        .await
+        .unwrap();
+    assert!(price.plain.contains("10000"), "{}", price.plain);
+    c.send_line("Y").await.unwrap();
+    let capped_msg = c.until(r"\[MUDENT\]:", WAIT).await.unwrap();
+    assert!(
+        capped_msg
+            .plain
+            .contains("You may not purchase any more lives."),
+        "{}",
+        capped_msg.plain
+    );
+    let mut p = TelnetClient::connect(r.telnet_addr)
+        .await
+        .unwrap()
+        .with_naws(79, 24);
+    plus_menu(&mut p, "poor").await;
+    p.send_line("L").await.unwrap();
+    p.until("Are you sure that you wish to continue?", WAIT)
+        .await
+        .unwrap();
+    p.send_line("Y").await.unwrap();
+    let poor_msg = p.until(r"\[MUDENT\]:", WAIT).await.unwrap();
+    assert!(
+        poor_msg
+            .plain
+            .contains("You cannot afford to purchase a life right now!"),
+        "{}",
+        poor_msg.plain
+    );
+    r.stop().await.unwrap();
+    assert_eq!(stored_record(&url, capped).await.lives, 9);
+    assert_eq!(stored_record(&url, poor).await.coins.copper, 5_000);
+
+    // a zero price is a free life
+    let r = start_with(&url, |cfg| {
+        cfg.game.plus.buy_life = true;
+        cfg.game.plus.life_copper = 0;
+    })
+    .await;
+    let mut f = TelnetClient::connect(r.telnet_addr)
+        .await
+        .unwrap()
+        .with_naws(79, 24);
+    plus_menu(&mut f, "freebie").await;
+    f.send_line("L").await.unwrap();
+    let free_price = f
+        .until("Are you sure that you wish to continue?", WAIT)
+        .await
+        .unwrap();
+    assert!(free_price.plain.contains("0"), "{}", free_price.plain);
+    f.send_line("Y").await.unwrap();
+    let bought = f.until(r"\[MUDENT\]:", WAIT).await.unwrap();
+    assert!(
+        bought
+            .plain
+            .contains("You have purchased an additional life for your character."),
+        "{}",
+        bought.plain
+    );
+    r.stop().await.unwrap();
+    let free = stored_record(&url, freebie).await;
+    assert_eq!(free.lives, 1);
+    assert_eq!(free.coins.copper, 0);
+
+    // buy_life false hides the option and refuses L
+    let r = start_with(&url, |cfg| cfg.game.plus.buy_life = false).await;
+    let mut n = TelnetClient::connect(r.telnet_addr)
+        .await
+        .unwrap()
+        .with_naws(79, 24);
+    let menu = plus_menu(&mut n, "nobuy").await;
+    assert!(!menu.contains("Purchase an additional Life"), "{menu}");
+    n.send_line("L").await.unwrap();
+    let refused = n.until(r"\[MUDENT\]:", WAIT).await.unwrap();
+    assert!(
+        refused.plain.contains("Invalid Entry!"),
+        "{}",
+        refused.plain
+    );
+    r.stop().await.unwrap();
 }

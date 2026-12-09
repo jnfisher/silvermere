@@ -101,6 +101,9 @@ pub struct PlayerSession {
     /// player asks to edit and confirmed before the editor opens, so an approval that lands
     /// later cannot turn a free edit into a paid one.
     pub desc_charge: u32,
+    /// The copper price shown for the open life purchase; the charge is fixed at the prompt,
+    /// so the amount the player confirms is the amount charged.
+    pub life_price: u32,
     /// MajorMUD Plus's registry for the character, as loaded or last saved.
     pub registry: Option<silvermere_types::records::Registry>,
     /// Whether [`registry`](Self::registry) reflects the store for the current first name.
@@ -198,6 +201,7 @@ impl PlayerSession {
             character: None,
             description: None,
             desc_charge: 0,
+            life_price: 0,
             registry: None,
             registry_loaded: false,
             registry_edit_pending: false,
@@ -243,6 +247,7 @@ impl PlayerSession {
         self.character = None;
         self.description = None;
         self.desc_charge = 0;
+        self.life_price = 0;
         self.registry = None;
         self.registry_loaded = false;
         self.registry_edit_pending = false;

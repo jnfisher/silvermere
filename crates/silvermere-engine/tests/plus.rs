@@ -422,6 +422,47 @@ impl Harness {
             .map_or(0, |c| c.coins.copper)
     }
 
+    fn lives(&self) -> i16 {
+        self.engine
+            .world
+            .session(self.id)
+            .and_then(|s| s.character.as_ref())
+            .map_or(0, |c| c.lives)
+    }
+
+    fn set_lives(&mut self, lives: i16) {
+        if let Some(c) = self
+            .engine
+            .world
+            .session_mut(self.id)
+            .unwrap()
+            .character
+            .as_mut()
+        {
+            c.lives = lives;
+        }
+    }
+
+    fn set_copper(&mut self, copper: u32) {
+        if let Some(c) = self
+            .engine
+            .world
+            .session_mut(self.id)
+            .unwrap()
+            .character
+            .as_mut()
+        {
+            c.coins.copper = copper;
+        }
+    }
+
+    fn saved_characters(&self) -> usize {
+        self.log
+            .iter()
+            .filter(|o| matches!(o, EngineOutput::Persist(PersistRequest::Character { .. })))
+            .count()
+    }
+
     fn set_description(&mut self, text: &str, approved: bool) {
         self.engine.world.session_mut(self.id).unwrap().description =
             Some(silvermere_types::records::Description {
@@ -1887,4 +1928,247 @@ fn a_delayed_player_cannot_ask_for_the_card() {
         &h.log[mark..]
     );
     assert!(!h.text_since(mark).contains("Name: "));
+}
+
+// The life purchase: the price screen first, then the checks on a yes, and `Y` buys. The
+// plus-life capture has the cap refusal and the `N` decline; plus-life-purchase has the
+// success line (`You have purchased an additional life for your character.`) and the `y`/`ye`
+// answers; plus-life-purchase-poor has the copper refusal.
+#[test]
+fn buying_a_life_charges_copper_and_adds_one() {
+    let mut h = Harness::new(|w| w.config.plus.buy_life = true);
+    h.set_lives(3);
+    if let Some(c) = h.engine.world.session_mut(h.id).unwrap().character.as_mut() {
+        c.settings
+            .insert(silvermere_types::flags::PlayerSettings::VALIDATED);
+    }
+    h.line("*");
+    let mark = h.mark();
+    h.line("L");
+    let out = h.text_since(mark);
+    assert!(out.contains("This will cost you"));
+    assert!(out.contains("10000"));
+    assert!(out.contains("Are you sure that you wish to continue?"));
+    assert_eq!(h.state(), Some(SessionState::Plus(PlusStep::LifeConfirm)));
+
+    let saves = h.saved_characters();
+    let mark = h.mark();
+    h.line("Y");
+    assert!(
+        h.text_since(mark)
+            .contains("You have purchased an additional life for your character.")
+    );
+    assert_eq!(h.lives(), 4);
+    assert_eq!(h.copper(), 40_000);
+    assert_eq!(h.state(), Some(SessionState::Plus(PlusStep::MainMenu)));
+    assert!(h.saved_characters() > saves);
+}
+
+// The price is fixed at the prompt, so a config change between the question and the answer
+// cannot charge a different amount from the one the player confirmed.
+#[test]
+fn the_life_price_is_fixed_when_it_is_shown() {
+    let mut h = Harness::new(|w| {
+        w.config.plus.buy_life = true;
+        w.config.plus.life_copper = 100;
+    });
+    h.line("*");
+    h.line("L");
+    assert!(h.text().contains("100"));
+    h.engine.world.config.plus.life_copper = 50;
+    let before = h.copper();
+    h.line("Y");
+    assert_eq!(h.copper(), before - 100);
+}
+
+// A purchase stops at nine lives, one of the add-on's checks on a yes, as the plus-life
+// capture shows at the cap.
+#[test]
+fn a_purchase_is_refused_at_nine_lives() {
+    let mut h = Harness::new(|w| w.config.plus.buy_life = true);
+    h.set_lives(9);
+    h.line("*");
+    h.line("L");
+    let mark = h.mark();
+    h.line("Y");
+    let out = h.text_since(mark);
+    assert!(out.contains("You may not purchase any more lives."));
+    assert_eq!(h.lives(), 9);
+    assert_eq!(h.copper(), 50_000);
+    assert_eq!(h.state(), Some(SessionState::Plus(PlusStep::MainMenu)));
+}
+
+// The copper is checked only after a yes; a short purse buys nothing, as the
+// plus-life-purchase capture's `poor.*` connection shows (`You cannot afford to purchase a
+// life right now!`).
+#[test]
+fn a_purchase_is_refused_without_enough_copper() {
+    let mut h = Harness::new(|w| w.config.plus.buy_life = true);
+    h.set_lives(4);
+    h.set_copper(9_999);
+    h.line("*");
+    h.line("L");
+    let mark = h.mark();
+    h.line("Y");
+    let out = h.text_since(mark);
+    assert!(out.contains("You cannot afford to purchase a life right now!"));
+    assert_eq!(h.lives(), 4);
+    assert_eq!(h.copper(), 9_999);
+    assert_eq!(h.state(), Some(SessionState::Plus(PlusStep::MainMenu)));
+}
+
+// With no character the price is still shown, then the purchase is refused after the yes; no
+// recording reaches a characterless session, so the port's guard is its own.
+#[test]
+fn a_purchase_without_a_character_is_refused_after_the_price() {
+    let mut h = Harness::new(|w| w.config.plus.buy_life = true);
+    h.engine.world.session_mut(h.id).unwrap().character = None;
+    h.line("*");
+    let mark = h.mark();
+    h.line("L");
+    assert!(
+        h.text_since(mark)
+            .contains("Are you sure that you wish to continue?")
+    );
+    let saves = h.saved_characters();
+    let mark = h.mark();
+    h.line("Y");
+    assert!(
+        h.text_since(mark)
+            .contains("You don't appear to have a MajorMUD character!")
+    );
+    assert_eq!(h.state(), Some(SessionState::Plus(PlusStep::MainMenu)));
+    assert_eq!(h.saved_characters(), saves);
+}
+
+// Anything but a prefix of yes returns to the menu and charges nothing, as the plus-life
+// capture's `N` does.
+#[test]
+fn answering_no_returns_to_the_menu_and_buys_nothing() {
+    let mut h = Harness::new(|w| w.config.plus.buy_life = true);
+    h.set_lives(3);
+    h.line("*");
+    h.line("L");
+    let mark = h.mark();
+    h.line("N");
+    let out = h.text_since(mark);
+    assert!(!out.contains("You have purchased an additional life"));
+    assert!(!out.contains("You may not purchase any more lives."));
+    assert!(!out.contains("You cannot afford to purchase a life right now!"));
+    assert_eq!(h.lives(), 3);
+    assert_eq!(h.copper(), 50_000);
+    assert_eq!(h.state(), Some(SessionState::Plus(PlusStep::MainMenu)));
+}
+
+// The life cap and the copper are checked after the confirmation, not before it, as the
+// plus-life capture and its 2026-12-08 successor show: `Y` at the cap answers `You may
+// not purchase any more lives.`
+#[test]
+fn the_checks_come_after_the_confirmation() {
+    let mut h = Harness::new(|w| w.config.plus.buy_life = true);
+    h.set_lives(9);
+    h.set_copper(0);
+    h.line("*");
+    let mark = h.mark();
+    h.line("L");
+    let out = h.text_since(mark);
+    assert!(out.contains("Are you sure that you wish to continue?"));
+    assert!(!out.contains("You may not purchase any more lives."));
+    assert!(!out.contains("You cannot afford to purchase a life right now!"));
+
+    let mark = h.mark();
+    h.line("Y");
+    let out = h.text_since(mark);
+    assert!(out.contains("You may not purchase any more lives."));
+    assert!(!out.contains("You cannot afford to purchase a life right now!"));
+    assert_eq!(h.state(), Some(SessionState::Plus(PlusStep::MainMenu)));
+}
+
+// Any case-insensitive prefix of yes continues: the plus-life-purchase capture's `prefix-y`
+// and `prefix-ye` connections both buy.
+#[test]
+fn y_ye_and_yes_all_buy() {
+    let mut h = Harness::new(|w| w.config.plus.buy_life = true);
+    h.set_lives(0);
+    h.line("*");
+    for answer in ["Y", "Ye", "Yes"] {
+        h.line("L");
+        h.line(answer);
+        assert!(
+            h.text_since(0)
+                .contains("You have purchased an additional life")
+        );
+    }
+    assert_eq!(h.lives(), 3);
+    assert_eq!(h.copper(), 20_000);
+}
+
+// A zero copper price makes a life free, not unavailable: the port's price is copper only
+// (docs/differences.md), so 0 is a real price.
+#[test]
+fn a_zero_price_is_a_free_life() {
+    let mut h = Harness::new(|w| {
+        w.config.plus.buy_life = true;
+        w.config.plus.life_copper = 0;
+    });
+    h.set_lives(8);
+    h.set_copper(0);
+    h.line("*");
+    let mark = h.mark();
+    h.line("L");
+    assert!(h.text_since(mark).contains("0"));
+    h.line("Y");
+    assert_eq!(h.lives(), 9);
+    assert_eq!(h.copper(), 0);
+}
+
+// `buy_life` gates the L entry without changing the price: the add-on's `BUYLIFE` is a credit
+// price, not a switch (docs/differences.md).
+#[test]
+fn the_life_option_and_command_are_off_without_buy_life() {
+    let mut h = Harness::new(|w| w.config.plus.buy_life = false);
+    h.line("*");
+    assert!(!h.text_since(0).contains("Purchase an additional Life"));
+    let mark = h.mark();
+    h.line("L");
+    assert!(h.text_since(mark).contains("Invalid Entry!"));
+    assert_eq!(h.state(), Some(SessionState::Plus(PlusStep::MainMenu)));
+}
+
+// A yes answers and prompts again without repainting the menu; only the `N` decline
+// redraws it. plus-life (the cap refusal), plus-life-purchase (the success line) and
+// plus-life-purchase-poor (the copper refusal) all show the answer followed by
+// `[MUDENT]: ` with no menu, while plus-life's decline repaints the menu.
+#[test]
+fn a_yes_answers_with_the_prompt_and_a_no_repaints_the_menu() {
+    let mut h = Harness::new(|w| w.config.plus.buy_life = true);
+    h.set_lives(3);
+    h.line("*");
+    let mark = h.mark();
+    h.line("L");
+    assert!(
+        h.text_since(mark)
+            .contains("Are you sure that you wish to continue?")
+    );
+
+    let mark = h.mark();
+    h.line("Y");
+    let out = h.text_since(mark);
+    assert!(out.contains("You have purchased an additional life for your character."));
+    assert!(
+        !out.contains("MajorMUD Plus text is not installed"),
+        "the menu is not repainted after a yes: {out}"
+    );
+    assert!(out.contains("MUDENT"), "the prompt is reprinted: {out}");
+    assert_eq!(h.state(), Some(SessionState::Plus(PlusStep::MainMenu)));
+
+    // the decline still repaints the menu
+    h.line("L");
+    let mark = h.mark();
+    h.line("N");
+    assert!(
+        h.text_since(mark)
+            .contains("MajorMUD Plus text is not installed"),
+        "the decline repaints the menu"
+    );
 }
