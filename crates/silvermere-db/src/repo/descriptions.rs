@@ -85,4 +85,24 @@ impl<'a> Descriptions<'a> {
         let mut conn = self.db.pool().acquire().await?;
         delete(&mut conn, account).await
     }
+
+    /// The usernames of the accounts with an unapproved description, for the sysop's listing.
+    /// One join rather than a read of every account.
+    pub async fn unapproved_usernames(&self) -> Result<Vec<String>> {
+        let mut a = Args::new();
+        a.add(false);
+        let rows = a
+            .query(
+                "SELECT accounts.username FROM character_descriptions \
+                 JOIN accounts ON accounts.id = character_descriptions.account_id \
+                 WHERE character_descriptions.approved = $1 \
+                 ORDER BY character_descriptions.account_id"
+                    .to_string(),
+            )
+            .fetch_all(&self.db.pool())
+            .await?;
+        rows.iter()
+            .map(|r| Get::new(r, "accounts").text("username"))
+            .collect()
+    }
 }

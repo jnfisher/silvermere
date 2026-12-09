@@ -12,6 +12,10 @@ normally.
 | [`plus-menu`](plus-menu/README.md) | the `[*]` line, `*` and `*junk`, the Information screen, `Invalid Entry!` and the non-sysop `A` repaint |
 | [`plus-describe`](plus-describe/README.md) | the description menu with no text, the About screen, the full-screen editor (Ctrl-G save, Ctrl-O abort and confirm) |
 | [`plus-describe-line-mode`](plus-describe-line-mode/README.md) | the same description menu with ANSI off: the host's `EDITOR OPTIONS:` menu and its save |
+| [`sysop-plus-tools`](sysop-plus-tools/README.md) | the sysop menu: `V` with and without a record, `A` with and without a name, and the empty listing |
+| [`plus-describe-approval`](plus-describe-approval/README.md) | a saved description is unapproved: `V` shows the warning, `L` lists it, `A` approves, `V` then hides the warning |
+| [`plus-describe-approval-charge`](plus-describe-approval-charge/README.md) | with approval and a copper charge on: an unapproved re-edit opens free and unasked, the copper is taken at the save, and an abort is free |
+| [`plus-plusmenu-a-sysop`](plus-plusmenu-a-sysop/README.md) | a sysop's `A` answers a plain `Not implemented yet.` and leaves the Plus menu silent |
 
 Every directory holds `raw.bin` (the server's bytes, CP437 + ANSI, telnet
 negotiation removed), `plain.txt` (`raw_to_lines(raw.bin)` with `>>> 'cmd'`
@@ -23,8 +27,9 @@ add-on's `WCCMMPLS.MSG` is not in this tree; a plain `silvermere import` install
 package's copy (the board's was `e4014146`, the package's `7b722b64`), and
 `silvermere import --plus PATH` replaces it with a licensed one.
 
-The source board was configured for free, instant use (`DESCCHRG 0`,
+The 2026-12-06 board was configured for free, instant use (`DESCCHRG 0`,
 `DESCCOPP 0`, `BUYLIFE 0`, `COPPLIFE 0`, `DESCLEN 10`, `NEEDAPPR NO`), which is
-not the package default. The description charge, a saved-but-unapproved
-description, a paced approval listing and a successful life purchase were
-therefore not recorded.
+not the package default, so the 2026-12-08 set re-recorded the approval flow with
+`NEEDAPPR YES`, and the 2026-12-09 pair recorded the charge and approval on
+together. Each README names the options it ran under. The catalogue card is
+still only exercised with values shorter than its 15 columns.

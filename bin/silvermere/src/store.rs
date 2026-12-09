@@ -90,6 +90,13 @@ pub enum Job {
         id: SessionId,
         game: Option<Box<silvermere_types::config::GameConfig>>,
     },
+    DescriptionLookup {
+        id: SessionId,
+        name: String,
+    },
+    DescriptionListing {
+        id: SessionId,
+    },
     GangQuery {
         id: SessionId,
         query: GangQuery,
@@ -113,7 +120,8 @@ enum Failure {
 }
 
 impl Failure {
-    /// The failure answer `job` owes, or `None` for a write (and `Reload`).
+    /// The failure answer `job` owes, or `None` for a write, `Reload`, and the add-on
+    /// reads, which answer their own failures.
     fn of(job: &Job) -> Option<Self> {
         match job {
             Job::NameCheck { id, .. } => Some(Self::NameCheck(*id)),
@@ -121,7 +129,10 @@ impl Failure {
             Job::GangQuery { id, query } => Some(Self::Gang(*id, query.clone())),
             Job::CleanupScan => Some(Self::Cleanup),
             Job::AccountDeleteScan { account } => Some(Self::AccountDelete(*account)),
-            Job::Persist(_) | Job::Reload { .. } => None,
+            Job::Persist(_)
+            | Job::Reload { .. }
+            | Job::DescriptionLookup { .. }
+            | Job::DescriptionListing { .. } => None,
         }
     }
 
@@ -447,6 +458,45 @@ async fn handle(
                     // running values, as the web's Apply now already does
                     Some(g) => w.config = crate::web::keep_startup_values(*g, &w.config),
                     None => tracing::warn!("SYSOP RELOAD: the configuration did not load"),
+                }),
+            });
+        }
+        Job::DescriptionLookup { id, name } => {
+            let found = match db.accounts().by_username(&name).await {
+                Ok(Some(account)) => match db.descriptions().get(account.id).await {
+                    Ok(description) => description.map(|d| (account.id, d)),
+                    Err(e) => {
+                        tracing::error!(%e, "MajorMUD Plus description read failed");
+                        None
+                    }
+                },
+                Ok(None) => None,
+                Err(e) => {
+                    tracing::error!(%e, "MajorMUD Plus account lookup failed");
+                    None
+                }
+            };
+            let _ = to_engine.send(EngineInput::Custom {
+                session: Some(id),
+                run: Box::new(move |w| {
+                    silvermere_engine::state::plus::sysop::on_description_lookup(
+                        w, id, &name, found,
+                    );
+                }),
+            });
+        }
+        Job::DescriptionListing { id } => {
+            let names = match db.descriptions().unapproved_usernames().await {
+                Ok(names) => names,
+                Err(e) => {
+                    tracing::error!(%e, "MajorMUD Plus description listing failed");
+                    Vec::new()
+                }
+            };
+            let _ = to_engine.send(EngineInput::Custom {
+                session: Some(id),
+                run: Box::new(move |w| {
+                    silvermere_engine::state::plus::sysop::on_description_listing(w, id, names);
                 }),
             });
         }

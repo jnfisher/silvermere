@@ -217,8 +217,7 @@ Enablement is `game.addons` containing `"all"` or
 `"plus"`; there is no separate enable key. These are the shipped option records with one
 product exception: the original's `BUYLIFE` is a credit price, and silvermere does not model
 credits, so the life purchase is off by default. A zero copper price makes descriptions
-free, not disabled. The description charge is applied by the approval flow; until that flow
-lands, `desc_copper` changes nothing.
+free, not disabled.
 
 | Key | Environment variable | Default | Meaning | Original name |
 |---|---|---|---|---|

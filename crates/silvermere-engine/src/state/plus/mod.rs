@@ -1,11 +1,12 @@
-//! MajorMUD Plus, the official add-on: the `*` menu and player-written character
-//! descriptions.
+//! MajorMUD Plus, the official add-on: the `*` menu, player-written character descriptions
+//! and the sysop's description tools.
 //!
 //! The long screens are the add-on's package text. The short menu lines and prompts are the
 //! catalogue's. The state is [`SessionState::Plus`], with the add-on's own steps, so none of
 //! the stock 1.11p substates is reused.
 
 pub mod editor;
+pub mod sysop;
 
 use silvermere_text::Msg;
 use silvermere_text::cp437;
@@ -72,7 +73,13 @@ pub fn on_line(world: &mut World, input: Input<'_>) -> Outcome {
     match step {
         PlusStep::MainMenu => main_menu(world, id, input.line),
         PlusStep::DescriptionMenu => description_menu(world, id, input.line),
+        PlusStep::DescriptionConfirm => description_confirm(world, id, input.line),
         PlusStep::DescriptionEditor => return editor::on_line(world, input),
+        PlusStep::SysopMenu
+        | PlusStep::SysopView
+        | PlusStep::SysopDelete
+        | PlusStep::SysopApprove
+        | PlusStep::SysopList => sysop::on_line(world, input, step),
         _ => open(world, id),
     }
     Outcome::Continue
@@ -106,7 +113,14 @@ fn main_menu(world: &mut World, id: SessionId, line: &str) {
                 open(world, id);
             }
         }
-        Some('S' | 'L') => open(world, id),
+        Some('S') => {
+            if sysop {
+                sysop::open(world, id);
+            } else {
+                open(world, id);
+            }
+        }
+        Some('L') => open(world, id),
         Some(_) => {
             push(world, id, Msg::PlusInvalidEntry);
             push_prompt_text(world, id, "plus_menu_prompt");
@@ -116,6 +130,9 @@ fn main_menu(world: &mut World, id: SessionId, line: &str) {
 
 /// The description menu with the stored text.
 pub fn enter_desc_menu(world: &mut World, id: SessionId) {
+    if let Some(s) = world.session_mut(id) {
+        s.desc_charge = 0;
+    }
     let desc = world.session(id).and_then(|s| s.description.clone());
     show_desc_text(
         world,
@@ -166,13 +183,53 @@ fn description_menu(world: &mut World, id: SessionId, line: &str) {
         .map(|c| c.to_ascii_uppercase());
     match first {
         None => enter_desc_menu(world, id),
-        Some('D') => open_editor(world, id),
+        Some('D') => {
+            let plus = world.config.plus.clone();
+            let desc = world.session(id).and_then(|s| s.description.clone());
+            // an unapproved text that was already paid for is not charged again
+            let free = plus.need_approval && desc.as_ref().is_some_and(|d| !d.approved);
+            let charge = if plus.desc_copper != 0 && !free {
+                plus.desc_copper
+            } else {
+                0
+            };
+            if let Some(s) = world.session_mut(id) {
+                s.desc_charge = charge;
+            }
+            if charge != 0 {
+                push(
+                    world,
+                    id,
+                    Msg::PlusDescCostConfirm {
+                        copper: i64::from(charge),
+                    },
+                );
+                if let Some(s) = world.session_mut(id) {
+                    s.state = SessionState::Plus(PlusStep::DescriptionConfirm);
+                }
+            } else {
+                open_editor(world, id);
+            }
+        }
         Some('A') => {
             push(world, id, Msg::PlusAboutDesc);
             push_prompt_text(world, id, "plus_menu_prompt");
         }
         Some('X') => open(world, id),
         Some(_) => show_desc_invalid(world, id),
+    }
+}
+
+fn description_confirm(world: &mut World, id: SessionId, line: &str) {
+    let word = line
+        .split_whitespace()
+        .next()
+        .unwrap_or("")
+        .to_ascii_lowercase();
+    if !word.is_empty() && "yes".starts_with(&word) {
+        open_editor(world, id);
+    } else {
+        enter_desc_menu(world, id);
     }
 }
 
@@ -215,7 +272,7 @@ fn clean_description(text: &str) -> Result<String, ()> {
     Ok(out)
 }
 
-/// Saves the editor's text, or deletes the stored description when it is empty.
+/// Saves the editor's text: charges first, then stores, or deletes when it is empty.
 pub fn save_description(world: &mut World, id: SessionId, raw: &str) {
     let Ok(text) = clean_description(raw) else {
         push(world, id, Msg::PlusDescBadCharacters);
@@ -229,6 +286,30 @@ pub fn save_description(world: &mut World, id: SessionId, raw: &str) {
     else {
         return;
     };
+    // the charge was fixed and confirmed when the editor opened
+    let cost = world.session(id).map_or(0, |s| s.desc_charge);
+    if cost != 0 {
+        let paid = world
+            .session_mut(id)
+            .and_then(|s| s.character.as_mut())
+            .is_some_and(|c| {
+                if c.coins.copper < cost {
+                    false
+                } else {
+                    c.coins.copper -= cost;
+                    true
+                }
+            });
+        if !paid {
+            if let Some(s) = world.session_mut(id) {
+                s.desc_charge = 0;
+            }
+            push(world, id, Msg::PlusDescNoCopper);
+            show_desc_text(world, id, Some(display_text(&text)), false);
+            return;
+        }
+        crate::player::save::save_at(world, id, crate::player::save::SavePoint::AddonWealth);
+    }
     // An empty save clears the row instead of storing an empty one, so the description
     // menu keeps saying `<None>` and a sysop's approval list has nothing to approve.
     if text.is_empty() {

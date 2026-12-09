@@ -1,12 +1,13 @@
-//! MajorMUD Plus over a real socket (Layer 3): the `*` menu and its gate, and descriptions
-//! in the line and full-screen editors. The engine's own tests
+//! MajorMUD Plus over a real socket (Layer 3): the `*` menu and its gate, descriptions in the
+//! line and full-screen editors, approval, the sysop tools and the description charge. The
+//! engine's own tests
 //! (`crates/silvermere-engine/tests/plus.rs`) pin the state machine; these pin the socket, the
 //! login gate and the store round trip. The add-on's long screens are placeholders here: the
 //! testkit's stock assets leave `WCCMMPLS.MSG` out.
 
 use crate::common;
 
-use common::m3::PROMPT;
+use common::m3::{PROMPT, escape};
 use common::stock::{WAIT, login_to_menu, quit_to_menu};
 use silvermere::Running;
 use silvermere::config::Config;
@@ -15,7 +16,7 @@ use silvermere_db::Db;
 use silvermere_engine::{SeededRng, SystemClock};
 use silvermere_testkit::TelnetClient;
 use silvermere_types::ids::{AccountId, RoomId};
-use silvermere_types::records::Description;
+use silvermere_types::records::{Character, Description};
 
 /// Every seeded account uses this password.
 const PASSWORD: &str = "pluspass1";
@@ -23,6 +24,10 @@ const PASSWORD: &str = "pluspass1";
 /// The fixture world's first special room, where the characters meet.
 fn room() -> RoomId {
     RoomId(common::special_rooms()[0])
+}
+
+async fn start(url: &str) -> Running {
+    start_with(url, |_| {}).await
 }
 
 /// The real server in this process, with the configuration adjusted first.
@@ -63,9 +68,34 @@ async fn seed_character(
     db.close().await;
 }
 
+/// A description row for `account`, approved or pending.
+async fn seed_description(url: &str, account: AccountId, text: &str, approved: bool) {
+    let db = Db::connect_and_migrate(url).await.unwrap();
+    let d = Description {
+        text: text.to_owned(),
+        approved,
+        updated: 0,
+    };
+    db.descriptions().put(account, &d).await.unwrap();
+    db.close().await;
+}
+
 async fn stored_description(url: &str, account: AccountId) -> Option<Description> {
     let db = Db::connect_and_migrate(url).await.unwrap();
     let found = db.descriptions().get(account).await.unwrap();
+    db.close().await;
+    found
+}
+
+async fn stored_record(url: &str, account: AccountId) -> Character {
+    let db = Db::connect_and_migrate(url).await.unwrap();
+    let found = db
+        .characters()
+        .by_account(account)
+        .await
+        .unwrap()
+        .expect("the stored character")
+        .character;
     db.close().await;
     found
 }
@@ -276,4 +306,226 @@ async fn description_full_screen_editor_saves_with_ctrl_g() {
     let stored = stored_description(&url, owner).await.expect("stored");
     assert_eq!(stored.text, "Hello");
     assert!(stored.approved);
+}
+
+/// An unapproved description is hidden from another player until a sysop approves it; `V`,
+/// `A` and `D` are the sysop tools, and `A` answers `Done.` even with no record.
+#[tokio::test]
+async fn unapproved_description_is_hidden_then_approved() {
+    const TEXT: &str = "Pending PLUS prose.";
+    let (_t, url) = common::seeded(&[]).await;
+    let owner = seed_account(&url, "owner", Role::Player).await;
+    seed_character(&url, owner, "owner", "Ann", room(), 1_000, 0).await;
+    let watcher = seed_account(&url, "watcher", Role::Player).await;
+    seed_character(&url, watcher, "watcher", "Bob", room(), 1_000, 0).await;
+    let admin = seed_account(&url, "admin", Role::Sysop).await;
+    seed_character(&url, admin, "admin", "Admin", room(), 1_000, 0).await;
+    let r = start(&url).await;
+
+    let mut a = TelnetClient::connect(r.telnet_addr)
+        .await
+        .unwrap()
+        .with_naws(79, 24);
+    plus_menu(&mut a, "owner").await;
+    a.send_line("D").await.unwrap();
+    a.until(r"\[MUDENT\]:", WAIT).await.unwrap();
+    a.send_line("D").await.unwrap();
+    a.until(r"\n:", WAIT).await.unwrap();
+    a.send_line(TEXT).await.unwrap();
+    a.until(r"\n:", WAIT).await.unwrap();
+    a.send_line(".").await.unwrap();
+    let saved = a.until(r"\[MUDENT\]:", WAIT).await.unwrap();
+    assert!(saved.plain.contains(TEXT), "{}", saved.plain);
+    assert!(
+        saved
+            .plain
+            .contains("This description has not been approved yet."),
+        "{}",
+        saved.plain
+    );
+    leave_submenu(&mut a).await;
+    leave_plus(&mut a).await;
+    enter_realm(&mut a).await;
+
+    let mut b = TelnetClient::connect(r.telnet_addr)
+        .await
+        .unwrap()
+        .with_naws(79, 24);
+    login_to_menu(&mut b, "watcher", PASSWORD).await;
+    enter_realm(&mut b).await;
+    b.send_line("LOOK Ann").await.unwrap();
+    let hidden = b.until(PROMPT, WAIT).await.unwrap();
+    assert!(!hidden.plain.contains(TEXT), "{}", hidden.plain);
+
+    let mut s = TelnetClient::connect(r.telnet_addr)
+        .await
+        .unwrap()
+        .with_naws(79, 24);
+    plus_menu(&mut s, "admin").await;
+    s.send_line("S").await.unwrap();
+    s.until(r"\[MUDENT\]:", WAIT).await.unwrap();
+    s.send_line("V").await.unwrap();
+    s.until(&escape("View which user's description? "), WAIT)
+        .await
+        .unwrap();
+    s.send_line("owner").await.unwrap();
+    let viewed = s.until(r"\[MUDENT\]:", WAIT).await.unwrap();
+    assert!(viewed.plain.contains(TEXT), "{}", viewed.plain);
+    assert!(
+        viewed
+            .plain
+            .contains("This description has not been validated yet."),
+        "{}",
+        viewed.plain
+    );
+
+    s.send_line("A").await.unwrap();
+    s.until(&escape("Approve which user's description? "), WAIT)
+        .await
+        .unwrap();
+    s.send_line("owner").await.unwrap();
+    let approved = s.until(r"\[MUDENT\]:", WAIT).await.unwrap();
+    assert!(approved.plain.contains("Done."), "{}", approved.plain);
+    b.send_line("LOOK Ann").await.unwrap();
+    let shown = b.until(PROMPT, WAIT).await.unwrap();
+    assert!(shown.plain.contains(TEXT), "{}", shown.plain);
+
+    s.send_line("D").await.unwrap();
+    s.until(&escape("Delete which user's description? "), WAIT)
+        .await
+        .unwrap();
+    s.send_line("owner").await.unwrap();
+    let deleted = s.until(r"\[MUDENT\]:", WAIT).await.unwrap();
+    assert!(
+        deleted
+            .plain
+            .contains("Deleting the description for owner:"),
+        "{}",
+        deleted.plain
+    );
+    b.send_line("LOOK Ann").await.unwrap();
+    let gone = b.until(PROMPT, WAIT).await.unwrap();
+    assert!(!gone.plain.contains(TEXT), "{}", gone.plain);
+
+    s.send_line("A").await.unwrap();
+    s.until(&escape("Approve which user's description? "), WAIT)
+        .await
+        .unwrap();
+    s.send_line("ghost").await.unwrap();
+    let quirk = s.until(r"\[MUDENT\]:", WAIT).await.unwrap();
+    assert!(quirk.plain.contains("Done."), "{}", quirk.plain);
+    r.stop().await.unwrap();
+    assert_eq!(stored_description(&url, owner).await, None);
+}
+
+/// The sysop's listing prints the hint, every pending user-id and the count in one burst, as
+/// the plus-describe-approval capture shows.
+#[tokio::test]
+async fn sysop_listing_prints_the_names_and_the_count_at_once() {
+    let (_t, url) = common::seeded(&[]).await;
+    let one = seed_account(&url, "one", Role::Player).await;
+    let two = seed_account(&url, "two", Role::Player).await;
+    seed_description(&url, one, "first pending", false).await;
+    seed_description(&url, two, "second pending", false).await;
+    let admin = seed_account(&url, "admin", Role::Sysop).await;
+    seed_character(&url, admin, "admin", "Admin", room(), 1_000, 0).await;
+    let r = start(&url).await;
+
+    let mut s = TelnetClient::connect(r.telnet_addr)
+        .await
+        .unwrap()
+        .with_naws(79, 24);
+    plus_menu(&mut s, "admin").await;
+    s.send_line("S").await.unwrap();
+    s.until(r"\[MUDENT\]:", WAIT).await.unwrap();
+    s.send_line("L").await.unwrap();
+    let listed = s.until("2 descriptions found.", WAIT).await.unwrap();
+    assert!(
+        listed.plain.contains("Press <enter> to stop the listing."),
+        "{}",
+        listed.plain
+    );
+    assert!(listed.plain.contains("one"), "{}", listed.plain);
+    assert!(listed.plain.contains("two"), "{}", listed.plain);
+    r.stop().await.unwrap();
+}
+
+/// The description charge: the confirmation, a `no` back to the menu, the copper-only refusal
+/// when the charge cannot be paid, and a paid save.
+#[tokio::test]
+async fn description_charge_confirmation_over_socket() {
+    let (_t, url) = common::seeded(&[]).await;
+    let spender = seed_account(&url, "spender", Role::Player).await;
+    seed_character(&url, spender, "spender", "Spender", room(), 100, 0).await;
+    let payer = seed_account(&url, "payer", Role::Player).await;
+    seed_character(&url, payer, "payer", "Payer", room(), 1_000, 0).await;
+    let r = start_with(&url, |cfg| {
+        cfg.game.plus.need_approval = false;
+        cfg.game.plus.desc_copper = 500;
+    })
+    .await;
+
+    let mut a = TelnetClient::connect(r.telnet_addr)
+        .await
+        .unwrap()
+        .with_naws(79, 24);
+    plus_menu(&mut a, "spender").await;
+    a.send_line("D").await.unwrap();
+    a.until(r"\[MUDENT\]:", WAIT).await.unwrap();
+    a.send_line("D").await.unwrap();
+    let confirm = a
+        .until(&escape("Do you wish to continue? "), WAIT)
+        .await
+        .unwrap();
+    assert!(
+        confirm.plain.contains("This will cost you 500 copper."),
+        "{}",
+        confirm.plain
+    );
+    a.send_line("N").await.unwrap();
+    a.until(r"\[MUDENT\]:", WAIT).await.unwrap();
+    a.send_line("D").await.unwrap();
+    a.until(&escape("Do you wish to continue? "), WAIT)
+        .await
+        .unwrap();
+    a.send_line("Y").await.unwrap();
+    a.until(r"\n:", WAIT).await.unwrap();
+    a.send_line("priced prose").await.unwrap();
+    a.until(r"\n:", WAIT).await.unwrap();
+    a.send_line(".").await.unwrap();
+    let refused = a.until(r"\[MUDENT\]:", WAIT).await.unwrap();
+    assert!(
+        refused
+            .plain
+            .contains("You do not have enough copper to change your description."),
+        "{}",
+        refused.plain
+    );
+    assert!(refused.plain.contains("priced prose"), "{}", refused.plain);
+
+    let mut b = TelnetClient::connect(r.telnet_addr)
+        .await
+        .unwrap()
+        .with_naws(79, 24);
+    plus_menu(&mut b, "payer").await;
+    b.send_line("D").await.unwrap();
+    b.until(r"\[MUDENT\]:", WAIT).await.unwrap();
+    b.send_line("D").await.unwrap();
+    b.until(&escape("Do you wish to continue? "), WAIT)
+        .await
+        .unwrap();
+    b.send_line("Y").await.unwrap();
+    b.until(r"\n:", WAIT).await.unwrap();
+    b.send_line("priced prose").await.unwrap();
+    b.until(r"\n:", WAIT).await.unwrap();
+    b.send_line(".").await.unwrap();
+    let ok = b.until(r"\[MUDENT\]:", WAIT).await.unwrap();
+    assert!(ok.plain.contains("priced prose"), "{}", ok.plain);
+    r.stop().await.unwrap();
+    assert_eq!(stored_description(&url, spender).await, None);
+    assert_eq!(stored_record(&url, spender).await.coins.copper, 100);
+    let paid = stored_description(&url, payer).await.expect("the paid one");
+    assert_eq!(paid.text, "priced prose");
+    assert!(paid.approved);
+    assert_eq!(stored_record(&url, payer).await.coins.copper, 500);
 }

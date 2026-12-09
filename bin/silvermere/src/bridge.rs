@@ -359,6 +359,12 @@ pub async fn forward_outputs(
                         let game = reload.as_ref().and_then(|r| (r.0)()).map(Box::new);
                         let _ = store.send(crate::store::Job::Reload { id, game });
                     }
+                    EngineOutput::DescriptionLookup { id, name } => {
+                        let _ = store.send(crate::store::Job::DescriptionLookup { id, name });
+                    }
+                    EngineOutput::DescriptionListing { id } => {
+                        let _ = store.send(crate::store::Job::DescriptionListing { id });
+                    }
                     EngineOutput::GangQuery { id, query } => {
                         let _ = store.send(crate::store::Job::GangQuery { id, query });
                     }

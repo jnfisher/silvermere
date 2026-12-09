@@ -1,4 +1,5 @@
-//! MajorMUD Plus's description table: round trip and the cascade when its account is deleted.
+//! MajorMUD Plus's description table: round trip, the unapproved listing, and the cascade
+//! when its account is deleted.
 
 use crate::common;
 use common::*;
@@ -28,7 +29,10 @@ async fn descriptions_round_trip_and_follow_their_account() {
     d.put(lars, &approved).await.unwrap();
     assert_eq!(d.get(lars).await.unwrap(), Some(approved));
     d.put(mia, &text).await.unwrap();
-    assert_eq!(d.get(mia).await.unwrap(), Some(text));
+    assert_eq!(
+        d.unapproved_usernames().await.unwrap(),
+        vec!["Mia".to_string()]
+    );
 
     assert!(d.delete(mia).await.unwrap());
     assert!(!d.delete(mia).await.unwrap());

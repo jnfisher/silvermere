@@ -1,0 +1,136 @@
+{
+ "scenario": "plus-describe-approval",
+ "port": null,
+ "naws": null,
+ "description": "a saved description is unapproved; a sysop views it, lists it, approves it, and views it again",
+ "character": {
+  "user": "sysop",
+  "name": null,
+  "race": null,
+  "class": null,
+  "level": null,
+  "start": null
+ },
+ "behaviours": [
+  "`V` keys on the account user-id (`Kore`), not the character name (`Aldric`)",
+  "`V Aldric` answers `No description found.`",
+  "`V Kore` prints the description and `This description has not been validated yet.`",
+  "`L` prints `Press <enter> to stop the listing.`, `Kore`, `1 descriptions found.`",
+  "one entry is not paced; the listing finishes in one burst",
+  "`A Kore` answers `Done.`",
+  "`V Kore` again prints the description without the warning"
+ ],
+ "mask": [],
+ "notes": [
+  "MBBS v10 R34 board, MajorMUD 1.11p-WG3NT, MajorMUD Plus 1.0e-WG3NT (Feb 17 2005 11:12:51)",
+  "board options in force: DESCCHRG 0, DESCCOPP 0, BUYLIFE 0, COPPLIFE 0, DESCLEN 10, NEEDAPPR YES",
+  "board WCCMMPLS.MSG sha256 e4014146; the stock package copy is 7b722b64; for this run the board copy was edited to the options above and its sha256 is 3941ce47; the edited board copy was loaded",
+  "the BBS login and TOP menu are stripped; the capture starts at the MajorMUD banner",
+  "source recording: MBBS v10 R34 board, b2.raw"
+ ],
+ "steps": [
+  {
+   "op": "connect",
+   "until": "\\[MAJORMUD\\]:",
+   "note": "the MUD banner and menu; the BBS login and TOP menu are stripped",
+   "result": {
+    "offset": 0,
+    "waited": 0.0,
+    "matched": true
+   }
+  },
+  {
+   "send": "*",
+   "result": {
+    "offset": 656,
+    "sent": "*"
+   }
+  },
+  {
+   "send": "S",
+   "result": {
+    "offset": 1166,
+    "sent": "S"
+   }
+  },
+  {
+   "send": "V",
+   "result": {
+    "offset": 1598,
+    "sent": "V"
+   }
+  },
+  {
+   "send": "Aldric",
+   "result": {
+    "offset": 1633,
+    "sent": "Aldric"
+   }
+  },
+  {
+   "send": "V",
+   "result": {
+    "offset": 1701,
+    "sent": "V"
+   }
+  },
+  {
+   "send": "Kore",
+   "result": {
+    "offset": 1736,
+    "sent": "Kore"
+   }
+  },
+  {
+   "send": "L",
+   "result": {
+    "offset": 1930,
+    "sent": "L"
+   }
+  },
+  {
+   "send": "A",
+   "result": {
+    "offset": 2036,
+    "sent": "A"
+   }
+  },
+  {
+   "send": "Kore",
+   "result": {
+    "offset": 2071,
+    "sent": "Kore"
+   }
+  },
+  {
+   "send": "V",
+   "result": {
+    "offset": 2124,
+    "sent": "V"
+   }
+  },
+  {
+   "send": "Kore",
+   "result": {
+    "offset": 2159,
+    "sent": "Kore"
+   }
+  },
+  {
+   "send": "X",
+   "result": {
+    "offset": 2300,
+    "sent": "X"
+   }
+  },
+  {
+   "send": "X",
+   "result": {
+    "offset": 2798,
+    "sent": "X"
+   }
+  }
+ ],
+ "captured": "2026-12-08",
+ "dll_sha256": "not-applicable-mbbs-v10"
+}

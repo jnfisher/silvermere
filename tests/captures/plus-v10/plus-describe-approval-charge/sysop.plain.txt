@@ -1,0 +1,57 @@
+
+ M A J O R  M U D v1.11p-WG3NT (Dec 30 2005 14:20:26)
+{Realm Of Legends}
+*ANSI RECOMMENDED*
+
+[E] . Enter the Realm
+[H] . Help
+[A] . About the Game
+[C] . Game Counts
+[T] . Topten Adventurers
+[G] . Topten Gangs
+[W] . Who's in the Realm
+[R] . Release Notes
+[I] . Information
+[X] . Exit Game
+
+[*] . MajorMUD Plus Extensions
+
+[SYSOP] . For Sysop Menu
+
+>>> 'E\r'
+[MAJORMUD]: E
+=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=
+
+
+Newhaven, Village Entrance
+
+    Welcome to Newhaven! You are standing at the crude wooden gates of the
+village entrance, in the middle of a dusty path. A low wooden palisade
+surrounds the village, to protect against creatures of the night and random
+raiders. You can see small buildings to the north and south, and a dusty path
+that leads to the west and southeast. 
+You notice large sign, newbie manual here.
+Obvious exits: north, south, west, southeast
+
+>>> 'WEALTH\r'
+[HP=30]:WEALTH
+
+You have 2000 copper farthings.
+Wealth: 2000 copper farthings
+
+>>> 'X\r'
+[HP=30]:X
+You will exit after a period of silent meditation.
+................
+Your character has been saved. If you have any comments or suggestions, please
+leave them in E-mail to Sysop. Thanks.
+
+[MAJORMUD]: X
+ 
+
+Main System Menu (TOP)
+Make your selection (T,I,F,E,L,A,P,D,R,Q,N,M,U,S,? for help, or X to exit): X
+
+You are about to terminate this connection!
+
+Are you sure (Y/N)? 

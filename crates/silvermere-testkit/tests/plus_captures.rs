@@ -1,7 +1,8 @@
 //! The MBBS v10 MajorMUD Plus captures: each `plain.txt` is `raw_to_lines(raw.bin)` plus
 //! one send marker. They are kept apart from the twelve MBBSEmu T-005 scenarios because
 //! they come from the real NT host and are fidelity evidence, not a replay target. The
-//! description phase ships the menu and editor scenarios; later phases add theirs.
+//! description phase ships the menu, editor and sysop-tool scenarios; later phases add
+//! theirs.
 
 use std::path::PathBuf;
 
@@ -24,7 +25,7 @@ fn every_plus_capture_plain_txt_is_raw_to_lines_plus_markers() {
     let dirs = scenario_dirs();
     assert_eq!(
         dirs.len(),
-        3,
+        7,
         "the description-phase MBBS v10 Plus scenarios"
     );
     for dir in dirs {

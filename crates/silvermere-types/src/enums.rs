@@ -1970,6 +1970,16 @@ pub enum PlusStep {
     DescriptionEditor,
     /// The about screen for descriptions.
     DescriptionAbout,
+    /// The sysop's description menu.
+    SysopMenu,
+    /// The sysop asks whose description to view.
+    SysopView,
+    /// The sysop asks whose description to delete.
+    SysopDelete,
+    /// The sysop asks whose description to approve.
+    SysopApprove,
+    /// The sysop's listing of unapproved descriptions.
+    SysopList,
 }
 
 impl PlusStep {
@@ -1981,6 +1991,11 @@ impl PlusStep {
             Self::DescriptionConfirm => 3,
             Self::DescriptionEditor => 4,
             Self::DescriptionAbout => 5,
+            Self::SysopMenu => 6,
+            Self::SysopView => 7,
+            Self::SysopDelete => 8,
+            Self::SysopApprove => 9,
+            Self::SysopList => 10,
         }
     }
 
@@ -1992,6 +2007,11 @@ impl PlusStep {
             Self::DescriptionConfirm => "plus_description_confirm",
             Self::DescriptionEditor => "plus_description_editor",
             Self::DescriptionAbout => "plus_description_about",
+            Self::SysopMenu => "plus_sysop_menu",
+            Self::SysopView => "plus_sysop_view",
+            Self::SysopDelete => "plus_sysop_delete",
+            Self::SysopApprove => "plus_sysop_approve",
+            Self::SysopList => "plus_sysop_list",
         }
     }
 }

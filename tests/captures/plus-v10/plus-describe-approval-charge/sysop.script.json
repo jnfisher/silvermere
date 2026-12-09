@@ -1,0 +1,58 @@
+{
+ "scenario": "plus-describe-approval-charge (supplementary copper check)",
+ "port": null,
+ "naws": null,
+ "description": "a second connection to read the copper after the aborted change",
+ "character": {
+  "user": "sysop",
+  "name": "Posys Sysop",
+  "race": null,
+  "class": null,
+  "level": null,
+  "start": null
+ },
+ "behaviours": [
+  "after the aborted editor open, copper is still 2000: the charge is taken at save"
+ ],
+ "mask": [],
+ "notes": [
+  "supplementary connection for plus-describe-approval-charge; see the README",
+  "MBBS v10 R34, MajorMUD 1.11p-WG3NT, Plus 1.0e-WG3NT",
+  "source recording: MBBS v10 R34 board, afters.raw"
+ ],
+ "steps": [
+  {
+   "op": "connect",
+   "until": "\\[MAJORMUD\\]:",
+   "note": "stripped at the MajorMUD banner",
+   "result": {
+    "offset": 0,
+    "waited": 0.0,
+    "matched": true
+   }
+  },
+  {
+   "send": "E\r",
+   "result": {
+    "offset": 700,
+    "sent": "E\r"
+   }
+  },
+  {
+   "send": "WEALTH\r",
+   "result": {
+    "offset": 1346,
+    "sent": "WEALTH\r"
+   }
+  },
+  {
+   "send": "X\r",
+   "result": {
+    "offset": 1488,
+    "sent": "X\r"
+   }
+  }
+ ],
+ "captured": "2026-12-09",
+ "dll_sha256": "not-applicable-mbbs-v10"
+}

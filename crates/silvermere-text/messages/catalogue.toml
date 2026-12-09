@@ -5276,6 +5276,7 @@ text = "Approve which user's description? "
 
 [messages.plus_approve_desc_reprompt]
 text = " which user's description? "
+note = "The add-on's approve prompt drops its verb when it re-prompts; view and delete reprint theirs."
 
 [messages.plus_deleting_desc]
 text = "Deleting the description for {name}:\r"

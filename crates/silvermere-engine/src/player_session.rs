@@ -97,6 +97,10 @@ pub struct PlayerSession {
     pub character: Option<Character>,
     /// MajorMUD Plus's description for the account, as loaded or last saved.
     pub description: Option<silvermere_types::records::Description>,
+    /// The copper fixed for the open description edit; 0 for a free edit. It is set when the
+    /// player asks to edit and confirmed before the editor opens, so an approval that lands
+    /// later cannot turn a free edit into a paid one.
+    pub desc_charge: u32,
     /// The character is complete and may be saved: set by `load_player` and by character
     /// creation (T-022) once the stats are spent.
     pub created: bool,
@@ -162,6 +166,7 @@ impl PlayerSession {
             account: None,
             character: None,
             description: None,
+            desc_charge: 0,
             created: false,
             state: SessionState::Start,
             flags: UserFlags {
@@ -199,6 +204,7 @@ impl PlayerSession {
     pub fn reset_for_logon(&mut self) {
         self.character = None;
         self.description = None;
+        self.desc_charge = 0;
         self.created = false;
         self.party = Party::default();
         self.ust.pending.clear();
