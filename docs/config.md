@@ -153,7 +153,7 @@ Defaults are the values the original distribution shipped. `inactive_secs = 3600
 | `game.rng_seed` | `SILVERMERE_GAME__RNG_SEED` | `absent` | Seed for the game RNG (`serve --seed N`). Absent means seeded from the OS. | — |
 | `game.blank_lastname_allowed` | `SILVERMERE_GAME__BLANK_LASTNAME_ALLOWED` | `false` | Allow characters with no last name. | `BLANK_LASTNAME_ALLOWED` |
 | `game.open_signup` | `SILVERMERE_GAME__OPEN_SIGNUP` | `true` | Anyone may create an account with NEW (true). | — |
-| `game.addons` | `SILVERMERE_GAME__ADDONS` | `["all"]` | Add-on packs to load; `["all"]`. | — |
+| `game.addons` | `SILVERMERE_GAME__ADDONS` | `["all"]` | Add-on packs to load; `["all"]`, or `["plus"]` for MajorMUD Plus alone. | — |
 | `game.sec_create` | `SILVERMERE_GAME__SEC_CREATE` | `5` | Seconds between monster creation. | `SECCREATE` |
 | `game.sec_oth` | `SILVERMERE_GAME__SEC_OTH` | `160` | Seconds between player saves. 1..=20000. | `SECOTH` |
 | `game.sec_slow` | `SILVERMERE_GAME__SEC_SLOW` | `30` | Seconds in the slow cycle. | `SECSLOW` |
@@ -208,6 +208,30 @@ Defaults are the values the original distribution shipped. `inactive_secs = 3600
 | `game.cleanup.tz` | `SILVERMERE_GAME__CLEANUP__TZ` | `"America/Detroit"` | IANA time zone `game.cleanup.at` is read in (silvermere addition; an unknown name is a config error). | — |
 | `game.buffers.monsbuf` | `SILVERMERE_GAME__BUFFERS__MONSBUF` | `300` | The active-monster cache holds `monsbuf + 1` slots; the background passes walk it, so it decides which monsters move, regenerate and refill their energy. 10..=32767. The original shrank it to fit its memory (to 20 under MBBSEmu); the differential sets that value. | `MONSBUF` |
 | `game.buffers.roombuf` | `SILVERMERE_GAME__BUFFERS__ROOMBUF` | `4096` | The room cache holds `roombuf + 1` slots, one per room of the stock world. Only whether the start-up's walk over every room leaves a slot empty is modelled: a look-up of room 0 of map 0 then finds one. 10..=32767. | `ROOMBUF` |
+
+### [game.plus]
+
+The MajorMUD Plus add-on's settings. They are read once at startup, like the add-on's own
+option records, so a change needs a restart; `SYSOP RELOAD` leaves them as they were.
+Enablement is `game.addons` containing `"all"` or
+`"plus"`; there is no separate enable key. These are the shipped option records with one
+product exception: the original's `BUYLIFE` is a credit price, and silvermere does not model
+credits, so the life purchase is off by default. A zero copper price makes descriptions
+free, not disabled. The description charge is applied by the approval flow; until that flow
+lands, `desc_copper` changes nothing.
+
+| Key | Environment variable | Default | Meaning | Original name |
+|---|---|---|---|---|
+| `game.plus.desclen` | `SILVERMERE_GAME__PLUS__DESCLEN` | `6` | Lines allowed in a character description. 1..=10. | `DESCLEN` |
+| `game.plus.need_approval` | `SILVERMERE_GAME__PLUS__NEED_APPROVAL` | `true` | A new or changed description waits for a sysop's approval. | `NEEDAPPR` |
+| `game.plus.desc_copper` | `SILVERMERE_GAME__PLUS__DESC_COPPER` | `0` | Copper charged to save a description; 0 makes edits free. 0..=1_000_000. | `DESCCOPP` |
+| `game.plus.buy_life` | `SILVERMERE_GAME__PLUS__BUY_LIFE` | `false` | Offer the extra-life purchase. The original's `BUYLIFE` is a credit price, not a switch; silvermere has no credits, so this key is its on/off and the default is off. | `BUYLIFE` |
+| `game.plus.life_copper` | `SILVERMERE_GAME__PLUS__LIFE_COPPER` | `10000` | Copper charged for an extra life; 0 makes lives free. 0..=99_999_999. | `COPPLIFE` |
+| `game.plus.min_year` | `SILVERMERE_GAME__PLUS__MIN_YEAR` | `1000` | Minutes played per year of the registry's default age. 1..=32_767. | `MINYEAR` |
+| `game.plus.start_age` | `SILVERMERE_GAME__PLUS__START_AGE` | `17` | Age a new registry starts at when its age is left at 0. 0..=500. | `STARTAGE` |
+| `game.plus.registry_colour` | `SILVERMERE_GAME__PLUS__REGISTRY_COLOUR` | `"\u001b[0;36;40m"` | ANSI colour of the custom registry values. | `REGCOLR` |
+| `game.plus.registry_labels` | `SILVERMERE_GAME__PLUS__REGISTRY_LABELS` | `["\u001b[0m  \u001b[32mBirthplace: ", "\u001b[0m  \u001b[32mAssociates: ", "\u001b[0m     \u001b[32mEnemies: ", "\u001b[0m \u001b[32mFav Hangout: ", "\u001b[0;32m  Fav Weapon: ", "\u001b[0m    \u001b[32mDemeanor: ", "\u001b[0m    \u001b[32mDislikes: ", "\u001b[0m    \u001b[32mComments: ", "\u001b[0m            \u001b[32m: ", "\u001b[0m  \u001b[32mLast Words: "]` | The ten registry labels, printed exactly as written (leading spaces, ANSI and trailing colon included). | `REGDISP0-9` |
+| `game.plus.registry_prompts` | `SILVERMERE_GAME__PLUS__REGISTRY_PROMPTS` | `["\u001b[0m\n\u001b[32mYour character's birthplace: ", "\u001b[0m\n\u001b[32mAssociates or friends in the Realm: ", "\u001b[0m\n     \u001b[32mEnemies: ", "\u001b[0m\n\u001b[32mFavorite Hangout: ", "\u001b[0m\n\u001b[32mYour weapon of choice: ", "\u001b[0m\n\u001b[32mYour demeanor or behaviour: ", "\u001b[0m\n\u001b[32mDislikes: ", "\u001b[0m\n\u001b[32mComments line one: ", "\u001b[0m\n\u001b[32mComments line two: ", "\u001b[0m\n\u001b[32mClosing Statement: "]` | The ten registry prompts, printed exactly as written. | `REGPMPT0-9` |
 
 ### [logging]
 

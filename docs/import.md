@@ -10,7 +10,7 @@ game's record layouts (`crates/silvermere-import`).
 silvermere import [ZIP|DIR|FILE.mdb | --from DIR|ZIP|FILE.mdb | --download] [--live] [--map-files WCCMP001.VIR,NEWMP001.VIR] [--dry-run]
                   [--json OUT] [--content-only | --reset-state] [--with-users] [--door-users]
                   [--allow-duplicates] [--legacy-tz ZONE] [--no-patches | --patches PATH]
-                  [--overwrite-assets] [--database-url URL]
+                  [--overwrite-assets] [--plus DIR|ZIP] [--database-url URL]
 ```
 
 ## Sources
@@ -60,6 +60,7 @@ silvermere import [ZIP|DIR|FILE.mdb | --from DIR|ZIP|FILE.mdb | --download] [--l
 | `--no-patches` | Skip the `WCCUPDAT.DAT` patches (see "Patches"). |
 | `--patches PATH` | The patch file to apply instead of `DIR/WCCUPDAT.DAT`. A missing file is a warning, not an error. |
 | `--overwrite-assets` | Replace the files already in `<data_dir>/assets/` (by default they are kept). |
+| `--plus DIR\|ZIP` | Copy MajorMUD Plus's `WCCMMPLS.MSG` from this directory or zip into `<data_dir>/assets/`, replacing the copy the distribution supplied. The stock package ships the file, so this is only needed for another edition's copy. |
 | `--database-url URL` | `sqlite://...` or `postgres://...`; also `SILVERMERE_DATABASE_URL`. Default `sqlite://data/silvermere.db`. Migrations run first. |
 
 Each file gets a count line, then the timings (a dry run says "to write" for "written"):
@@ -76,13 +77,14 @@ patches [WCCUPDAT.DAT] UPD_ROOM    26720 applied (6948 rewritten), 0 inserted
 patches [WCCUPDAT.DAT]: 38754 records, seqnum 1..38754, 21 gang shops left alone
 assets [WCCHSE.ZIP]: 47 files, 47 written, 0 kept
 ...
-assets [text files]: 8 files, 8 written, 0 kept
+assets [text files]: 9 files, 9 written, 0 kept
 assets [WCCMMUD.DLL]: 1 files, 1 written, 0 kept
 ```
 
 That is the stock import. Each description archive gets its own line (`WCCHSE.ZIP` 47,
 `WCCEMB.ZIP` 10, `WCCBAN.ZIP` 10, `WCCSTA.ZIP` 14, `WCCSTO.ZIP` 7), and `[text files]` counts the
-loose ones (the map, the release notes and the sysop menu texts).
+loose ones (the map, the release notes, the sysop menu texts and MajorMUD Plus's message
+file).
 
 A record whose key repeats one already read is skipped, and so is a bank book (with
 `--with-users`) whose userid has no account and is not a character of the import; any such
@@ -160,6 +162,13 @@ format or other placeholders) is made good from the cached stock package, withou
 the stock file replaces the one that does not parse, which is kept beside it as `NAME.REALM`,
 and one line says so. The same check runs when the server starts, downloading the package if
 needed, so one file never leaves all the help and screens uninstalled.
+
+MajorMUD Plus's message file ships loose in the distribution, so the ordinary pass writes
+it like any other asset: a plain import installs `WCCMMPLS.MSG`, and the add-on's other files
+(`WCCMMPLS.DLL` and so on) are left alone. `--plus DIR|ZIP` replaces that copy with another
+edition's, because naming the add-on is an explicit request for its text. A realm that has
+neither keeps whatever copy it already has, or sees the Plus screens' placeholder; a missing
+Plus file is never one of the reasons a start-up downloads or repairs the game's text.
 
 Names match in any case, as on DOS. A file already in the assets directory is kept (counted
 "kept") unless `--overwrite-assets`, which writes over it under its existing name. A dry run

@@ -419,3 +419,167 @@ fn form_bytes_are_the_message_file_bytes() {
     // EDITCHA1's box drawing as the CP437 byte
     assert!(package.editcha1_bytes().contains(&0xC4));
 }
+
+// ---- MajorMUD Plus's optional message file -----------------------------------------
+
+/// The base files from the stock package, with `plus` written as `WCCMMPLS.MSG`.
+fn plus_dir(tag: &str, plus: Option<&[u8]>) -> std::path::PathBuf {
+    let dir = std::env::temp_dir().join(format!("package-plus-{tag}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    for name in [
+        package::HELP_FILE,
+        package::WCCMMUD_FILE,
+        package::WCCTEXT_FILE,
+        package::DLL_TEXT_FILE,
+    ] {
+        let bytes = std::fs::read(crate::stock::assets_dir().join(name)).unwrap();
+        std::fs::write(dir.join(name), bytes).unwrap();
+    }
+    if let Some(bytes) = plus {
+        std::fs::write(dir.join(package::PLUS_TEXT_FILE), bytes).unwrap();
+    }
+    dir
+}
+
+/// The text of [`plus_dir`], loaded and checked.
+fn load_with_plus(tag: &str, plus: Option<&[u8]>) -> PackageText {
+    let dir = plus_dir(tag, plus);
+    let text = PackageText::load(&dir).unwrap_or_else(|e| panic!("{e}"));
+    let _ = std::fs::remove_dir_all(&dir);
+    text
+}
+
+/// A synthetic add-on message file: enough for the parser, not the add-on's prose.
+fn plus_message(skip: Option<&str>, info: &str) -> Vec<u8> {
+    let entries = [
+        ("MAINMENU", "Synthetic Plus v%s\r\n"),
+        ("CHARDESC", "Description: %s\r\n"),
+        (
+            "ABOUDESC",
+            "A synthetic about screen with enough words.\r\n",
+        ),
+        ("SYSMMENU", "Synthetic sysop screen.\r\n"),
+        ("REGMENU", "Synthetic registry screen.\r\n"),
+        ("INFOTEXT", info),
+    ];
+    let mut text = String::from("LEVEL0 {Synthetic Plus}\r\n\r\n");
+    for (key, value) in entries {
+        if skip == Some(key) {
+            continue;
+        }
+        if value.is_empty() {
+            continue;
+        }
+        text.push_str(&format!("{key} {{{value}}} T synthetic\r\n\r\n"));
+    }
+    text.into_bytes()
+}
+
+#[test]
+fn a_missing_plus_file_is_not_an_error() {
+    let package = load_with_plus("missing", None);
+    assert!(package.catalogue_text("plus_main_menu").is_none());
+    // the catalogue's placeholder is what a Plus screen shows until its file is installed
+    let msg = Msg::PlusMainMenu {
+        version: "1.0e-WG3NT (Feb 17 2005 11:12:51)".to_string(),
+    };
+    assert!(msg.text().contains("MajorMUD Plus text is not installed"));
+    assert!(msg.text().contains("1.0e-WG3NT"));
+}
+
+#[test]
+fn plus_screens_parse_and_take_their_arguments() {
+    let info = "Intro\r\n\x1b[32mCopyright 2026 Nobody\r\nAfter\r\n";
+    let package = load_with_plus("screens", Some(&plus_message(None, info)));
+    for screen in package::PLUS_MOVED_KEYS {
+        assert!(
+            package.catalogue_text(screen.key).is_some(),
+            "{}",
+            screen.msg_key
+        );
+    }
+
+    assert_eq!(
+        package.catalogue_text("plus_main_menu"),
+        Some("Synthetic Plus v{version}\r")
+    );
+    assert_eq!(
+        package.catalogue_text("plus_char_desc"),
+        Some("Description: {description}\r")
+    );
+    assert!(package.catalogue_pieces("plus_main_menu").is_some_and(|p| {
+        p.iter()
+            .any(|piece| matches!(piece, TemplatePiece::Arg(name) if name == "version"))
+    }));
+    assert!(package.catalogue_pieces("plus_char_desc").is_some_and(|p| {
+        p.iter()
+            .any(|piece| matches!(piece, TemplatePiece::Arg(name) if name == "description"))
+    }));
+}
+
+#[test]
+fn the_plus_copyright_line_is_dropped_after_an_sgr_escape() {
+    let info = "Intro\r\n\x1b[1;32mCopyright 2026 Nobody\r\nAfter\r\n";
+    let package = load_with_plus("copyright", Some(&plus_message(None, info)));
+    assert_eq!(package.catalogue_text("plus_info"), Some("Intro\rAfter\r"));
+    assert!(
+        !package
+            .catalogue_text("plus_info")
+            .unwrap()
+            .contains("Copyright")
+    );
+}
+
+#[test]
+fn a_plus_file_missing_a_screen_names_it() {
+    let dir = plus_dir(
+        "missing-screen",
+        Some(&plus_message(Some("REGMENU"), "Info.\r\n")),
+    );
+    let err = PackageText::load(&dir).unwrap_err();
+    assert_eq!(err.file, package::PLUS_TEXT_FILE);
+    assert!(err.problem.contains("REGMENU"), "{err}");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+// a Plus file that does not parse is left out of the start-up load, so the game's own text
+// still installs; the start-up check still finds it and repairs or reports it
+#[test]
+fn a_broken_plus_file_is_left_out_not_fatal() {
+    let dir = plus_dir("broken-left-out", Some(b"MAINMENU {never closed\r\n"));
+    let err = PackageText::load(&dir).unwrap_err();
+    assert_eq!(err.file, package::PLUS_TEXT_FILE);
+
+    let text = PackageText::load_without_plus(&dir).expect("the game's text loads without Plus");
+    assert!(text.catalogue_text("plus_main_menu").is_none());
+    assert!(text.catalogue_text("goodtext").is_some());
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn plus_text_is_redacted_and_the_placeholder_is_separate() {
+    let package = load_with_plus("redact", Some(&plus_message(None, "Info.\r\n")));
+    assert!(
+        package
+            .redact("A synthetic about screen with enough words.")
+            .contains("[package text]")
+    );
+    assert_ne!(package::PLUS_NOT_INSTALLED, NOT_INSTALLED);
+    let catalogue =
+        silvermere_text::catalogue::parse(silvermere_text::msg::CATALOGUE_TOML).unwrap();
+    for screen in package::PLUS_MOVED_KEYS {
+        let entry = &catalogue.messages[screen.key];
+        if screen.args.is_empty() {
+            assert_eq!(entry.text, package::PLUS_NOT_INSTALLED, "{}", screen.key);
+        } else {
+            // the notice, then the template's own argument line
+            assert!(
+                entry.text.starts_with(package::PLUS_NOT_INSTALLED),
+                "{}: {:?}",
+                screen.key,
+                entry.text
+            );
+        }
+    }
+}

@@ -31,6 +31,7 @@ impl Msg {
     pub fn text(&self) -> String {
         let mut out = String::new();
         if let Some(pieces) = crate::render::moved_pieces(self) {
+            let mut args = crate::render::moved_arg_indices(self).into_iter();
             for piece in pieces {
                 match piece {
                     crate::catalogue::TemplatePiece::Text(t) => out.push_str(t),
@@ -38,7 +39,12 @@ impl Msg {
                         std::str::from_utf8(crate::ansi::by_name(name).unwrap_or_default())
                             .expect("ANSI strings are ASCII"),
                     ),
-                    _ => {}
+                    crate::catalogue::TemplatePiece::Arg(_) => {
+                        if let Some(index) = args.next() {
+                            self.write_arg(index, &mut out);
+                        }
+                    }
+                    crate::catalogue::TemplatePiece::Colour(_) => {}
                 }
             }
             return out;

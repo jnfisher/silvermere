@@ -34,6 +34,16 @@ pub const GAME_KEYS_AT_STARTUP: &[&str] = &[
     "game.cleanup.at",
     "game.cleanup.tz",
     "game.buffers.monsbuf",
+    "game.plus.desclen",
+    "game.plus.need_approval",
+    "game.plus.desc_copper",
+    "game.plus.buy_life",
+    "game.plus.life_copper",
+    "game.plus.min_year",
+    "game.plus.start_age",
+    "game.plus.registry_colour",
+    "game.plus.registry_labels",
+    "game.plus.registry_prompts",
 ];
 
 /// Whether a saved change to `key` can reach the running game without a restart.
@@ -59,6 +69,7 @@ pub fn keep_startup_values(
     new.sec_energy = running.sec_energy;
     new.cleanup = running.cleanup.clone();
     new.buffers = running.buffers.clone();
+    new.plus = running.plus.clone();
     new
 }
 

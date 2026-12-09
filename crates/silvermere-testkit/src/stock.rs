@@ -7,8 +7,10 @@
 //! `stock` module, which this module includes rather than copies. [`dir`] is the package
 //! unpacked once beside it: its files flat, as `silvermere import FILE.zip` unpacks them,
 //! `assets/` holding what the import writes into `<data_dir>/assets/` (the long text too:
-//! the three message files and the DLL's screens), and `vir/` holding the
-//! sixteen `.VIR` files alone ([`vir_dir`]), from which an import applies no patches.
+//! the three message files and the DLL's screens), without MajorMUD Plus's optional
+//! `WCCMMPLS.MSG` so the add-on's screens start at the not-installed placeholder, and
+//! `vir/` holding the sixteen `.VIR` files alone ([`vir_dir`]), from which an import
+//! applies no patches.
 //!
 //! With no cached copy and no network, a test fails here with a message saying what to fetch;
 //! it never skips.
@@ -103,7 +105,8 @@ pub fn dir() -> PathBuf {
     .clone()
 }
 
-/// `dir()/assets`: the files the import writes into `<data_dir>/assets/`.
+/// `dir()/assets`: the files the import writes into `<data_dir>/assets/`, without MajorMUD
+/// Plus's optional `WCCMMPLS.MSG` (a test that wants the add-on's screens copies it in).
 pub fn assets_dir() -> PathBuf {
     dir().join("assets")
 }
@@ -146,6 +149,8 @@ fn unpack(zip: &Path, dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
     std::fs::create_dir_all(&assets)?;
     let vir = dir.join("vir");
     std::fs::create_dir_all(&vir)?;
+    // `WCCMMPLS.*` stays out of `assets/`: the add-on's text is optional, and leaving it
+    // out keeps the Plus screens' not-installed placeholder the test default
     for e in archive.entries().iter().filter(|e| !e.is_dir()) {
         let name = e.file_name().to_ascii_uppercase();
         let ext = name.rsplit_once('.').map_or("", |(_, x)| x);

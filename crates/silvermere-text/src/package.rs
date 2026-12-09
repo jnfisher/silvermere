@@ -1,13 +1,15 @@
 //! The game's long text, read from the assets directory when the server starts (T-138).
 //!
 //! The help topics (`WCCMMHLP.MSG`), the text blocks of `WCCMMUD.MSG` and `WCCTEXT.MSG`, the
-//! two character-creation forms (`EDITCHA1`, `EDTCHAN2` of `WCCTEXT.MSG`) and the long
-//! catalogue screens of [`MOVED_KEYS`] are not compiled in: the import copies the three
-//! message files into `<data_dir>/assets/` and takes the screens out of `WCCMMUD.DLL` into
-//! [`DLL_TEXT_FILE`]. [`PackageText::load`] parses them, [`install`] makes them the
-//! process's text, and the HELP command, the full-screen form and [`crate::render`] read them
-//! through [`installed`]. Until they are installed, the moved catalogue entries render their
-//! catalogue text, [`NOT_INSTALLED`], and HELP prints the same.
+//! two character-creation forms (`EDITCHA1`, `EDTCHAN2` of `WCCTEXT.MSG`), the long
+//! catalogue screens of [`MOVED_KEYS`] and MajorMUD Plus's long screens ([`PLUS_MOVED_KEYS`])
+//! are not compiled in: the import copies the three message files into `<data_dir>/assets/`
+//! and takes the screens out of `WCCMMUD.DLL` into [`DLL_TEXT_FILE`]; `import --plus` copies
+//! the add-on's `WCCMMPLS.MSG` there too. [`PackageText::load`] parses them, [`install`] makes
+//! them the process's text, and the HELP command, the full-screen form and [`crate::render`]
+//! read them through [`installed`]. Until they are installed, the moved catalogue entries
+//! render their catalogue text, [`NOT_INSTALLED`] or [`PLUS_NOT_INSTALLED`], and HELP prints
+//! the same.
 //!
 //! The `.MSG` format: one entry per `KEY {value} TYPE ...`, `~}` a literal `}` and `~~` a
 //! literal `~`, the prose between entries describing the next one. CRs are dropped and each LF
@@ -32,10 +34,17 @@ pub const WCCTEXT_FILE: &str = "WCCTEXT.MSG";
 pub const DLL_TEXT_FILE: &str = "DLLTEXT.TXT";
 /// The first line of [`DLL_TEXT_FILE`].
 const DLL_TEXT_HEADER: &str = "silvermere dll text 1";
+/// MajorMUD Plus's message file: a separate add-on, optional beside the game's text.
+pub const PLUS_TEXT_FILE: &str = "WCCMMPLS.MSG";
 
 /// What a moved text prints while the game's text is not installed: the catalogue text of
 /// every key of [`MOVED_KEYS`], and HELP's answer.
 pub const NOT_INSTALLED: &str = "\r(This text is not installed: run `silvermere import`.)\r";
+
+/// What a Plus screen prints until the add-on's message file is installed. It is separate
+/// from [`NOT_INSTALLED`]: the add-on's text comes with its own import option.
+pub const PLUS_NOT_INSTALLED: &str =
+    "\r(MajorMUD Plus text is not installed: run `silvermere import --plus PATH`.)\r";
 
 /// The catalogue entries whose text comes from the package: the DLL's screens, then
 /// `goodtext` (`WCCTEXT.MSG`). Their keys and arguments stay in `catalogue.toml`.
@@ -62,6 +71,52 @@ pub const MOVED_KEYS: &[&str] = &[
     "class_change_done",
     "cast_silly",
     "goodtext",
+];
+
+/// One of MajorMUD Plus's long screens: its catalogue key, the key in `WCCMMPLS.MSG`, and
+/// the argument names of its `%s`/`%c`.
+pub struct PlusMoved {
+    /// The catalogue key.
+    pub key: &'static str,
+    /// The key in the add-on's message file.
+    pub msg_key: &'static str,
+    /// The argument names of its `%s`/`%c`, in order.
+    pub args: &'static [&'static str],
+}
+
+/// The long Plus screens read from `WCCMMPLS.MSG`; the option records in that file are
+/// ignored because `[game.plus]` owns every value.
+pub const PLUS_MOVED_KEYS: &[PlusMoved] = &[
+    PlusMoved {
+        key: "plus_main_menu",
+        msg_key: "MAINMENU",
+        args: &["version"],
+    },
+    PlusMoved {
+        key: "plus_char_desc",
+        msg_key: "CHARDESC",
+        args: &["description"],
+    },
+    PlusMoved {
+        key: "plus_about_desc",
+        msg_key: "ABOUDESC",
+        args: &[],
+    },
+    PlusMoved {
+        key: "plus_sysop_menu",
+        msg_key: "SYSMMENU",
+        args: &[],
+    },
+    PlusMoved {
+        key: "plus_registry_menu",
+        msg_key: "REGMENU",
+        args: &[],
+    },
+    PlusMoved {
+        key: "plus_info",
+        msg_key: "INFOTEXT",
+        args: &[],
+    },
 ];
 
 /// One text block of a message file as a catalogue entry: the `.MSG` key, the pattern
@@ -431,6 +486,71 @@ pub fn text_blocks(
     Ok(catalogue)
 }
 
+/// Whether `line` begins `Copyright` after any leading ANSI SGR sequences.
+fn starts_with_copyright(line: &str) -> bool {
+    let mut rest = line;
+    while let Some(after) = rest.strip_prefix('\u{1b}') {
+        let Some(params) = after.strip_prefix('[') else {
+            break;
+        };
+        let Some(end) = params.find(|c: char| c.is_ascii_alphabetic()) else {
+            break;
+        };
+        rest = &params[end + 1..];
+    }
+    rest.starts_with("Copyright")
+}
+
+/// `value` without its copyright line, keeping every other line and line end.
+fn drop_copyright_line(value: &str) -> String {
+    let mut out = String::with_capacity(value.len());
+    let mut dropped = false;
+    for line in value.split_inclusive('\n') {
+        let text = line.strip_suffix('\n').unwrap_or(line);
+        if !dropped && starts_with_copyright(text) {
+            dropped = true;
+        } else {
+            out.push_str(line);
+        }
+    }
+    out
+}
+
+/// The long Plus screens from the add-on's message file.
+fn plus_screens(
+    entries: &[MsgEntry],
+) -> Result<HashMap<String, (String, Vec<TemplatePiece>)>, PackageError> {
+    let mut out = HashMap::new();
+    let mut kept = Vec::new();
+    for screen in PLUS_MOVED_KEYS {
+        let entry = entries
+            .iter()
+            .find(|e| e.key == screen.msg_key)
+            .ok_or_else(|| error(PLUS_TEXT_FILE, format!("no {}", screen.msg_key)))?;
+        if entry.kind != "T" {
+            return Err(error(
+                PLUS_TEXT_FILE,
+                format!("{} is not a text block", screen.msg_key),
+            ));
+        }
+        let value = if screen.msg_key == "INFOTEXT" {
+            drop_copyright_line(&entry.value)
+        } else {
+            entry.value.clone()
+        };
+        let (text, n) = to_template_counting(&value, screen.args)
+            .map_err(|p| error(PLUS_TEXT_FILE, format!("{}: {p}", screen.msg_key)))?;
+        if n > 0 {
+            kept.push((screen.msg_key.to_string(), n));
+        }
+        let pieces = crate::catalogue::parse_template(screen.key, &text)
+            .map_err(|e| error(PLUS_TEXT_FILE, e.to_string()))?;
+        out.insert(screen.key.to_string(), (text, pieces));
+    }
+    warn_kept_percents(PLUS_TEXT_FILE, &kept);
+    Ok(out)
+}
+
 /// The full-screen form `key` of `WCCTEXT.MSG` as text, `\r` line ends.
 fn form(entries: &[MsgEntry], key: &str) -> Result<String, PackageError> {
     entries
@@ -485,6 +605,17 @@ pub struct PackageText {
 impl PackageText {
     /// Reads and checks the files from the assets directory `dir`.
     pub fn load(dir: &Path) -> Result<PackageText, PackageError> {
+        Self::load_with(dir, true)
+    }
+
+    /// Reads and checks the game's four files, leaving out MajorMUD Plus's message file even
+    /// when it is present: the add-on's text is optional.
+    pub fn load_without_plus(dir: &Path) -> Result<PackageText, PackageError> {
+        Self::load_with(dir, false)
+    }
+
+    /// [`load`](Self::load) reading the Plus file only when `plus`.
+    fn load_with(dir: &Path, plus: bool) -> Result<PackageText, PackageError> {
         let files = files_by_upper_name(dir);
         let read = |name: &str| -> Result<Vec<u8>, PackageError> {
             let path = files
@@ -492,20 +623,30 @@ impl PackageText {
                 .ok_or_else(|| error(name, format!("not in {}", dir.display())))?;
             std::fs::read(path).map_err(|e| error(name, e.to_string()))
         };
+        let plus = if plus {
+            files
+                .get(PLUS_TEXT_FILE)
+                .map(|path| std::fs::read(path).map_err(|e| error(PLUS_TEXT_FILE, e.to_string())))
+                .transpose()?
+        } else {
+            None
+        };
         Self::from_files(
             &read(HELP_FILE)?,
             &read(WCCMMUD_FILE)?,
             &read(WCCTEXT_FILE)?,
             &read(DLL_TEXT_FILE)?,
+            plus.as_deref(),
         )
     }
 
-    /// Parses the four files' contents.
+    /// Parses the four files' contents and, when present, MajorMUD Plus's message file.
     pub fn from_files(
         help: &[u8],
         wccmmud: &[u8],
         wcctext: &[u8],
         dll_text: &[u8],
+        plus: Option<&[u8]>,
     ) -> Result<PackageText, PackageError> {
         let help = help_topics(&parse_msg(HELP_FILE, help)?)?;
         let wccmmud = text_blocks(
@@ -537,6 +678,10 @@ impl PackageText {
                 DLL_TEXT_FILE,
                 format!("{extra}: not a moved catalogue key"),
             ));
+        }
+        if let Some(plus) = plus {
+            let entries = parse_msg(PLUS_TEXT_FILE, plus)?;
+            moved.extend(plus_screens(&entries)?);
         }
         Ok(PackageText {
             help,
@@ -704,6 +849,18 @@ pub fn load_and_install(dir: &Path) -> Result<&'static PackageText, PackageError
         return Ok(text);
     }
     let text = PackageText::load(dir)?;
+    install(text);
+    Ok(INSTALLED.get().expect("installed above"))
+}
+
+/// [`load_and_install`] without MajorMUD Plus's message file: for a start-up whose Plus file
+/// does not parse, so the game's own text still loads and the Plus screens say the add-on's
+/// text is not installed.
+pub fn load_and_install_without_plus(dir: &Path) -> Result<&'static PackageText, PackageError> {
+    if let Some(text) = INSTALLED.get() {
+        return Ok(text);
+    }
+    let text = PackageText::load_without_plus(dir)?;
     install(text);
     Ok(INSTALLED.get().expect("installed above"))
 }

@@ -16,7 +16,8 @@ accounts; [cli.md](cli.md) has every command-line tool).
    - `GOD <user> ...` looks at or changes a player (`GOD <user> INVENTORY`, `GOD <user> JAIL`);
    - `LIST USERS` lists the players;
    - `ARENA` shows whether the arena is death-free;
-   - `RELOAD` reads the game options of the config file again.
+   - `RELOAD` reads the game options of the config file again; the startup-only keys keep
+     their running values ([web.md](web.md#applying-a-change) lists them).
 5. Roles and passwords are managed outside the game: `silvermere account grant NAME gameop`,
    `silvermere account passwd NAME`, and so on ([cli.md](cli.md#silvermere-account)).
 6. Outside the game, `silvermere sysop` lists who is on and moderates them: `kick`, `tell`,
@@ -80,7 +81,7 @@ from your character are refused there: `GOTO`, `SUMMON`, `EXPRESS_TRAIN`, `MAP`,
 | `DUMP` | sysop + `DEBUG` | the active monsters to the `mmlog` log | |
 | `RESET [ROOM r [map] \| AREA \| EXPERIENCE]` | sysop + `SYS_RESET_ROOMS` | the room's or area's generation count to 0, saved at once | `sysop.reset` |
 | `BUFFERS [CLEAR\|SAVE]` | operator + `SYS_BUFFERS_KEY` | no caches: the counts the world holds | |
-| `RELOAD` | operator | the game options of the config file read again (`INI Settings reloaded.`) | `sysop.reload` |
+| `RELOAD` | operator | the game options of the config file read again, except the startup-only keys, which keep their running values (`INI Settings reloaded.`) | `sysop.reload` |
 | `INITIALIZE` | | **Dropped**: rebuilt the record caches; there are none | |
 | `SUMMON <name>` | sysop + `DEBUG` | an item into the pack, else a spell into the book | `sysop.summon` |
 | `EXPRESS_TRAIN <room> [map]` | sysop + `DEBUG` | silent move | |

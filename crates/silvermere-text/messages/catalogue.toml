@@ -5148,3 +5148,157 @@ note = "silvermere's own. `silvermere sysop jail`, to a player in the game; the 
 [messages.mod_released]
 text = "{@ANSI_CLRLINE}{@ANSI_YELLOW}Your time in jail is over. You are free to go.\r"
 note = "silvermere's own. A jail lifted by the sysop or over; the player is moved to town."
+
+# --- MajorMUD Plus, the official add-on ------------------------------------------------------
+#
+# The long screens are read from the installed WCCMMPLS.MSG at start-up; these entries hold the
+# notice shown until then. The short strings below are the add-on's shipped replies and prompts.
+# The copper-only price lines replace the stock credit and membership-day clauses.
+
+[messages.plus_main_menu]
+text = "\r(MajorMUD Plus text is not installed: run `silvermere import --plus PATH`.)\r\r{version}\r"
+args = { version = "String" }
+example = { version = "1.0e-WG3NT (Feb 17 2005 11:12:51)" }
+note = "The Plus main menu; the installed screen takes the version."
+
+[messages.plus_char_desc]
+text = "\r(MajorMUD Plus text is not installed: run `silvermere import --plus PATH`.)\r\r{description}\r"
+args = { description = "String" }
+example = { description = "A tall traveller in a worn cloak." }
+note = "The character-description menu; the installed screen takes the description or `<None>`."
+
+[messages.plus_about_desc]
+text = "\r(MajorMUD Plus text is not installed: run `silvermere import --plus PATH`.)\r"
+note = "About Character Descriptions."
+
+[messages.plus_sysop_menu]
+text = "\r(MajorMUD Plus text is not installed: run `silvermere import --plus PATH`.)\r"
+note = "The sysop's description menu."
+
+[messages.plus_registry_menu]
+text = "\r(MajorMUD Plus text is not installed: run `silvermere import --plus PATH`.)\r"
+note = "The character-registry menu."
+
+[messages.plus_info]
+text = "\r(MajorMUD Plus text is not installed: run `silvermere import --plus PATH`.)\r"
+note = "The add-on's information screen. The installed text has its copyright line dropped."
+
+[messages.plus_not_approved]
+text = "\u001B[0;1;33mThis description has not been approved yet.\r\r"
+
+[messages.plus_invalid_entry]
+text = "\u001B[0m\rInvalid Entry!\r"
+
+[messages.plus_user_not_found]
+text = "User not found!\r"
+
+[messages.plus_desc_no_copper]
+text = "\u001B[0m\rYou do not have enough copper to change your description.\r"
+note = "silvermere's copper-only wording; the stock notice names credits."
+
+[messages.plus_life_no_copper]
+text = "\u001B[0m\rYou cannot afford to purchase a life right now!\r"
+
+[messages.plus_life_no_character]
+text = "\u001B[0m\rYou don't appear to have a MajorMUD character!\r"
+
+[messages.plus_life_no_more]
+text = "\u001B[0m\rYou may not purchase any more lives.\r"
+
+[messages.plus_life_success]
+text = "\u001B[0m\rYou have purchased an additional life for your character.\r"
+
+[messages.plus_no_registries]
+text = "\u001B[0mNo registry entries found!\r\r"
+
+[messages.plus_registries_found]
+text = "\u001B[0m{count} registry entries found.\r\r"
+args = { count = "i64" }
+example = { count = "3" }
+
+[messages.plus_registry_lookup_prompt]
+text = "\u001B[0m\rLookup which user? "
+
+[messages.plus_registry_remove_prompt]
+text = "\u001B[0m\rRemove which user? "
+
+[messages.plus_registry_age_label]
+text = "\u001B[0m         \u001B[32mAge: "
+
+[messages.plus_registry_age_prompt]
+text = "\u001B[0m\r    Setting an age of \u001B[1;33m0 \u001B[0mwill default your age\r    based on the amount of time you have been playing.\r\r\u001B[32mAge: "
+
+[messages.plus_registry_edit_prompt]
+text = "\u001B[0m\rEnter a line number to change, \u001B[1;33mX \u001B[0mto save and exit, or\r\u001B[1;33mQ \u001B[0mto exit without saving.\r\r\u001B[32mChoice:"
+
+[messages.plus_registry_prompt]
+text = "\u001B[0m\r\u001B[1;30m[\u001B[0mMUDREG\u001B[1;30m]\u001B[0m:"
+
+[messages.plus_registry_current_settings]
+text = "Current registry settings:\r"
+
+[messages.plus_registry_default_age]
+text = "Default based on time played\r"
+
+[messages.plus_registry_search_prompt]
+text = "Start listing at what letter (enter='a'):"
+
+[messages.plus_list_stop]
+text = "Press <enter> to stop the listing.\r"
+
+[messages.plus_no_descriptions]
+text = "No descriptions found!\r"
+
+[messages.plus_descriptions_found]
+text = "{count} descriptions found.\r"
+args = { count = "i64" }
+example = { count = "3" }
+
+[messages.plus_removed_registry]
+text = "Removed custom registry for {name}\r"
+args = { name = "String" }
+example = { name = "Nester" }
+
+[messages.plus_view_desc_prompt]
+text = "View which user's description? "
+
+[messages.plus_delete_desc_prompt]
+text = "Delete which user's description? "
+
+[messages.plus_approve_desc_prompt]
+text = "Approve which user's description? "
+
+[messages.plus_approve_desc_reprompt]
+text = " which user's description? "
+
+[messages.plus_deleting_desc]
+text = "Deleting the description for {name}:\r"
+args = { name = "String" }
+example = { name = "Nester" }
+
+[messages.plus_no_desc_for_user]
+text = "No description found for that user.\r"
+
+[messages.plus_no_description]
+text = "No description found.\r"
+
+[messages.plus_desc_not_validated]
+text = "\u001B[1;31mThis description has not been validated yet.\r"
+
+[messages.plus_done]
+text = "Done.\r"
+
+[messages.plus_not_implemented]
+text = "Not implemented yet.\r"
+
+[messages.plus_desc_cost_confirm]
+text = "This will cost you {copper} copper.\rDo you wish to continue? "
+args = { copper = "i64" }
+example = { copper = "0" }
+note = "The stock line names credits, copper and membership days; silvermere prints its copper clause."
+
+[messages.plus_life_confirm]
+text = "\u001B[0mThis will cost you \u001B[1;33m{copper} \u001B[0mcopper.\r\r\u001B[32mAre you sure that you wish to continue? "
+args = { copper = "i64" }
+example = { copper = "10000" }
+note = "The stock line names credits, copper and membership days; silvermere prints its copper clause."

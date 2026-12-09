@@ -3462,6 +3462,211 @@ player_left_realm
   palette 1: \x1b[79D\x1b[KBob just left the Realm.\r\n
   palette 2: \x1b[79D\x1b[KBob just left the Realm.\r\n
   palette 3: \x1b[79D\x1b[KBob just left the Realm.\r\n
+plus_about_desc
+  palette 0: \r\n(MajorMUD Plus text is not installed: run `silvermere import --plus PATH`.)\r\n
+  palette 1: \r\n(MajorMUD Plus text is not installed: run `silvermere import --plus PATH`.)\r\n
+  palette 2: \r\n(MajorMUD Plus text is not installed: run `silvermere import --plus PATH`.)\r\n
+  palette 3: \r\n(MajorMUD Plus text is not installed: run `silvermere import --plus PATH`.)\r\n
+plus_approve_desc_prompt
+  palette 0: Approve which user\'s description? 
+  palette 1: Approve which user\'s description? 
+  palette 2: Approve which user\'s description? 
+  palette 3: Approve which user\'s description? 
+plus_approve_desc_reprompt
+  palette 0:  which user\'s description? 
+  palette 1:  which user\'s description? 
+  palette 2:  which user\'s description? 
+  palette 3:  which user\'s description? 
+plus_char_desc
+  palette 0: \r\n(MajorMUD Plus text is not installed: run `silvermere import --plus PATH`.)\r\n\r\nA tall traveller in a worn cloak.\r\n
+  palette 1: \r\n(MajorMUD Plus text is not installed: run `silvermere import --plus PATH`.)\r\n\r\nA tall traveller in a worn cloak.\r\n
+  palette 2: \r\n(MajorMUD Plus text is not installed: run `silvermere import --plus PATH`.)\r\n\r\nA tall traveller in a worn cloak.\r\n
+  palette 3: \r\n(MajorMUD Plus text is not installed: run `silvermere import --plus PATH`.)\r\n\r\nA tall traveller in a worn cloak.\r\n
+plus_delete_desc_prompt
+  palette 0: Delete which user\'s description? 
+  palette 1: Delete which user\'s description? 
+  palette 2: Delete which user\'s description? 
+  palette 3: Delete which user\'s description? 
+plus_deleting_desc
+  palette 0: Deleting the description for Nester:\r\n
+  palette 1: Deleting the description for Nester:\r\n
+  palette 2: Deleting the description for Nester:\r\n
+  palette 3: Deleting the description for Nester:\r\n
+plus_desc_cost_confirm
+  palette 0: This will cost you 0 copper.\r\nDo you wish to continue? 
+  palette 1: This will cost you 0 copper.\r\nDo you wish to continue? 
+  palette 2: This will cost you 0 copper.\r\nDo you wish to continue? 
+  palette 3: This will cost you 0 copper.\r\nDo you wish to continue? 
+plus_desc_no_copper
+  palette 0: \x1b[0m\r\nYou do not have enough copper to change your description.\r\n
+  palette 1: \x1b[0m\r\nYou do not have enough copper to change your description.\r\n
+  palette 2: \x1b[0m\r\nYou do not have enough copper to change your description.\r\n
+  palette 3: \x1b[0m\r\nYou do not have enough copper to change your description.\r\n
+plus_desc_not_validated
+  palette 0: \x1b[1;31mThis description has not been validated yet.\r\n
+  palette 1: \x1b[1;31mThis description has not been validated yet.\r\n
+  palette 2: \x1b[1;31mThis description has not been validated yet.\r\n
+  palette 3: \x1b[1;31mThis description has not been validated yet.\r\n
+plus_descriptions_found
+  palette 0: 3 descriptions found.\r\n
+  palette 1: 3 descriptions found.\r\n
+  palette 2: 3 descriptions found.\r\n
+  palette 3: 3 descriptions found.\r\n
+plus_done
+  palette 0: Done.\r\n
+  palette 1: Done.\r\n
+  palette 2: Done.\r\n
+  palette 3: Done.\r\n
+plus_info
+  palette 0: \r\n(MajorMUD Plus text is not installed: run `silvermere import --plus PATH`.)\r\n
+  palette 1: \r\n(MajorMUD Plus text is not installed: run `silvermere import --plus PATH`.)\r\n
+  palette 2: \r\n(MajorMUD Plus text is not installed: run `silvermere import --plus PATH`.)\r\n
+  palette 3: \r\n(MajorMUD Plus text is not installed: run `silvermere import --plus PATH`.)\r\n
+plus_invalid_entry
+  palette 0: \x1b[0m\r\nInvalid Entry!\r\n
+  palette 1: \x1b[0m\r\nInvalid Entry!\r\n
+  palette 2: \x1b[0m\r\nInvalid Entry!\r\n
+  palette 3: \x1b[0m\r\nInvalid Entry!\r\n
+plus_life_confirm
+  palette 0: \x1b[0mThis will cost you \x1b[1;33m10000 \x1b[0mcopper.\r\n\r\n\x1b[32mAre you sure that you wish to continue? 
+  palette 1: \x1b[0mThis will cost you \x1b[1;33m10000 \x1b[0mcopper.\r\n\r\n\x1b[32mAre you sure that you wish to continue? 
+  palette 2: \x1b[0mThis will cost you \x1b[1;33m10000 \x1b[0mcopper.\r\n\r\n\x1b[32mAre you sure that you wish to continue? 
+  palette 3: \x1b[0mThis will cost you \x1b[1;33m10000 \x1b[0mcopper.\r\n\r\n\x1b[32mAre you sure that you wish to continue? 
+plus_life_no_character
+  palette 0: \x1b[0m\r\nYou don\'t appear to have a MajorMUD character!\r\n
+  palette 1: \x1b[0m\r\nYou don\'t appear to have a MajorMUD character!\r\n
+  palette 2: \x1b[0m\r\nYou don\'t appear to have a MajorMUD character!\r\n
+  palette 3: \x1b[0m\r\nYou don\'t appear to have a MajorMUD character!\r\n
+plus_life_no_copper
+  palette 0: \x1b[0m\r\nYou cannot afford to purchase a life right now!\r\n
+  palette 1: \x1b[0m\r\nYou cannot afford to purchase a life right now!\r\n
+  palette 2: \x1b[0m\r\nYou cannot afford to purchase a life right now!\r\n
+  palette 3: \x1b[0m\r\nYou cannot afford to purchase a life right now!\r\n
+plus_life_no_more
+  palette 0: \x1b[0m\r\nYou may not purchase any more lives.\r\n
+  palette 1: \x1b[0m\r\nYou may not purchase any more lives.\r\n
+  palette 2: \x1b[0m\r\nYou may not purchase any more lives.\r\n
+  palette 3: \x1b[0m\r\nYou may not purchase any more lives.\r\n
+plus_life_success
+  palette 0: \x1b[0m\r\nYou have purchased an additional life for your character.\r\n
+  palette 1: \x1b[0m\r\nYou have purchased an additional life for your character.\r\n
+  palette 2: \x1b[0m\r\nYou have purchased an additional life for your character.\r\n
+  palette 3: \x1b[0m\r\nYou have purchased an additional life for your character.\r\n
+plus_list_stop
+  palette 0: Press <enter> to stop the listing.\r\n
+  palette 1: Press <enter> to stop the listing.\r\n
+  palette 2: Press <enter> to stop the listing.\r\n
+  palette 3: Press <enter> to stop the listing.\r\n
+plus_main_menu
+  palette 0: \r\n(MajorMUD Plus text is not installed: run `silvermere import --plus PATH`.)\r\n\r\n1.0e-WG3NT (Feb 17 2005 11:12:51)\r\n
+  palette 1: \r\n(MajorMUD Plus text is not installed: run `silvermere import --plus PATH`.)\r\n\r\n1.0e-WG3NT (Feb 17 2005 11:12:51)\r\n
+  palette 2: \r\n(MajorMUD Plus text is not installed: run `silvermere import --plus PATH`.)\r\n\r\n1.0e-WG3NT (Feb 17 2005 11:12:51)\r\n
+  palette 3: \r\n(MajorMUD Plus text is not installed: run `silvermere import --plus PATH`.)\r\n\r\n1.0e-WG3NT (Feb 17 2005 11:12:51)\r\n
+plus_no_desc_for_user
+  palette 0: No description found for that user.\r\n
+  palette 1: No description found for that user.\r\n
+  palette 2: No description found for that user.\r\n
+  palette 3: No description found for that user.\r\n
+plus_no_description
+  palette 0: No description found.\r\n
+  palette 1: No description found.\r\n
+  palette 2: No description found.\r\n
+  palette 3: No description found.\r\n
+plus_no_descriptions
+  palette 0: No descriptions found!\r\n
+  palette 1: No descriptions found!\r\n
+  palette 2: No descriptions found!\r\n
+  palette 3: No descriptions found!\r\n
+plus_no_registries
+  palette 0: \x1b[0mNo registry entries found!\r\n\r\n
+  palette 1: \x1b[0mNo registry entries found!\r\n\r\n
+  palette 2: \x1b[0mNo registry entries found!\r\n\r\n
+  palette 3: \x1b[0mNo registry entries found!\r\n\r\n
+plus_not_approved
+  palette 0: \x1b[0;1;33mThis description has not been approved yet.\r\n\r\n
+  palette 1: \x1b[0;1;33mThis description has not been approved yet.\r\n\r\n
+  palette 2: \x1b[0;1;33mThis description has not been approved yet.\r\n\r\n
+  palette 3: \x1b[0;1;33mThis description has not been approved yet.\r\n\r\n
+plus_not_implemented
+  palette 0: Not implemented yet.\r\n
+  palette 1: Not implemented yet.\r\n
+  palette 2: Not implemented yet.\r\n
+  palette 3: Not implemented yet.\r\n
+plus_registries_found
+  palette 0: \x1b[0m3 registry entries found.\r\n\r\n
+  palette 1: \x1b[0m3 registry entries found.\r\n\r\n
+  palette 2: \x1b[0m3 registry entries found.\r\n\r\n
+  palette 3: \x1b[0m3 registry entries found.\r\n\r\n
+plus_registry_age_label
+  palette 0: \x1b[0m         \x1b[32mAge: 
+  palette 1: \x1b[0m         \x1b[32mAge: 
+  palette 2: \x1b[0m         \x1b[32mAge: 
+  palette 3: \x1b[0m         \x1b[32mAge: 
+plus_registry_age_prompt
+  palette 0: \x1b[0m\r\n    Setting an age of \x1b[1;33m0 \x1b[0mwill default your age\r\n    based on the amount of time you have been playing.\r\n\r\n\x1b[32mAge: 
+  palette 1: \x1b[0m\r\n    Setting an age of \x1b[1;33m0 \x1b[0mwill default your age\r\n    based on the amount of time you have been playing.\r\n\r\n\x1b[32mAge: 
+  palette 2: \x1b[0m\r\n    Setting an age of \x1b[1;33m0 \x1b[0mwill default your age\r\n    based on the amount of time you have been playing.\r\n\r\n\x1b[32mAge: 
+  palette 3: \x1b[0m\r\n    Setting an age of \x1b[1;33m0 \x1b[0mwill default your age\r\n    based on the amount of time you have been playing.\r\n\r\n\x1b[32mAge: 
+plus_registry_current_settings
+  palette 0: Current registry settings:\r\n
+  palette 1: Current registry settings:\r\n
+  palette 2: Current registry settings:\r\n
+  palette 3: Current registry settings:\r\n
+plus_registry_default_age
+  palette 0: Default based on time played\r\n
+  palette 1: Default based on time played\r\n
+  palette 2: Default based on time played\r\n
+  palette 3: Default based on time played\r\n
+plus_registry_edit_prompt
+  palette 0: \x1b[0m\r\nEnter a line number to change, \x1b[1;33mX \x1b[0mto save and exit, or\r\n\x1b[1;33mQ \x1b[0mto exit without saving.\r\n\r\n\x1b[32mChoice:
+  palette 1: \x1b[0m\r\nEnter a line number to change, \x1b[1;33mX \x1b[0mto save and exit, or\r\n\x1b[1;33mQ \x1b[0mto exit without saving.\r\n\r\n\x1b[32mChoice:
+  palette 2: \x1b[0m\r\nEnter a line number to change, \x1b[1;33mX \x1b[0mto save and exit, or\r\n\x1b[1;33mQ \x1b[0mto exit without saving.\r\n\r\n\x1b[32mChoice:
+  palette 3: \x1b[0m\r\nEnter a line number to change, \x1b[1;33mX \x1b[0mto save and exit, or\r\n\x1b[1;33mQ \x1b[0mto exit without saving.\r\n\r\n\x1b[32mChoice:
+plus_registry_lookup_prompt
+  palette 0: \x1b[0m\r\nLookup which user? 
+  palette 1: \x1b[0m\r\nLookup which user? 
+  palette 2: \x1b[0m\r\nLookup which user? 
+  palette 3: \x1b[0m\r\nLookup which user? 
+plus_registry_menu
+  palette 0: \r\n(MajorMUD Plus text is not installed: run `silvermere import --plus PATH`.)\r\n
+  palette 1: \r\n(MajorMUD Plus text is not installed: run `silvermere import --plus PATH`.)\r\n
+  palette 2: \r\n(MajorMUD Plus text is not installed: run `silvermere import --plus PATH`.)\r\n
+  palette 3: \r\n(MajorMUD Plus text is not installed: run `silvermere import --plus PATH`.)\r\n
+plus_registry_prompt
+  palette 0: \x1b[0m\r\n\x1b[1;30m[\x1b[0mMUDREG\x1b[1;30m]\x1b[0m:
+  palette 1: \x1b[0m\r\n\x1b[1;30m[\x1b[0mMUDREG\x1b[1;30m]\x1b[0m:
+  palette 2: \x1b[0m\r\n\x1b[1;30m[\x1b[0mMUDREG\x1b[1;30m]\x1b[0m:
+  palette 3: \x1b[0m\r\n\x1b[1;30m[\x1b[0mMUDREG\x1b[1;30m]\x1b[0m:
+plus_registry_remove_prompt
+  palette 0: \x1b[0m\r\nRemove which user? 
+  palette 1: \x1b[0m\r\nRemove which user? 
+  palette 2: \x1b[0m\r\nRemove which user? 
+  palette 3: \x1b[0m\r\nRemove which user? 
+plus_registry_search_prompt
+  palette 0: Start listing at what letter (enter=\'a\'):
+  palette 1: Start listing at what letter (enter=\'a\'):
+  palette 2: Start listing at what letter (enter=\'a\'):
+  palette 3: Start listing at what letter (enter=\'a\'):
+plus_removed_registry
+  palette 0: Removed custom registry for Nester\r\n
+  palette 1: Removed custom registry for Nester\r\n
+  palette 2: Removed custom registry for Nester\r\n
+  palette 3: Removed custom registry for Nester\r\n
+plus_sysop_menu
+  palette 0: \r\n(MajorMUD Plus text is not installed: run `silvermere import --plus PATH`.)\r\n
+  palette 1: \r\n(MajorMUD Plus text is not installed: run `silvermere import --plus PATH`.)\r\n
+  palette 2: \r\n(MajorMUD Plus text is not installed: run `silvermere import --plus PATH`.)\r\n
+  palette 3: \r\n(MajorMUD Plus text is not installed: run `silvermere import --plus PATH`.)\r\n
+plus_user_not_found
+  palette 0: User not found!\r\n
+  palette 1: User not found!\r\n
+  palette 2: User not found!\r\n
+  palette 3: User not found!\r\n
+plus_view_desc_prompt
+  palette 0: View which user\'s description? 
+  palette 1: View which user\'s description? 
+  palette 2: View which user\'s description? 
+  palette 3: View which user\'s description? 
 poison_tick
   palette 0: \x1b[79D\x1b[K\x1b[0;33mYou feel ill.\r\n
   palette 1: \x1b[79D\x1b[K\x1b[0;33mYou feel ill.\r\n

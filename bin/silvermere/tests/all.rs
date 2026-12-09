@@ -27,6 +27,7 @@ mod moderation_e2e;
 mod mods_e2e;
 mod name_check_latency;
 mod queued_characters;
+mod reload;
 mod rlogin_e2e;
 mod serve_in_process;
 mod shutdown;

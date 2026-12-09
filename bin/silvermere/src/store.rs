@@ -437,7 +437,9 @@ async fn handle(
             let _ = to_engine.send(EngineInput::Custom {
                 session: Some(id),
                 run: Box::new(move |w| match game {
-                    Some(g) => w.config = *g,
+                    // the startup-only keys cannot change under a running game: keep the
+                    // running values, as the web's Apply now already does
+                    Some(g) => w.config = crate::web::keep_startup_values(*g, &w.config),
                     None => tracing::warn!("SYSOP RELOAD: the configuration did not load"),
                 }),
             });

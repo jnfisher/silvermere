@@ -51,8 +51,11 @@ caches at startup:
 
 `game.inactive_secs`, `game.rng_seed`, `game.open_signup`,
 `game.addons`, `game.sec_create`, `game.sec_oth`, `game.sec_slow`, `game.sec_med`,
-`game.sec_fast`, `game.sec_energy`, `game.cleanup.at`, `game.cleanup.tz` and
-`game.buffers.monsbuf`.
+`game.sec_fast`, `game.sec_energy`, `game.cleanup.at`, `game.cleanup.tz`,
+`game.buffers.monsbuf`, `game.plus.desclen`, `game.plus.need_approval`,
+`game.plus.desc_copper`, `game.plus.buy_life`, `game.plus.life_copper`,
+`game.plus.min_year`, `game.plus.start_age`, `game.plus.registry_colour`,
+`game.plus.registry_labels` and `game.plus.registry_prompts`.
 
 **Apply now** leaves them as they were. Each loaded change is logged on the `audit` target
 with the sysop's name.
