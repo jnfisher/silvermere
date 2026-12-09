@@ -36,12 +36,14 @@ pub struct MenuInput<'a> {
     pub race_change: Option<RaceChange>,
     /// A sysop: the `[SYSOP]` line.
     pub sysop: bool,
+    /// MajorMUD Plus is enabled: the `[*]` line.
+    pub plus: bool,
     /// Tournament play on: the tournament notice.
     pub tournament: bool,
 }
 
-/// The menu as the player receives it. Lines that add-ons could add to the menu are not
-/// carried.
+/// The menu as the player receives it; `plus` adds the MajorMUD Plus line between the race
+/// change and the sysop entry.
 pub fn render_menu(input: MenuInput) -> Vec<u8> {
     let mut prf = String::new();
     // MENUTEXT with the full version.
@@ -62,6 +64,9 @@ pub fn render_menu(input: MenuInput) -> Vec<u8> {
             prf.push_str(prompt_text("change_race_last_chance"));
         }
         prf.push_str(prompt_text("change_race_end"));
+    }
+    if input.plus {
+        prf.push_str(prompt_text("plus_menu_item"));
     }
     if input.sysop {
         prf.push_str(prompt_text("sysop_item"));

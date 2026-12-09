@@ -398,6 +398,15 @@ pub enum PersistRequest {
         account: silvermere_types::ids::AccountId,
         record: Box<silvermere_types::records::PermanentRecord>,
     },
+    /// Save the account's MajorMUD Plus description.
+    Description {
+        account: silvermere_types::ids::AccountId,
+        record: Box<silvermere_types::records::Description>,
+    },
+    /// Delete the account's MajorMUD Plus description.
+    DeleteDescription {
+        account: silvermere_types::ids::AccountId,
+    },
     /// Save the account's kept evil points (`save_evil_points`).
     EvilPoints {
         account: silvermere_types::ids::AccountId,

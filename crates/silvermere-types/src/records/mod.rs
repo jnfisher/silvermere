@@ -23,6 +23,7 @@ pub mod item_ownership;
 pub mod layout;
 pub mod message;
 pub mod monster;
+pub mod plus;
 pub mod race;
 pub mod room;
 pub mod runtime;
@@ -43,6 +44,7 @@ pub use message::Message;
 pub use monster::{
     ActiveMonster, ActiveSpell, KnownMonster, MonsterAttack, MonsterItem, MonsterSpell,
 };
+pub use plus::Description;
 pub use race::Race;
 pub use room::{
     AbilityExit, AlignmentExit, CastExit, ClassOrRaceExit, DoorExit, Exit, ExitParams, HiddenExit,

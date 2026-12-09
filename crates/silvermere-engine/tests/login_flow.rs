@@ -129,6 +129,7 @@ impl Harness {
                 character: character.map(Box::new),
                 profile,
                 evil_points,
+                description: None,
                 may_gossip: true,
                 may_auction: true,
                 sysop_keys: silvermere_engine::commands::sysop::Keys::empty(),
@@ -318,10 +319,12 @@ const BBS_PROMPT: &[u8] = b"Make your selection (X to exit): ";
 
 // logon, SUBST_START/ENTER, USRFOLED; cmd_quit; fast_update_character; the MBBSEmu BBS
 // menu. Compared byte for byte with the capture, the client's echo and the parts other
-// cards draw (the login prompts: silvermere-auth; the room: T-025) left out.
+// cards draw (the login prompts: silvermere-auth; the room: T-025) left out. The add-on
+// line the default `game.addons` adds is not in the base capture, so this realm turns
+// add-ons off.
 #[test]
 fn entry_and_exit_match_the_capture() {
-    let mut h = Harness::default();
+    let mut h = Harness::new(test_config(), 8, |w| w.config.addons.clear());
     let id = h.connect();
     let mut stream = Vec::new();
 

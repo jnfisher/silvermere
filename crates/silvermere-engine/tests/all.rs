@@ -66,6 +66,7 @@ mod panic;
 mod parse_command;
 mod pending_commands;
 mod player_record;
+mod plus;
 mod progression;
 mod room_display;
 mod room_spells;

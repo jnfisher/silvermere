@@ -95,6 +95,8 @@ pub struct PlayerSession {
     pub account: Option<AccountRef>,
     /// The loaded character; `None` while no character is loaded.
     pub character: Option<Character>,
+    /// MajorMUD Plus's description for the account, as loaded or last saved.
+    pub description: Option<silvermere_types::records::Description>,
     /// The character is complete and may be saved: set by `load_player` and by character
     /// creation (T-022) once the stats are spent.
     pub created: bool,
@@ -112,6 +114,8 @@ pub struct PlayerSession {
     pub autocmb: AutoCombat,
     /// The character editor while it is open (T-022).
     pub editor: Option<crate::state::newchar::stat_editor::StatEditor>,
+    /// MajorMUD Plus's description editor while it is open.
+    pub desc_editor: Option<crate::state::plus::editor::DescriptionEditor>,
     /// Output waiting for the end of the event.
     pub output: OutputBatch,
     pub caps: Caps,
@@ -157,6 +161,7 @@ impl PlayerSession {
             id,
             account: None,
             character: None,
+            description: None,
             created: false,
             state: SessionState::Start,
             flags: UserFlags {
@@ -173,6 +178,7 @@ impl PlayerSession {
             party: Party::default(),
             autocmb: AutoCombat::default(),
             editor: None,
+            desc_editor: None,
             output: OutputBatch::default(),
             caps,
             ingame: InGame::Outside,
@@ -192,6 +198,7 @@ impl PlayerSession {
     /// forget list, no editor session). The account and terminal are kept.
     pub fn reset_for_logon(&mut self) {
         self.character = None;
+        self.description = None;
         self.created = false;
         self.party = Party::default();
         self.ust.pending.clear();
@@ -199,6 +206,7 @@ impl PlayerSession {
         self.ust.forgets.clear();
         self.editor_cp = 100;
         self.editor = None;
+        self.desc_editor = None;
     }
 
     /// Whether a terminal user is in the game: in a play state with a record

@@ -1131,6 +1131,12 @@ text = "{text}\r"
 example = { text = "He is glowing." }
 note = "Second text (`msgs[1]`) of a Descriptive Message, its %s filled with the pronoun."
 
+[messages.look_description]
+text = "{text}\r"
+wrap = true
+example = { text = "A tall traveller in a worn cloak." }
+note = "MajorMUD Plus: an approved description, after the stock appearance and the spell messages, before the equipment."
+
 [messages.look_equipped]
 text = "{@ANSI_FGBROWN}\r{pronoun} is equipped with:\r\r{@ANSI_FGGREEN}"
 pattern = "look_equipped"
@@ -5302,3 +5308,7 @@ text = "\u001B[0mThis will cost you \u001B[1;33m{copper} \u001B[0mcopper.\r\r\u0
 args = { copper = "i64" }
 example = { copper = "10000" }
 note = "The stock line names credits, copper and membership days; silvermere prints its copper clause."
+
+[messages.plus_desc_bad_characters]
+text = "\u001B[0m\rYour description contains characters the game cannot show; please use the game's characters.\r"
+note = "silvermere's own safety refusal; the stock stored any byte."

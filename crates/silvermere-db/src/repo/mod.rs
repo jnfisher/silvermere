@@ -15,6 +15,7 @@ pub mod active_monsters;
 pub mod bank_books;
 pub mod characters;
 pub mod classes;
+pub mod descriptions;
 pub mod evil_points;
 pub mod gangs;
 pub mod item_ownership;
@@ -34,6 +35,7 @@ pub use active_monsters::ActiveMonsters;
 pub use bank_books::BankBooks;
 pub use characters::{CharacterRow, Characters};
 pub use classes::Classes;
+pub use descriptions::Descriptions;
 pub use evil_points::EvilPoints;
 pub use gangs::Gangs;
 pub use item_ownership::ItemOwnerships;
@@ -225,6 +227,14 @@ impl<'r> Get<'r> {
         self.row
             .try_get::<String, _>(column)
             .map_err(|e| self.decode_err(column, e))
+    }
+
+    pub(crate) fn boolean(&self, column: &str) -> Result<bool> {
+        if let Ok(v) = self.row.try_get::<bool, _>(column) {
+            return Ok(v);
+        }
+        // SQLite's INTEGER flag columns decode as an integer, not a boolean
+        self.int::<i64>(column).map(|v| v != 0)
     }
 
     pub(crate) fn opt_text(&self, column: &str) -> Result<Option<String>> {

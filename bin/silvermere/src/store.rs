@@ -350,6 +350,12 @@ async fn handle(
                 })
                 .await?;
         }
+        Job::Persist(PersistRequest::Description { account, record }) => {
+            db.descriptions().put(account, &record).await?;
+        }
+        Job::Persist(PersistRequest::DeleteDescription { account }) => {
+            db.descriptions().delete(account).await?;
+        }
         Job::Persist(PersistRequest::EvilPoints { account, record }) => {
             persist.send(Write::EvilPoints { account, record }).await?;
         }

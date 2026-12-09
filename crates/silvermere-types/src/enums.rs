@@ -1878,6 +1878,9 @@ pub enum SessionState {
     RaceChange(RaceChangeStep),
     /// The sysop menu and its sub-prompts.
     SysopMenu(SysopStep),
+    /// MajorMUD Plus, the official add-on. Its steps are the add-on's own substates, not
+    /// the stock 1.11p ones.
+    Plus(PlusStep),
     /// `SUBST_PLAYING` 130: in the realm, input is a command. `SUBST_PLAY_ALT` 1, which
     /// behaves the same and is never seen in 1.11p, also decodes to this.
     Playing,
@@ -1954,6 +1957,45 @@ pub enum SysopStep {
     PurgeExp,
 }
 
+/// The steps of MajorMUD Plus's menus and prompts.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum PlusStep {
+    /// The Plus main menu.
+    MainMenu,
+    /// The character-description menu.
+    DescriptionMenu,
+    /// Confirm the description charge.
+    DescriptionConfirm,
+    /// The full-screen description editor, or its line-by-line fallback.
+    DescriptionEditor,
+    /// The about screen for descriptions.
+    DescriptionAbout,
+}
+
+impl PlusStep {
+    /// The add-on's own substate number, for log lines.
+    pub const fn code(self) -> u8 {
+        match self {
+            Self::MainMenu => 1,
+            Self::DescriptionMenu => 2,
+            Self::DescriptionConfirm => 3,
+            Self::DescriptionEditor => 4,
+            Self::DescriptionAbout => 5,
+        }
+    }
+
+    /// The step's name, for log lines.
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::MainMenu => "plus_main_menu",
+            Self::DescriptionMenu => "plus_description_menu",
+            Self::DescriptionConfirm => "plus_description_confirm",
+            Self::DescriptionEditor => "plus_description_editor",
+            Self::DescriptionAbout => "plus_description_about",
+        }
+    }
+}
+
 /// The suicide password prompts.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum SuicideStep {
@@ -1966,9 +2008,11 @@ pub enum SuicideStep {
 }
 
 impl SessionState {
-    /// The original substate number, for log lines.
+    /// The original substate number, for log lines; a Plus state gives `200` plus its own
+    /// add-on substate number, since the stock codes are 1.11p's.
     pub const fn substt(&self) -> u8 {
         let code = match *self {
+            Self::Plus(step) => return 200 + step.code(),
             Self::Start => Substate::Start,
             Self::Enter => Substate::Enter,
             Self::MainMenu => Substate::MainMenu,

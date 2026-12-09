@@ -2647,6 +2647,11 @@ look_desc_msg
   palette 1: He is glowing.\r\n
   palette 2: He is glowing.\r\n
   palette 3: He is glowing.\r\n
+look_description
+  palette 0: A tall traveller in a worn cloak.\r\n
+  palette 1: A tall traveller in a worn cloak.\r\n
+  palette 2: A tall traveller in a worn cloak.\r\n
+  palette 3: A tall traveller in a worn cloak.\r\n
 look_dir
   palette 0: \x1b[79D\x1b[KBob is looking to the north.\r\n
   palette 1: \x1b[79D\x1b[KBob is looking to the north.\r\n
@@ -3492,6 +3497,11 @@ plus_deleting_desc
   palette 1: Deleting the description for Nester:\r\n
   palette 2: Deleting the description for Nester:\r\n
   palette 3: Deleting the description for Nester:\r\n
+plus_desc_bad_characters
+  palette 0: \x1b[0m\r\nYour description contains characters the game cannot show; please use the game\'s characters.\r\n
+  palette 1: \x1b[0m\r\nYour description contains characters the game cannot show; please use the game\'s characters.\r\n
+  palette 2: \x1b[0m\r\nYour description contains characters the game cannot show; please use the game\'s characters.\r\n
+  palette 3: \x1b[0m\r\nYour description contains characters the game cannot show; please use the game\'s characters.\r\n
 plus_desc_cost_confirm
   palette 0: This will cost you 0 copper.\r\nDo you wish to continue? 
   palette 1: This will cost you 0 copper.\r\nDo you wish to continue? 

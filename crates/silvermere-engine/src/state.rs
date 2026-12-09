@@ -23,6 +23,7 @@ pub mod login;
 pub mod menu;
 pub mod newchar;
 pub mod play;
+pub mod plus;
 pub mod suicide;
 pub mod sysop_menu;
 
@@ -41,7 +42,7 @@ pub enum Outcome {
 /// at 130 and above: `Playing`, `Listing`, the three `Suicide` prompts, `UserReport`,
 /// `Disband`.
 pub const fn in_realm(state: SessionState) -> bool {
-    state.substt() >= SessionState::Playing.substt()
+    !matches!(state, SessionState::Plus(_)) && state.substt() >= SessionState::Playing.substt()
 }
 
 /// The input one state handler receives.

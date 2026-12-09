@@ -1,0 +1,291 @@
+//! MajorMUD Plus, the official add-on: the `*` menu and player-written character
+//! descriptions.
+//!
+//! The long screens are the add-on's package text. The short menu lines and prompts are the
+//! catalogue's. The state is [`SessionState::Plus`], with the add-on's own steps, so none of
+//! the stock 1.11p substates is reused.
+
+pub mod editor;
+
+use silvermere_text::Msg;
+use silvermere_text::cp437;
+use silvermere_text::prompt::prompt_text;
+use silvermere_text::render::finish;
+use silvermere_text::strip::strip_ansi_str;
+
+use silvermere_types::enums::{PlusStep, SessionState};
+use silvermere_types::ids::SessionId;
+use silvermere_types::records::Description;
+
+use crate::state::login::show_menu;
+use crate::state::{Input, Outcome};
+use crate::world::World;
+
+/// The NT build's version line, as the add-on's menu prints it.
+pub const BUILDVER: &str = "1.0e-WG3NT (Feb 17 2005 11:12:51)";
+
+fn push(world: &mut World, id: SessionId, msg: Msg) {
+    if let Some(s) = world.session_mut(id) {
+        s.output.push(msg);
+    }
+}
+
+fn push_prompt_text(world: &mut World, id: SessionId, key: &str) {
+    let bytes = finish(&cp437::encode(prompt_text(key)), None);
+    if let Some(s) = world.session_mut(id) {
+        s.output.push_raw(bytes);
+    }
+}
+
+/// The Plus main menu, with the life and sysop lines the settings allow.
+pub fn open(world: &mut World, id: SessionId) {
+    let plus = world.config.plus.clone();
+    let sysop = world.session(id).is_some_and(|s| s.flags.sysop);
+    push(
+        world,
+        id,
+        Msg::PlusMainMenu {
+            version: BUILDVER.to_string(),
+        },
+    );
+    if plus.buy_life {
+        push_prompt_text(world, id, "plus_life_option");
+    }
+    if sysop {
+        push_prompt_text(world, id, "plus_sysop_option");
+    }
+    push_prompt_text(world, id, "plus_menu_prompt");
+    if let Some(s) = world.session_mut(id) {
+        s.state = SessionState::Plus(PlusStep::MainMenu);
+    }
+}
+
+/// One line in a Plus state.
+pub fn on_line(world: &mut World, input: Input<'_>) -> Outcome {
+    let id = input.id;
+    let Some(step) = world.session(id).and_then(|s| match s.state {
+        SessionState::Plus(step) => Some(step),
+        _ => None,
+    }) else {
+        return Outcome::Continue;
+    };
+    match step {
+        PlusStep::MainMenu => main_menu(world, id, input.line),
+        PlusStep::DescriptionMenu => description_menu(world, id, input.line),
+        PlusStep::DescriptionEditor => return editor::on_line(world, input),
+        _ => open(world, id),
+    }
+    Outcome::Continue
+}
+
+fn main_menu(world: &mut World, id: SessionId, line: &str) {
+    let first = line
+        .split_whitespace()
+        .next()
+        .and_then(|w| w.chars().next())
+        .map(|c| c.to_ascii_uppercase());
+    let sysop = world.session(id).is_some_and(|s| s.flags.sysop);
+    match first {
+        None => open(world, id),
+        Some('D') => enter_desc_menu(world, id),
+        Some('R') => open(world, id),
+        Some('I') => {
+            push(world, id, Msg::PlusInfo);
+            push_prompt_text(world, id, "plus_menu_prompt");
+        }
+        Some('X') => {
+            if let Some(s) = world.session_mut(id) {
+                s.state = SessionState::MainMenu;
+            }
+            show_menu(world, id);
+        }
+        Some('A') => {
+            if sysop {
+                push(world, id, Msg::PlusNotImplemented);
+            } else {
+                open(world, id);
+            }
+        }
+        Some('S' | 'L') => open(world, id),
+        Some(_) => {
+            push(world, id, Msg::PlusInvalidEntry);
+            push_prompt_text(world, id, "plus_menu_prompt");
+        }
+    }
+}
+
+/// The description menu with the stored text.
+pub fn enter_desc_menu(world: &mut World, id: SessionId) {
+    let desc = world.session(id).and_then(|s| s.description.clone());
+    show_desc_text(
+        world,
+        id,
+        desc.as_ref().map(|d| display_text(&d.text)),
+        desc.as_ref().is_some_and(|d| d.approved),
+    );
+}
+
+fn display_text(text: &str) -> String {
+    text.replace('\n', "\r")
+}
+
+/// The description menu with a given text and approval; `approved` false adds the warning.
+fn show_desc_text(world: &mut World, id: SessionId, text: Option<String>, approved: bool) {
+    let text = text.unwrap_or_else(|| "<None>".to_string());
+    push(world, id, Msg::PlusCharDesc { description: text });
+    if !approved {
+        push(world, id, Msg::PlusNotApproved);
+    }
+    push_prompt_text(world, id, "plus_menu_prompt");
+    if let Some(s) = world.session_mut(id) {
+        s.state = SessionState::Plus(PlusStep::DescriptionMenu);
+    }
+}
+
+/// An invalid entry in the description menu: no warning when there is no record.
+fn show_desc_invalid(world: &mut World, id: SessionId) {
+    let desc = world.session(id).and_then(|s| s.description.clone());
+    let text = desc.as_ref().map(|d| display_text(&d.text));
+    let warning = desc.as_ref().is_some_and(|d| !d.approved);
+    let text = text.unwrap_or_else(|| "<None>".to_string());
+    push(world, id, Msg::PlusCharDesc { description: text });
+    if warning {
+        push(world, id, Msg::PlusNotApproved);
+    }
+    push_prompt_text(world, id, "plus_menu_prompt");
+    if let Some(s) = world.session_mut(id) {
+        s.state = SessionState::Plus(PlusStep::DescriptionMenu);
+    }
+}
+
+fn description_menu(world: &mut World, id: SessionId, line: &str) {
+    let first = line
+        .split_whitespace()
+        .next()
+        .and_then(|w| w.chars().next())
+        .map(|c| c.to_ascii_uppercase());
+    match first {
+        None => enter_desc_menu(world, id),
+        Some('D') => open_editor(world, id),
+        Some('A') => {
+            push(world, id, Msg::PlusAboutDesc);
+            push_prompt_text(world, id, "plus_menu_prompt");
+        }
+        Some('X') => open(world, id),
+        Some(_) => show_desc_invalid(world, id),
+    }
+}
+
+fn open_editor(world: &mut World, id: SessionId) {
+    let text = world
+        .session(id)
+        .and_then(|s| s.description.as_ref())
+        .map_or_else(String::new, |d| d.text.clone());
+    let full_screen = world.session(id).is_some_and(|s| {
+        crate::state::newchar::form::fits(
+            &s.caps,
+            s.gmcp
+                .as_ref()
+                .is_some_and(crate::gmcp::Gmcp::scrolling_client),
+        )
+    });
+    editor::open(world, id, &text, full_screen);
+}
+
+/// Strips ANSI and C0 controls, keeps line structure, and refuses text outside CP437.
+fn clean_description(text: &str) -> Result<String, ()> {
+    let mut out = String::new();
+    for line in text.split('\n') {
+        let line = strip_ansi_str(line);
+        for c in line.chars() {
+            if c.is_control() {
+                continue;
+            }
+            if cp437::encode_char(c).is_none() {
+                return Err(());
+            }
+            out.push(c);
+        }
+        out.push('\n');
+    }
+    out.pop();
+    while out.ends_with([' ', '\n']) {
+        out.pop();
+    }
+    Ok(out)
+}
+
+/// Saves the editor's text, or deletes the stored description when it is empty.
+pub fn save_description(world: &mut World, id: SessionId, raw: &str) {
+    let Ok(text) = clean_description(raw) else {
+        push(world, id, Msg::PlusDescBadCharacters);
+        enter_desc_menu(world, id);
+        return;
+    };
+    let plus = world.config.plus.clone();
+    let Some(account) = world
+        .session(id)
+        .and_then(|s| s.account.as_ref().map(|a| a.id))
+    else {
+        return;
+    };
+    // An empty save clears the row instead of storing an empty one, so the description
+    // menu keeps saying `<None>` and a sysop's approval list has nothing to approve.
+    if text.is_empty() {
+        if let Some(s) = world.session_mut(id) {
+            s.description = None;
+        }
+        world.outbox.push(crate::EngineOutput::Persist(
+            crate::event_loop::PersistRequest::DeleteDescription { account },
+        ));
+        enter_desc_menu(world, id);
+        return;
+    }
+    let record = Description {
+        text,
+        approved: !plus.need_approval,
+        updated: world.wall,
+    };
+    if !record.approved {
+        let character = world
+            .session(id)
+            .and_then(|s| s.character.as_ref())
+            .map(|c| c.firstname.clone())
+            .unwrap_or_default();
+        tracing::info!(
+            account = account.0,
+            character,
+            "MajorMUD Plus description awaits approval"
+        );
+    }
+    if let Some(s) = world.session_mut(id) {
+        s.description = Some(record.clone());
+    }
+    world.outbox.push(crate::EngineOutput::Persist(
+        crate::event_loop::PersistRequest::Description {
+            account,
+            record: Box::new(record),
+        },
+    ));
+    enter_desc_menu(world, id);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn text_is_tidied_and_controls_go() {
+        assert_eq!(
+            clean_description("one  \n\x1b[31mtwo\x1b[0m\x07\n\n").unwrap(),
+            "one  \ntwo"
+        );
+        assert_eq!(clean_description("   \n \n").unwrap(), "");
+    }
+
+    #[test]
+    fn a_character_outside_cp437_is_refused() {
+        assert!(clean_description("fine").is_ok());
+        assert!(clean_description("snowman \u{2603}").is_err());
+    }
+}

@@ -148,6 +148,7 @@ async fn an_offline_edit_racing_a_hang_up_keeps_the_hang_up() {
             character: Some(Box::new(row.character)),
             profile: None,
             evil_points: None,
+            description: None,
             may_gossip: true,
             may_auction: true,
             sysop_keys: silvermere_engine::commands::sysop::Keys::empty(),

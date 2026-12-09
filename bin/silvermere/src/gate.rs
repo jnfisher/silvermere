@@ -552,16 +552,19 @@ async fn refuse(
 
 /// The engine's view of a logged-in account, with its character and kept records.
 async fn login_for(db: &Db, account: Account) -> anyhow::Result<Login> {
-    // The three reads are independent, so they run concurrently (`sanctions` follows).
+    // The four reads are independent, so they run concurrently (`sanctions` follows).
     // The profile and evil points are read even with no character: `create_player`
-    // restores the account's next character from them (`newchar::begin`).
+    // restores the account's next character from them (`newchar::begin`). The
+    // description is the add-on's login gate read.
     let characters = db.characters();
     let profiles = db.profiles();
     let evil_repo = db.evil_points();
-    let (character, profile, evil_points) = tokio::try_join!(
+    let descriptions = db.descriptions();
+    let (character, profile, evil_points, description) = tokio::try_join!(
         characters.by_account(account.id),
         profiles.get(account.id),
         evil_repo.get(account.id),
+        descriptions.get(account.id),
     )?;
     let character = character.map(|row| Box::new(row.character));
     Ok(Login {
@@ -575,6 +578,7 @@ async fn login_for(db: &Db, account: Account) -> anyhow::Result<Login> {
         character,
         profile,
         evil_points,
+        description,
         may_gossip: has_permission(&account, Perm::Gossip),
         may_auction: has_permission(&account, Perm::Auction),
         sysop_keys: sysop_keys(&account),

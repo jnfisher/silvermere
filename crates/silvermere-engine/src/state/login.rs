@@ -42,6 +42,8 @@ pub struct Login {
     /// The account's kept evil points (`evil_points`), read by the gate for the same
     /// reason.
     pub evil_points: Option<EvilRecord>,
+    /// MajorMUD Plus's description for the account, if it has one.
+    pub description: Option<silvermere_types::records::Description>,
     /// The gossip key: `Perm::Gossip` (the account's `no_gossip` flag unset).
     pub may_gossip: bool,
     /// The auction key: `Perm::Auction`.
@@ -104,6 +106,7 @@ pub fn logged_in(world: &mut World, id: SessionId, login: Login) {
     s.sanctions = login.sanctions;
     s.account = Some(login.account);
     s.character = character.map(|c| *c);
+    s.description = login.description;
     // A stored row is a finished character (T-023: `save_player` writes only those).
     s.created = s.character.is_some();
     s.ust
@@ -239,6 +242,7 @@ pub fn menu_bytes(world: &World, id: SessionId) -> Vec<u8> {
         version: &world.compat.mud_version,
         race_change,
         sysop,
+        plus: world.config.addon_enabled("plus"),
         tournament: world.config.tournament_play,
     })
 }

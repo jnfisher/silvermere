@@ -357,6 +357,13 @@ impl Default for GameConfig {
 }
 
 impl GameConfig {
+    /// Whether the add-on `name` is on: `addons` holds it, or holds `all`.
+    pub fn addon_enabled(&self, name: &str) -> bool {
+        self.addons
+            .iter()
+            .any(|a| a.eq_ignore_ascii_case("all") || a.eq_ignore_ascii_case(name))
+    }
+
     /// Checks every range; the error names the key and its range (the original
     /// refused out-of-range values).
     pub fn validate(&self) -> Result<(), String> {

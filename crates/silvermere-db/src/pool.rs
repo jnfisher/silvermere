@@ -16,6 +16,7 @@ use crate::repo::active_monsters::ActiveMonsters;
 use crate::repo::bank_books::BankBooks;
 use crate::repo::characters::Characters;
 use crate::repo::classes::Classes;
+use crate::repo::descriptions::Descriptions;
 use crate::repo::evil_points::EvilPoints;
 use crate::repo::gangs::Gangs;
 use crate::repo::item_ownership::ItemOwnerships;
@@ -162,6 +163,10 @@ impl Db {
     /// Character profiles (`permrec`).
     pub fn profiles(&self) -> Profiles<'_> {
         Profiles::new(self)
+    }
+    /// MajorMUD Plus descriptions.
+    pub fn descriptions(&self) -> Descriptions<'_> {
+        Descriptions::new(self)
     }
     /// Evil points (`evilrec`).
     pub fn evil_points(&self) -> EvilPoints<'_> {
