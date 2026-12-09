@@ -149,10 +149,13 @@ name only, and a new character reusing a name inherits that name's registry. The
 and 2026-12-08 MBBS v10 recordings of stock Plus
 ([`tests/captures/plus-v10/`](../tests/captures/plus-v10/README.md)) confirm the menu
 markers, the Plus prompt, the registry card and labels, the charge prompt, the unapproved
-warning and those quirks; the second set ran with the charge and approval options on. A
-registry line is cut to 60 characters; a card prints only the lines that exist; a listing is
-printed in one burst. The card's 15 columns are only ever exercised with shorter values, so
-its cut is not recorded.
+warning, the life price and cap, and those quirks. The second set is not one uniform
+configuration: the charge ran in `plus-registry-charge`, approval in
+`plus-describe-approval`, and the life in the `plus-life-purchase*` scenarios, with the other
+options off; each README names the options it ran under. A registry line is cut to 60
+characters; a card prints only the lines that exist; a listing is printed in one burst. The
+card's 15 columns are only ever exercised with shorter values, so its cut is not recorded.
+See [the engine note](engine/majormud-plus.md).
 
 | Original | silvermere | Why |
 |---|---|---|

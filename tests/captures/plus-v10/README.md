@@ -31,7 +31,7 @@ normally.
 | [`plus-life-purchase-poor`](plus-life-purchase-poor/README.md) | 6,000 copper: `Y` refuses the purchase |
 | [`plus-life-purchase-prefix-y`](plus-life-purchase-prefix-y/README.md) | `y` buys a life |
 | [`plus-life-purchase-prefix-ye`](plus-life-purchase-prefix-ye/README.md) | `ye` buys a life |
-| [`plus-describe-approval-charge`](plus-describe-approval-charge/README.md) | with approval and a copper charge on: an unapproved re-edit opens free and unasked, the copper is taken at the save, and an abort is free |
+| [`plus-describe-approval-charge`](plus-describe-approval-charge/README.md) | an unapproved re-edit is free and unasked; an approved edit charges; an abort is free |
 | [`plus-plusmenu-a-sysop`](plus-plusmenu-a-sysop/README.md) | a sysop's `A` answers a plain `Not implemented yet.` and leaves the Plus menu silent |
 
 Every directory holds `raw.bin` (the server's bytes, CP437 + ANSI, telnet

@@ -28,7 +28,7 @@ Not written yet: `legacy-clients.md` and `human-play-checklist.md` (TODO(T-062))
 | Page | What it covers |
 |---|---|
 | [../CONTRIBUTING.md](../CONTRIBUTING.md) | conventions, crate dependency rule, one card one PR |
-| [engine.md](engine.md), [net.md](net.md), [text.md](text.md), [types.md](types.md), [testkit.md](testkit.md) | crate notes |
+| [engine.md](engine.md), [engine/majormud-plus.md](engine/majormud-plus.md), [net.md](net.md), [text.md](text.md), [types.md](types.md), [testkit.md](testkit.md) | crate and add-on notes |
 | [testing.md](testing.md) | running the tests, and which ones need the original game |
 
 The checks: `python3 tools/docs/check_links.py` (links, anchors, CLI subcommands in `bash` blocks) and

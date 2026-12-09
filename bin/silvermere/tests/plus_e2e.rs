@@ -3,7 +3,8 @@
 //! character registries and the life purchase. The engine's own tests
 //! (`crates/silvermere-engine/tests/plus.rs`) pin the state machine; these pin the socket, the
 //! login gate and the store round trip. The add-on's long screens are placeholders here: the
-//! testkit's stock assets leave `WCCMMPLS.MSG` out.
+//! testkit's stock assets leave `WCCMMPLS.MSG` out. `tests/plus_screens.rs` renders them in a
+//! process of its own with an installed file.
 
 use crate::common;
 
@@ -619,8 +620,8 @@ async fn registry_edits_saves_and_shows_the_card() {
     assert_eq!(stored.lines[1], "");
 }
 
-/// Registry search starts at A, prints one name per tick, and a sysop `R` removes one. A
-/// non-sysop is not offered `R` and gets the ordinary refusal for it.
+/// Registry search starts at A and prints the hint, the names and the count in one burst; a
+/// sysop `R` removes one. A non-sysop is not offered `R` and gets the ordinary refusal for it.
 #[tokio::test]
 async fn registry_search_and_remove() {
     let (_t, url) = common::seeded(&[]).await;

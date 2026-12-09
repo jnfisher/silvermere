@@ -25,9 +25,9 @@ debug assertions stay on, and a local build keeps the line tables of `Cargo.toml
 
 Each crate's integration tests are modules of one test binary, `tests/all.rs`: a new test file is
 a `mod` line there, and a test's name starts with its file's name, so
-`cargo test -p silvermere --test all m1_walk::` runs one file. The one exception is the
-binary's `metrics_recorder`, a test binary of its own because it installs the process-wide
-metrics recorder.
+`cargo test -p silvermere --test all m1_walk::` runs one file. The exceptions are the binary's
+`metrics_recorder`, a test binary of its own because it installs the process-wide metrics
+recorder, and `plus_screens`, which installs the process-wide package text.
 
 ## Tests that need the original game
 

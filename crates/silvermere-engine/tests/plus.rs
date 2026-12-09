@@ -139,6 +139,18 @@ impl Harness {
             .collect()
     }
 
+    fn bytes_since(&self, mark: usize) -> Vec<u8> {
+        self.log[mark..]
+            .iter()
+            .filter_map(|o| match o {
+                EngineOutput::Write { id, bytes } if *id == self.id => Some(bytes.as_slice()),
+                _ => None,
+            })
+            .flatten()
+            .copied()
+            .collect()
+    }
+
     fn state(&self) -> Option<SessionState> {
         self.engine.world.session(self.id).map(|s| s.state)
     }
@@ -671,7 +683,7 @@ fn a_listing_answer_after_leaving_the_step_is_ignored() {
 
 // The add-on's charge rules: `plus-registry-charge` records the prompt and the empty save,
 // and `plus-describe-approval-charge` records the free unapproved re-edit and the save-time
-// deduction.
+// deduction. See docs/engine/majormud-plus.md, "Descriptions".
 #[test]
 fn a_charge_is_taken_before_an_empty_save_and_not_for_an_unapproved_edit() {
     let mut h = Harness::new(|w| {
@@ -1092,7 +1104,7 @@ fn the_registry_editor_saves_and_discards() {
     assert!(out.contains("Default based on time played"));
     assert!(out.contains("Birthplace: "));
     // the stock editor numbers its fields right-aligned: ` 1->` to ` 9->`, then `10->` and
-    // `11->` (the 2026-12-06 MBBS v10 Plus recording)
+    // `11->` (the tests/captures/plus-v10/plus-registry capture)
     assert!(out.contains("\x1b[0;37m 1->"));
     assert!(out.contains("\x1b[0;37m 9->"));
     assert!(out.contains("\x1b[0;37m10->"));
@@ -1928,6 +1940,72 @@ fn a_delayed_player_cannot_ask_for_the_card() {
         &h.log[mark..]
     );
     assert!(!h.text_since(mark).contains("Name: "));
+}
+
+// The add-on's menu layout and short lines, as docs/engine/majormud-plus.md ("State and
+// entry", "Descriptions", "Sysop description tools", "Registries", "Buying a life") records
+// them from its shipped message file and option records. The tests/captures/plus-v10/ set
+// confirms the menu markers, prompt, labels, life cap and quirks. The long screens are the
+// package placeholders here, so the pins hold the layout and the short lines without
+// committing the add-on's prose; `bin/silvermere/tests/plus_screens.rs` renders them from an
+// installed file.
+#[test]
+fn the_plus_screens_are_pinned() {
+    let mut h = Harness::sysop(|w| {
+        w.config.plus.desc_copper = 250;
+        w.config.plus.desclen = 2;
+        w.config.plus.buy_life = true;
+    });
+    let mut out = String::new();
+    let mut add = |name: &str, h: &Harness, mark: usize| {
+        out.push_str(&format!(
+            "{name}:\n{}|\n",
+            common::redact(&escape(&h.bytes_since(mark)))
+        ));
+    };
+
+    let mark = h.mark();
+    h.line("*");
+    add("main_menu", &h, mark);
+
+    let mark = h.mark();
+    h.line("D");
+    add("description_menu", &h, mark);
+
+    let mark = h.mark();
+    h.line("D");
+    add("description_cost", &h, mark);
+
+    h.line("N");
+    let mark = h.mark();
+    h.line("A");
+    add("description_about", &h, mark);
+
+    h.line("X");
+    let mark = h.mark();
+    h.line("I");
+    add("information", &h, mark);
+
+    let mark = h.mark();
+    h.line("S");
+    add("sysop_menu", &h, mark);
+
+    h.line("X");
+    let mark = h.mark();
+    h.line("R");
+    add("registry_menu", &h, mark);
+
+    let mark = h.mark();
+    h.line("E");
+    add("registry_editor", &h, mark);
+
+    h.line("Q");
+    h.line("X");
+    let mark = h.mark();
+    h.line("L");
+    add("life_confirm", &h, mark);
+
+    insta::assert_snapshot!("screens", out);
 }
 
 // The life purchase: the price screen first, then the checks on a yes, and `Y` buys. The
