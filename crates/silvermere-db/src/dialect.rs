@@ -137,7 +137,8 @@ mod tests {
         let postgres: Vec<_> = POSTGRES_MIGRATIONS.iter().map(|m| m.version).collect();
         assert_eq!(sqlite, postgres);
         // 0001 the schema, 0002 world_import (T-109), 0003 moderation, 0004 MajorMUD Plus
-        assert_eq!(sqlite, vec![1, 2, 3, 4]);
+        // descriptions, 0005 the Plus registries
+        assert_eq!(sqlite, vec![1, 2, 3, 4, 5]);
     }
 }
 

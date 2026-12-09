@@ -18,7 +18,7 @@ pub enum Item {
     /// A catalogue message, with the `tell_*` colour row (by sound and the listener's
     /// palette) sent before it, or none.
     Msg {
-        msg: Msg,
+        msg: Box<Msg>,
         /// The row as a `clrtbl` index; `None` is `TELL_NOCOLOR`.
         colour: Option<u8>,
     },
@@ -45,12 +45,18 @@ pub struct OutputBatch {
 impl OutputBatch {
     /// Appends a message with no colour prefix.
     pub fn push(&mut self, msg: Msg) {
-        self.items.push(Item::Msg { msg, colour: None });
+        self.items.push(Item::Msg {
+            msg: Box::new(msg),
+            colour: None,
+        });
     }
 
     /// Appends a message preceded by `clrtbl[row][palette]` (`None`: no prefix).
     pub fn push_coloured(&mut self, msg: Msg, colour: Option<u8>) {
-        self.items.push(Item::Msg { msg, colour });
+        self.items.push(Item::Msg {
+            msg: Box::new(msg),
+            colour,
+        });
     }
 
     /// Appends bytes that are already rendered.
@@ -117,8 +123,10 @@ impl OutputBatch {
 
     /// Drops the last item when it is `msg` with no colour. `true` when dropped.
     pub fn discard_last(&mut self, msg: &Msg) -> bool {
-        let last =
-            matches!(self.items.last(), Some(Item::Msg { msg: m, colour: None }) if m == msg);
+        let last = matches!(
+            self.items.last(),
+            Some(Item::Msg { msg: m, colour: None }) if m.as_ref() == msg
+        );
         if last {
             self.items.pop();
         }
@@ -184,7 +192,7 @@ pub fn render_items(out: &mut Vec<u8>, items: &[Item], palette: Palette, prompt:
                 if let Some(row) = colour {
                     out.extend_from_slice(tell_colour(*row, palette));
                 }
-                out.extend_from_slice(&render(msg, palette).bytes);
+                out.extend_from_slice(&render(msg.as_ref(), palette).bytes);
             }
             Item::Raw(bytes) => out.extend_from_slice(bytes),
             Item::Prompt(state) => match prompt {

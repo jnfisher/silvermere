@@ -589,6 +589,7 @@ pub async fn serve_world_with_db(
                     takeover: cfg.net.login_takeover,
                     ..Default::default()
                 },
+                plus: cfg.game.addon_enabled("plus"),
                 login_timeout: (cfg.net.login_timeout_secs > 0)
                     .then(|| Duration::from_secs(u64::from(cfg.net.login_timeout_secs))),
                 ip_filter: Some(ip_bans.clone()),

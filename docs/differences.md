@@ -6,6 +6,7 @@ original 1.11p. This page lists what is different. Anything not listed is meant 
 - [Deleted](#deleted)
 - [Product decisions](#product-decisions)
 - [Changed on purpose](#changed-on-purpose)
+- [MajorMUD Plus](#majormud-plus)
 - [Kept exact](#kept-exact)
 - [Not the same numbers](#not-the-same-numbers)
 - [Sysop commands and menu (T-055)](#sysop-commands-and-menu-t-055)
@@ -136,6 +137,37 @@ Stated here so they are not read as differences from a stock install.
 - **MAP sends a `%` as it stands.** The original passed each line of a room's map file to `prf` as its
   format string, so a `%` in the file was read as a format. silvermere sends the
   line literally; no stock map file has a `%` ([info code](../crates/silvermere-engine/src/commands/info.rs)).
+
+## MajorMUD Plus
+
+The add-on's runtime is native; its long screens stay the add-on's own text. With the package
+file installed they are loaded as an optional fifth message file. Only the short lines,
+prompts and replies are committed. Everything not listed here follows the add-on, including
+its stock quirks: an empty description save still charges, a failed payment redraws the
+attempted text under the warning, `A` always answers `Done.`, a registry lookup is by first
+name only, and a new character reusing a name inherits that name's registry. The 2026-12-06
+and 2026-12-08 MBBS v10 recordings of stock Plus
+([`tests/captures/plus-v10/`](../tests/captures/plus-v10/README.md)) confirm the menu
+markers, the Plus prompt, the registry card and labels, the charge prompt, the unapproved
+warning and those quirks; the second set ran with the charge and approval options on. A
+registry line is cut to 60 characters; a card prints only the lines that exist; a listing is
+printed in one burst. The card's 15 columns are only ever exercised with shorter values, so
+its cut is not recorded.
+
+| Original | silvermere | Why |
+|---|---|---|
+| Add-on activation codes | `game.addons` containing `"all"` or `"plus"` | licensing replaced by the existing add-on switch |
+| `SYSOPKEY` names the sysop key | the existing sysop role and `sysop_keys` | no separate key |
+| The add-on's options are re-read on a BBS reload | `[game.plus]` is read at startup; `SYSOP RELOAD` leaves it as it was, so a change needs a restart | the automatic host reload is not carried |
+| The option records in the add-on's message file | ignored; `[game.plus]` owns every value | one source for configuration |
+| A description is stored and printed verbatim, ANSI included | ANSI and C0 control bytes are stripped and non-CP437 text is refused | terminal-safety |
+| The host's description editor: ANSI `LINEDT` (`^G` save, `^O` quit with a confirmation, `^X` line editor, `^T` topic, `^R` help, `^U`/`^D` paging, `^Z` config), else the Worldgroup `EDITOR OPTIONS:` menu | a port-only full-screen editor on non-scrolling ANSI terminals of at least 80x23 (Mudlet and other scrolling-log clients get a `:`-per-line fallback); Ctrl-G saves, Ctrl-O or Escape aborts without a confirmation | the host editor is not carried, and only the stock menu's list and save options were recorded |
+| A description costs credits, copper and membership days, and the shipped text says "off your membership" | credits and days are dropped; the prompt is `This will cost you N copper.`; `desc_copper = 0` makes edits free, and only copper is charged if a sysop sets it. A short credit balance is refused, while the copper is taken as far as it goes; here a short copper balance is refused instead, since copper is the only currency carried | no BBS credits or memberships |
+| A pending description is mailed to `APPRUSER` | a log line and the sysop's `L` listing | no BBS mail |
+| The only `MUDREG` is the BBS-global `/mudreg`; in-realm `MUDREG` is parsed as speech | the in-realm `MUDREG` command (there is no BBS-global command) | the port has no BBS-global commands; the in-realm command is a designed difference |
+| The registry card is an editable message-file template | the card is committed layout; the ten labels, prompts and value colour come from `[game.plus]` and are printed verbatim | the catalogue has no column widths; the labels remain sysop-editable |
+| The description, sysop and registry screens are message-file text, and the information screen carries the stock copyright line | `WCCMMPLS.MSG` supplies them (the stock package ships it, so the import installs it and `--plus` replaces it); a placeholder shows without it, and the information screen's copyright line is dropped | the same policy as the base I/C/A screens; the stock copyright line is what is dropped |
+| The add-on's offline utilities: action editor, database merge, contest tools, registry/description clearing | not carried | this is the runtime add-on only |
 
 ## Kept exact
 

@@ -44,7 +44,7 @@ pub use message::Message;
 pub use monster::{
     ActiveMonster, ActiveSpell, KnownMonster, MonsterAttack, MonsterItem, MonsterSpell,
 };
-pub use plus::Description;
+pub use plus::{Description, Registry};
 pub use race::Race;
 pub use room::{
     AbilityExit, AlignmentExit, CastExit, ClassOrRaceExit, DoorExit, Exit, ExitParams, HiddenExit,

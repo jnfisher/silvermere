@@ -23,11 +23,7 @@ fn scenario_dirs() -> Vec<PathBuf> {
 #[test]
 fn every_plus_capture_plain_txt_is_raw_to_lines_plus_markers() {
     let dirs = scenario_dirs();
-    assert_eq!(
-        dirs.len(),
-        7,
-        "the description-phase MBBS v10 Plus scenarios"
-    );
+    assert_eq!(dirs.len(), 19, "the MBBS v10 Plus scenarios");
     for dir in dirs {
         let capture = Capture::load(&dir).unwrap();
         let (lines, found) = capture.plain_without_markers();

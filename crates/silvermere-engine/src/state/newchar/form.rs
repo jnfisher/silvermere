@@ -245,7 +245,7 @@ fn ljnvfy(
     editor.values = totals(form);
     match editor.verify_field(checked, &cp437::decode(answer)) {
         Verdict::Reject(msg) => {
-            let text = strip_ansi(&render(&msg, Palette::default()).bytes);
+            let text = strip_ansi(&render(msg.as_ref(), Palette::default()).bytes);
             return (FormVerdict::Reject, text);
         }
         Verdict::ShowCp => display_cp(form.mode() == Mode::FullScreen, editor.unspent(), out),

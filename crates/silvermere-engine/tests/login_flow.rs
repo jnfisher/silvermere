@@ -116,6 +116,8 @@ impl Harness {
         let name = character
             .as_ref()
             .map_or("Newbie".to_string(), |c| c.firstname.clone());
+        // the gate reads the registry with a character only when the add-on is on
+        let registry_loaded = character.is_some() && self.engine.world.config.addon_enabled("plus");
         self.handle(EngineInput::LoggedIn {
             id,
             login: Box::new(Login {
@@ -130,6 +132,37 @@ impl Harness {
                 profile,
                 evil_points,
                 description: None,
+                registry: None,
+                registry_loaded,
+                may_gossip: true,
+                may_auction: true,
+                sysop_keys: silvermere_engine::commands::sysop::Keys::empty(),
+                peer: None,
+                sanctions: Default::default(),
+            }),
+        });
+    }
+
+    /// A login where the gate did not read the registry (the add-on was off): the session
+    /// must leave the cache unloaded rather than treat `None` as "no row".
+    fn login_without_registry(&mut self, id: SessionId, account: AccountId, character: Character) {
+        let name = character.firstname.clone();
+        self.handle(EngineInput::LoggedIn {
+            id,
+            login: Box::new(Login {
+                account: AccountRef {
+                    id: account,
+                    username: name,
+                    sysop: false,
+                    gameop: false,
+                    sex: b'M',
+                },
+                character: Some(Box::new(character)),
+                profile: None,
+                evil_points: None,
+                description: None,
+                registry: None,
+                registry_loaded: false,
                 may_gossip: true,
                 may_auction: true,
                 sysop_keys: silvermere_engine::commands::sysop::Keys::empty(),
@@ -316,6 +349,18 @@ fn esc(bytes: &[u8]) -> String {
 
 const MENU_PROMPT: &[u8] = b"\x1b[1;30m[\x1b[0mMAJORMUD\x1b[1;30m]\x1b[0m: \x1b[0;37;40m";
 const BBS_PROMPT: &[u8] = b"Make your selection (X to exit): ";
+
+// A login the gate did not read (the add-on was off) leaves the cache unloaded, so a session
+// that needs the row reads it instead of opening a default draft over it.
+#[test]
+fn a_login_without_a_registry_read_leaves_it_unloaded() {
+    let mut h = Harness::default();
+    let id = h.connect();
+    h.login_without_registry(id, AccountId(1), aldric());
+    let s = h.engine.world.session(id).unwrap();
+    assert!(s.registry.is_none());
+    assert!(!s.registry_loaded);
+}
 
 // logon, SUBST_START/ENTER, USRFOLED; cmd_quit; fast_update_character; the MBBSEmu BBS
 // menu. Compared byte for byte with the capture, the client's echo and the parts other

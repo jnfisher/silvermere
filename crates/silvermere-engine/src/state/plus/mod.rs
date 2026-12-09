@@ -1,11 +1,12 @@
-//! MajorMUD Plus, the official add-on: the `*` menu, player-written character descriptions
-//! and the sysop's description tools.
+//! MajorMUD Plus, the official add-on: the `*` menu, player-written character descriptions,
+//! character registries and the sysop's description tools.
 //!
 //! The long screens are the add-on's package text. The short menu lines and prompts are the
 //! catalogue's. The state is [`SessionState::Plus`], with the add-on's own steps, so none of
 //! the stock 1.11p substates is reused.
 
 pub mod editor;
+pub mod registry;
 pub mod sysop;
 
 use silvermere_text::Msg;
@@ -80,6 +81,13 @@ pub fn on_line(world: &mut World, input: Input<'_>) -> Outcome {
         | PlusStep::SysopDelete
         | PlusStep::SysopApprove
         | PlusStep::SysopList => sysop::on_line(world, input, step),
+        PlusStep::RegistryMenu
+        | PlusStep::RegistryLookup
+        | PlusStep::RegistryEdit
+        | PlusStep::RegistryField
+        | PlusStep::RegistrySearch
+        | PlusStep::RegistryListing
+        | PlusStep::RegistryRemove => registry::on_line(world, input, step),
         _ => open(world, id),
     }
     Outcome::Continue
@@ -95,7 +103,7 @@ fn main_menu(world: &mut World, id: SessionId, line: &str) {
     match first {
         None => open(world, id),
         Some('D') => enter_desc_menu(world, id),
-        Some('R') => open(world, id),
+        Some('R') => registry::open(world, id),
         Some('I') => {
             push(world, id, Msg::PlusInfo);
             push_prompt_text(world, id, "plus_menu_prompt");

@@ -1,0 +1,134 @@
+{
+ "scenario": "plus-registry-charge",
+ "port": null,
+ "naws": null,
+ "description": "the description charge prompt, accepting it, saving, and the effect on the character's copper",
+ "character": {
+  "user": "kore",
+  "name": "Aldric Stone",
+  "race": "Human",
+  "class": "Warrior",
+  "level": 1,
+  "start": null
+ },
+ "behaviours": [
+  "the prompt is `This will cost you 1 credits, 500 copper, and 0 days off your membership.`",
+  "it is asked when `D` opens the editor, before any text",
+  "saving an empty description still charges 500 copper",
+  "the second save charges again; 2000 copper became 1000 over the two saves",
+  "no charge confirmation is printed; the description menu is the result"
+ ],
+ "mask": [],
+ "notes": [
+  "MBBS v10 R34 board, MajorMUD 1.11p-WG3NT, MajorMUD Plus 1.0e-WG3NT (Feb 17 2005 11:12:51)",
+  "board options in force: DESCCHRG 1, DESCCOPP 500, BUYLIFE 0, COPPLIFE 0, DESCLEN 10, NEEDAPPR NO",
+  "board WCCMMPLS.MSG sha256 e4014146; the stock package copy is 7b722b64; for this run the board copy was edited to the options above and its sha256 is 2842fa90; the edited board copy was loaded",
+  "the BBS login and TOP menu are stripped; the capture starts at the MajorMUD banner",
+  "source recording: MBBS v10 R34 board, b1.raw"
+ ],
+ "steps": [
+  {
+   "op": "connect",
+   "until": "\\[MAJORMUD\\]:",
+   "note": "the MUD banner and menu; the BBS login and TOP menu are stripped",
+   "result": {
+    "offset": 0,
+    "waited": 0.0,
+    "matched": true
+   }
+  },
+  {
+   "send": "*",
+   "result": {
+    "offset": 607,
+    "sent": "*"
+   }
+  },
+  {
+   "send": "D",
+   "result": {
+    "offset": 1050,
+    "sent": "D"
+   }
+  },
+  {
+   "send": "D",
+   "result": {
+    "offset": 1539,
+    "sent": "D"
+   }
+  },
+  {
+   "send": "Y",
+   "result": {
+    "offset": 1649,
+    "sent": "Y"
+   }
+  },
+  {
+   "send": " ",
+   "result": {
+    "offset": 2480,
+    "sent": " "
+   }
+  },
+  {
+   "send": "\u0007",
+   "result": {
+    "offset": 2480,
+    "sent": "\u0007"
+   }
+  },
+  {
+   "send": "D",
+   "result": {
+    "offset": 3302,
+    "sent": "D"
+   }
+  },
+  {
+   "send": "Y",
+   "result": {
+    "offset": 3412,
+    "sent": "Y"
+   }
+  },
+  {
+   "send": " ",
+   "result": {
+    "offset": 3654,
+    "sent": " "
+   }
+  },
+  {
+   "send": "A charged description.\r",
+   "result": {
+    "offset": 3654,
+    "sent": "A charged description.\r"
+   }
+  },
+  {
+   "send": "\u0007",
+   "result": {
+    "offset": 4046,
+    "sent": "\u0007"
+   }
+  },
+  {
+   "send": "X",
+   "result": {
+    "offset": 4747,
+    "sent": "X"
+   }
+  },
+  {
+   "send": "X",
+   "result": {
+    "offset": 5178,
+    "sent": "X"
+   }
+  }
+ ],
+ "captured": "2026-12-08",
+ "dll_sha256": "not-applicable-mbbs-v10"
+}

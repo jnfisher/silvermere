@@ -99,5 +99,8 @@ text = "\u001B[0;1;30m[\u001B[37mL\u001B[30m] . \u001B[0mPurchase an additional 
 [texts.plus_sysop_option]
 text = "\u001B[0;1;30m[\u001B[37mS\u001B[30m] . \u001B[0mView/Delete Character Descriptions\r\r"
 
+[texts.plus_registry_sysop_option]
+text = "\u001B[0;1;30m[\u001B[37mR\u001B[30m] . \u001B[0mRemove a Registry entry\r"
+
 [texts.plus_menu_prompt]
 text = "\u001B[0m\r\u001B[1;30m[\u001B[0mMUDENT\u001B[1;30m]\u001B[0m: "

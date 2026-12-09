@@ -1,0 +1,141 @@
+
+ M A J O R  M U D v1.11p-WG3NT (Dec 30 2005 14:20:26)
+{Realm Of Legends}
+*ANSI RECOMMENDED*
+
+[E] . Enter the Realm
+[H] . Help
+[A] . About the Game
+[C] . Game Counts
+[T] . Topten Adventurers
+[G] . Topten Gangs
+[W] . Who's in the Realm
+[R] . Release Notes
+[I] . Information
+[X] . Exit Game
+
+[*] . MajorMUD Plus Extensions
+
+[SYSOP] . For Sysop Menu
+
+>>> '*'
+[MAJORMUD]: *
+
+ M A J O R  M U D  P l u s v1.0e-WG3NT (Feb 17 2005 11:12:51)
+   {Realm Of Legends}
+*Entertainment Edition*
+
+[D] . Character Descriptions
+[R] . Character Registries
+[I] . Information
+[X] . MajorMUD Main Menu
+
+[L] . Purchase an additional Life
+
+[S] . View/Delete Character Descriptions
+
+
+>>> 'R'
+[MUDENT]: R
+
+MajorMUD Registry
+=-=-=-=-=-=-=-=-==
+
+[E] . Create/Edit your Registry entry
+[S] . Search for Registry entries
+[L] . Look up another user's entry
+[X] . Exit to Entertainment Utilities
+
+[R] . Remove a Registry entry
+
+>>> 'R'
+[MUDREG]:R
+
+>>> 'Test'
+Remove which user? Test
+Removed custom registry for Test
+
+>>> 'L'
+[MUDREG]:L
+
+>>> 'Test'
+Lookup which user? Test
+
+
+        Name: Test Probe
+        Race: Human                        Title: Apprentice
+         Sex: Male                           Age: 17
+
+ Hair Colour: black                   Reputation: Neutral
+ Hair Length: none                          Gang: None
+  Eye Colour: black          
+
+
+>>> 'X'
+Lookup which user? X
+
+MajorMUD Registry
+=-=-=-=-=-=-=-=-==
+
+[E] . Create/Edit your Registry entry
+[S] . Search for Registry entries
+[L] . Look up another user's entry
+[X] . Exit to Entertainment Utilities
+
+[R] . Remove a Registry entry
+
+>>> 'R'
+[MUDREG]:R
+
+>>> 'Nobody'
+Remove which user? Nobody
+Removed custom registry for Nobody
+
+>>> 'X'
+[MUDREG]:X
+
+ M A J O R  M U D  P l u s v1.0e-WG3NT (Feb 17 2005 11:12:51)
+   {Realm Of Legends}
+*Entertainment Edition*
+
+[D] . Character Descriptions
+[R] . Character Registries
+[I] . Information
+[X] . MajorMUD Main Menu
+
+[L] . Purchase an additional Life
+
+[S] . View/Delete Character Descriptions
+
+
+>>> 'X'
+[MUDENT]: X
+
+ M A J O R  M U D v1.11p-WG3NT (Dec 30 2005 14:20:26)
+{Realm Of Legends}
+*ANSI RECOMMENDED*
+
+[E] . Enter the Realm
+[H] . Help
+[A] . About the Game
+[C] . Game Counts
+[T] . Topten Adventurers
+[G] . Topten Gangs
+[W] . Who's in the Realm
+[R] . Release Notes
+[I] . Information
+[X] . Exit Game
+
+[*] . MajorMUD Plus Extensions
+
+[SYSOP] . For Sysop Menu
+
+[MAJORMUD]: X
+ 
+
+Main System Menu (TOP)
+Make your selection (T,I,F,E,L,A,P,D,R,Q,N,M,U,S,? for help, or X to exit): X
+
+You are about to terminate this connection!
+
+Are you sure (Y/N)? 

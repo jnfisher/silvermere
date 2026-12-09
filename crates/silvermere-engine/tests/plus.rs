@@ -13,8 +13,9 @@ use silvermere_engine::{
     ConnId, Engine, EngineInput, EngineOutput, PersistRequest, SeededRng, SessionId, World,
     clear_player,
 };
-use silvermere_types::enums::{PlusStep, SessionState};
+use silvermere_types::enums::{NewCharStep, PlusStep, SessionState};
 use silvermere_types::ids::{AccountId, ClassNo, MapId, RaceNo, RoomId};
+use silvermere_types::records::Registry;
 
 struct Harness {
     engine: Engine<TestClock, SeededRng>,
@@ -67,6 +68,8 @@ impl Harness {
                 profile: None,
                 evil_points: None,
                 description: None,
+                registry: None,
+                registry_loaded: true,
                 may_gossip: true,
                 may_auction: true,
                 sysop_keys: silvermere_engine::commands::sysop::Keys::empty(),
@@ -140,6 +143,14 @@ impl Harness {
         self.engine.world.session(self.id).map(|s| s.state)
     }
 
+    /// The number of the latest registry load request, which its answer must carry.
+    fn load_seq(&self) -> u64 {
+        self.engine
+            .world
+            .session(self.id)
+            .map_or(0, |s| s.registry_load_seq)
+    }
+
     fn description(&self) -> Option<silvermere_types::records::Description> {
         self.engine
             .world
@@ -199,34 +210,6 @@ fn the_star_line_is_absent_without_the_add_on() {
     let out = h.text_since(mark);
     assert!(!out.contains("MajorMUD Plus Extensions"));
     assert!(out.contains("Invalid Option"));
-}
-
-// `A` is the add-on's unadvertised placeholder: a non-sysop gets the Plus menu again (the
-// tests/captures/plus-v10/plus-menu capture), and a sysop gets a plain `Not implemented yet.`
-// with no repaint and no prompt (tests/captures/plus-v10/plus-plusmenu-a-sysop).
-#[test]
-fn a_non_sysop_repaints_and_a_sysop_sees_not_implemented() {
-    let mut h = Harness::new(|_| {});
-    h.line("*");
-    let mark = h.mark();
-    h.line("A");
-    let out = h.text_since(mark);
-    assert_eq!(h.state(), Some(SessionState::Plus(PlusStep::MainMenu)));
-    assert!(out.contains("MUDENT"));
-    assert!(!out.contains("Not implemented yet."));
-    assert!(!out.contains("Invalid Entry!"));
-
-    let mut h = Harness::sysop(|_| {});
-    h.line("*");
-    let mark = h.mark();
-    h.line("A");
-    let out = h.text_since(mark);
-    assert!(out.contains("Not implemented yet."));
-    assert!(
-        !out.contains("MUDENT"),
-        "the captured placeholder has no prompt after it: {out:?}"
-    );
-    assert_eq!(h.state(), Some(SessionState::Plus(PlusStep::MainMenu)));
 }
 
 #[test]
@@ -448,6 +431,22 @@ impl Harness {
             });
     }
 
+    fn registry(&self) -> Option<Registry> {
+        self.engine
+            .world
+            .session(self.id)
+            .and_then(|s| s.registry.clone())
+    }
+
+    fn saved_registry(&self) -> Option<(String, Registry)> {
+        self.log.iter().rev().find_map(|o| match o {
+            EngineOutput::Persist(PersistRequest::Registry { firstname, record }) => {
+                Some((firstname.clone(), (**record).clone()))
+            }
+            _ => None,
+        })
+    }
+
     fn online_target(&mut self, account: AccountId, username: &str) -> SessionId {
         let id = common::enter(
             &mut self.engine.world,
@@ -629,8 +628,9 @@ fn a_listing_answer_after_leaving_the_step_is_ignored() {
     assert_eq!(h.state(), Some(SessionState::Start));
 }
 
-// The add-on's charge rules: `plus-describe-approval-charge` records the free unapproved
-// re-edit, the save-time deduction and a free abort.
+// The add-on's charge rules: `plus-registry-charge` records the prompt and the empty save,
+// and `plus-describe-approval-charge` records the free unapproved re-edit and the save-time
+// deduction.
 #[test]
 fn a_charge_is_taken_before_an_empty_save_and_not_for_an_unapproved_edit() {
     let mut h = Harness::new(|w| {
@@ -707,6 +707,8 @@ fn record(text: &str, approved: bool) -> silvermere_types::records::Description 
     }
 }
 
+// `S` is the add-on's sysop menu and is offered only to a sysop: the plus-menu capture (a
+// player) has no `[S]` line, and the sysop-plus-tools capture opens it from a sysop's.
 #[test]
 fn the_sysop_menu_opens_only_for_a_sysop() {
     let mut h = Harness::new(|_| {});
@@ -720,6 +722,37 @@ fn the_sysop_menu_opens_only_for_a_sysop() {
     assert_eq!(h.state(), Some(SessionState::Plus(PlusStep::SysopMenu)));
 }
 
+// `A` is the add-on's unadvertised placeholder: a non-sysop gets the Plus menu again (the
+// tests/captures/plus-v10/plus-menu capture), and a sysop gets a plain `Not implemented yet.`
+// with no repaint and no prompt (tests/captures/plus-v10/plus-plusmenu-a-sysop).
+#[test]
+fn a_non_sysop_repaints_and_a_sysop_sees_not_implemented() {
+    let mut h = Harness::new(|_| {});
+    h.line("*");
+    let mark = h.mark();
+    h.line("A");
+    let out = h.text_since(mark);
+    assert_eq!(h.state(), Some(SessionState::Plus(PlusStep::MainMenu)));
+    assert!(out.contains("MUDENT"));
+    assert!(!out.contains("Not implemented yet."));
+    assert!(!out.contains("Invalid Entry!"));
+
+    let mut h = Harness::sysop(|_| {});
+    h.line("*");
+    let mark = h.mark();
+    h.line("A");
+    let out = h.text_since(mark);
+    assert!(out.contains("Not implemented yet."));
+    assert!(
+        !out.contains("MUDENT"),
+        "the captured placeholder has no prompt after it: {out:?}"
+    );
+    assert_eq!(h.state(), Some(SessionState::Plus(PlusStep::MainMenu)));
+}
+
+// `V` prints the stored text and shows the unapproved warning only when the bit is clear.
+// The sysop-plus-tools capture has `V` with and without a record; it had no unapproved text
+// to show (`NEEDAPPR NO`), so the warning itself is pinned from the add-on's screen.
 #[test]
 fn viewing_an_approved_description_prints_it_without_the_warning() {
     let mut h = Harness::sysop(|_| {});
@@ -742,6 +775,8 @@ fn viewing_an_approved_description_prints_it_without_the_warning() {
     assert_eq!(h.state(), Some(SessionState::Plus(PlusStep::SysopMenu)));
 }
 
+// The add-on's `No description found.` answer is also the failed-read answer, and the
+// sysop prompt returns; the sysop-plus-tools capture has the no-record answer.
 #[test]
 fn a_missing_or_failed_view_answers_and_restores_the_prompt() {
     let mut h = Harness::sysop(|_| {});
@@ -760,6 +795,9 @@ fn a_missing_or_failed_view_answers_and_restores_the_prompt() {
     assert_eq!(h.state(), Some(SessionState::Plus(PlusStep::SysopMenu)));
 }
 
+// `D` prints `Deleting the description for <user>:` with the text, deletes the row and
+// clears an online cache. The sysop-plus-tools capture records `V` and `A`, not `D`, so its
+// wording is pinned from the add-on's sysop screen.
 #[test]
 fn deleting_a_record_names_it_prints_it_and_clears_the_target() {
     let mut h = Harness::sysop(|_| {});
@@ -797,6 +835,8 @@ fn deleting_a_record_names_it_prints_it_and_clears_the_target() {
     assert_eq!(h.state(), Some(SessionState::Plus(PlusStep::SysopMenu)));
 }
 
+// Approving an online player updates that session's cache immediately, so a viewer sees the
+// approval without waiting for the next login read.
 #[test]
 fn approving_updates_an_online_targets_cache() {
     let mut h = Harness::sysop(|_| {});
@@ -826,6 +866,8 @@ fn approving_updates_an_online_targets_cache() {
     assert!(cached.approved);
 }
 
+// An empty `A` answer re-prompts without repeating the verb, as the add-on's approve prompt
+// does in the sysop-plus-tools capture.
 #[test]
 fn an_empty_approval_line_re_prompts_without_the_verb() {
     let mut h = Harness::sysop(|_| {});
@@ -892,9 +934,9 @@ fn an_empty_listing_reports_none_and_returns_to_the_menu() {
     assert_eq!(h.state(), Some(SessionState::Plus(PlusStep::SysopMenu)));
 }
 
-// The add-on's charge rule, from `plus-describe-approval-charge`: an unapproved text that
-// was already paid for is free to re-edit only while approval is required; with approval off
-// the save charges.
+// The add-on's charge rule, from `plus-registry-charge` and `plus-describe-approval-charge`:
+// an unapproved text that was already paid for is free to re-edit only while approval is
+// required; with approval off the save charges.
 #[test]
 fn an_unapproved_text_is_free_only_while_approval_is_required() {
     // with approval off, the free re-edit no longer applies and the save charges, so the
@@ -947,6 +989,7 @@ fn approving_during_an_edit_does_not_charge_it() {
     assert_eq!(h.description().unwrap().text, "New words.");
 }
 
+// An empty save still charges, except for an unapproved text that was already paid for.
 #[test]
 fn an_empty_save_is_free_when_the_pending_text_was_already_paid_for() {
     let mut h = Harness::new(|w| {
@@ -969,6 +1012,8 @@ fn an_empty_save_is_free_when_the_pending_text_was_already_paid_for() {
     )));
 }
 
+// Aborting an edit reloads the stored text and its bit, so an approved text prints no
+// warning (the plus-describe capture's Ctrl-O abort and confirmation).
 #[test]
 fn abandoning_an_approved_edit_does_not_warn() {
     let mut h = Harness::new(|w| {
@@ -986,4 +1031,860 @@ fn abandoning_an_approved_edit_does_not_warn() {
     assert!(!out.contains("not been approved yet"));
     assert_eq!(h.description().unwrap().text, "Old approved words.");
     assert!(h.description().unwrap().approved);
+}
+
+#[test]
+fn the_registry_editor_saves_and_discards() {
+    let mut h = Harness::new(|_| {});
+    h.line("*");
+    h.line("R");
+    assert_eq!(h.state(), Some(SessionState::Plus(PlusStep::RegistryMenu)));
+    assert!(h.text().contains("MUDREG"));
+    let mark = h.mark();
+    h.line("");
+    assert!(h.text_since(mark).contains("MUDREG"));
+
+    h.line("E");
+    assert_eq!(h.state(), Some(SessionState::Plus(PlusStep::RegistryEdit)));
+    let out = h.text_since(mark);
+    assert!(out.contains("Current registry settings:"));
+    assert!(out.contains("Default based on time played"));
+    assert!(out.contains("Birthplace: "));
+    // the stock editor numbers its fields right-aligned: ` 1->` to ` 9->`, then `10->` and
+    // `11->` (the 2026-12-06 MBBS v10 Plus recording)
+    assert!(out.contains("\x1b[0;37m 1->"));
+    assert!(out.contains("\x1b[0;37m 9->"));
+    assert!(out.contains("\x1b[0;37m10->"));
+    assert!(out.contains("\x1b[0;37m11->"));
+
+    h.line("1");
+    assert_eq!(h.state(), Some(SessionState::Plus(PlusStep::RegistryField)));
+    assert!(h.text().contains("Your character's birthplace: "));
+    h.line("The Hollow");
+    assert_eq!(h.state(), Some(SessionState::Plus(PlusStep::RegistryEdit)));
+    assert!(h.text().contains("The Hollow"));
+
+    h.line("11");
+    assert!(h.text().contains("Setting an age of"));
+    h.line("42");
+    h.line("X");
+    assert_eq!(h.state(), Some(SessionState::Plus(PlusStep::RegistryMenu)));
+    let (firstname, saved) = h.saved_registry().expect("the store got the registry");
+    assert_eq!(firstname, "Tester");
+    assert_eq!((saved.age, saved.lines[0].as_str()), (42, "The Hollow"));
+    assert_eq!(h.registry().unwrap().age, 42);
+
+    h.line("E");
+    h.line("1");
+    h.line("Elsewhere");
+    h.line("Q");
+    assert_eq!(h.registry().unwrap().lines[0], "The Hollow");
+    assert_eq!(
+        h.log
+            .iter()
+            .filter(|o| matches!(o, EngineOutput::Persist(PersistRequest::Registry { .. })))
+            .count(),
+        1
+    );
+}
+
+#[test]
+fn the_registry_editor_starts_from_the_loaded_registry() {
+    let mut h = Harness::new(|_| {});
+    h.engine.world.session_mut(h.id).unwrap().registry = Some(Registry {
+        age: 30,
+        lines: [
+            "The Hollow".into(),
+            String::new(),
+            String::new(),
+            String::new(),
+            String::new(),
+            String::new(),
+            String::new(),
+            String::new(),
+            String::new(),
+            String::new(),
+        ],
+        updated: 0,
+    });
+    h.line("*");
+    h.line("R");
+    h.line("E");
+    let out = h.text_since(0);
+    assert!(out.contains("The Hollow"));
+    assert!(out.contains("\x1b[0;36;40m30"));
+}
+
+// A character created after a reroll has no cache until its first name's row is read: `E`
+// asks for the row instead of editing an empty draft over it (`RegistryLoad`), and the
+// answer opens the editor on the stored lines.
+#[test]
+fn a_new_character_reads_the_registry_its_name_already_has() {
+    let mut h = Harness::new(|_| {});
+    {
+        let s = h.engine.world.session_mut(h.id).unwrap();
+        s.registry = None;
+        s.registry_loaded = false;
+    }
+    h.line("*");
+    h.line("R");
+    let mark = h.mark();
+    h.line("E");
+    assert!(
+        h.log[mark..].iter().any(|o| matches!(
+            o,
+            EngineOutput::RegistryLoad { name, .. } if name == "Tester"
+        )),
+        "{:?}",
+        &h.log[mark..]
+    );
+    assert_eq!(h.state(), Some(SessionState::Plus(PlusStep::RegistryMenu)));
+    assert!(!h.text_since(mark).contains("Current registry settings:"));
+
+    let id = h.id;
+    let seq = h.load_seq();
+    let mut registry = Registry::default();
+    registry.lines[0] = "The Hollow".into();
+    h.custom(move |w| {
+        silvermere_engine::state::plus::registry::on_load(w, id, "Tester", Some(registry), seq)
+    });
+    assert_eq!(h.state(), Some(SessionState::Plus(PlusStep::RegistryEdit)));
+    assert!(h.text_since(mark).contains("The Hollow"));
+    assert_eq!(
+        h.engine
+            .world
+            .session(h.id)
+            .unwrap()
+            .registry
+            .as_ref()
+            .unwrap()
+            .lines[0],
+        "The Hollow"
+    );
+}
+
+// A name validated with the add-on off reads no registry: the session stays unloaded rather
+// than treating `None` as an empty row, and a session that needs the row reads it on demand.
+#[test]
+fn a_validated_name_without_the_add_on_reads_no_registry() {
+    let mut h = Harness::new(|w| w.config.addons = vec!["none".into()]);
+    let id = h.id;
+    {
+        let s = h.engine.world.session_mut(id).unwrap();
+        s.state = SessionState::NewChar(NewCharStep::Validating);
+        s.character
+            .as_mut()
+            .unwrap()
+            .settings
+            .remove(silvermere_types::flags::PlayerSettings::VALIDATED);
+        s.registry = None;
+        s.registry_loaded = false;
+    }
+    let mark = h.mark();
+    h.custom(move |w| silvermere_engine::state::newchar::validate_name::on_checked(w, id, false));
+    assert!(
+        !h.log[mark..]
+            .iter()
+            .any(|o| matches!(o, EngineOutput::RegistryLoad { .. })),
+        "{:?}",
+        &h.log[mark..]
+    );
+    let s = h.engine.world.session(id).unwrap();
+    assert!(s.registry.is_none());
+    assert!(!s.registry_loaded);
+}
+
+// An online character whose cache has not been read yet does not shadow the store answer:
+// a lookup after a reroll shows the row the first name already has.
+#[test]
+fn a_lookup_uses_the_store_until_the_cache_is_loaded() {
+    let mut h = Harness::new(|_| {});
+    let character = h
+        .engine
+        .world
+        .session(h.id)
+        .unwrap()
+        .character
+        .clone()
+        .unwrap();
+    {
+        let s = h.engine.world.session_mut(h.id).unwrap();
+        s.registry = None;
+        s.registry_loaded = false;
+    }
+    h.line("*");
+    h.line("R");
+    h.line("L");
+    let mark = h.mark();
+    let id = h.id;
+    let mut registry = Registry::default();
+    registry.lines[0] = "The Hollow".into();
+    h.custom(move |w| {
+        silvermere_engine::state::plus::registry::on_lookup(
+            w,
+            id,
+            "Tester",
+            Some((character, Some(registry))),
+            false,
+        )
+    });
+    assert!(h.text_since(mark).contains("The Hollow"));
+}
+
+// The registry is keyed by first name, so deleting the character clears the cache: the
+// next character on the channel must not inherit it.
+#[test]
+fn deleting_the_character_clears_the_registry_cache() {
+    let mut h = Harness::new(|_| {});
+    {
+        let s = h.engine.world.session_mut(h.id).unwrap();
+        s.registry = Some(Registry::default());
+        s.registry_loaded = true;
+        s.registry_draft = Some(Registry::default());
+        s.registry_field = Some(1);
+    }
+    silvermere_engine::player::delete_player(&mut h.engine.world, h.id);
+    let s = h.engine.world.session(h.id).unwrap();
+    assert!(s.registry.is_none());
+    assert!(!s.registry_loaded);
+    assert!(s.registry_draft.is_none());
+    assert!(s.registry_field.is_none());
+}
+
+// An answer for a name the session no longer holds (a reroll or a rename while the read
+// was in flight) is ignored.
+#[test]
+fn a_late_registry_load_for_the_old_name_is_ignored() {
+    let mut h = Harness::new(|_| {});
+    {
+        let s = h.engine.world.session_mut(h.id).unwrap();
+        s.character.as_mut().unwrap().firstname = "Newname".into();
+        s.registry = None;
+        s.registry_loaded = false;
+    }
+    let id = h.id;
+    let seq = h.load_seq();
+    h.custom(move |w| {
+        silvermere_engine::state::plus::registry::on_load(
+            w,
+            id,
+            "Tester",
+            Some(Registry::default()),
+            seq,
+        )
+    });
+    let s = h.engine.world.session(id).unwrap();
+    assert!(s.registry.is_none());
+    assert!(!s.registry_loaded);
+}
+
+// A failed registry read must not open the editor on an empty draft: the waiting `E` is
+// answered, the cache stays unloaded, and a later `E` reads again.
+#[test]
+fn a_failed_registry_load_answers_without_opening_the_editor() {
+    let mut h = Harness::new(|_| {});
+    {
+        let s = h.engine.world.session_mut(h.id).unwrap();
+        s.registry = None;
+        s.registry_loaded = false;
+    }
+    h.line("*");
+    h.line("R");
+    let mark = h.mark();
+    h.line("E");
+    let id = h.id;
+    let seq = h.load_seq();
+    h.custom(move |w| {
+        silvermere_engine::state::plus::registry::on_load_failed(w, id, "Tester", seq)
+    });
+    let out = h.text_since(mark);
+    assert!(out.contains("could not be read"), "{out:?}");
+    assert_eq!(h.state(), Some(SessionState::Plus(PlusStep::RegistryMenu)));
+    let s = h.engine.world.session(id).unwrap();
+    assert!(s.registry.is_none());
+    assert!(!s.registry_loaded);
+    assert!(!s.registry_edit_pending);
+    assert!(s.registry_draft.is_none());
+}
+
+// A failed load that the player is no longer waiting for is ignored: they left the registry
+// menu after `E`, and the answer must not drag them back.
+#[test]
+fn a_failed_registry_load_after_leaving_the_menu_is_ignored() {
+    let mut h = Harness::new(|_| {});
+    {
+        let s = h.engine.world.session_mut(h.id).unwrap();
+        s.registry = None;
+        s.registry_loaded = false;
+    }
+    h.line("*");
+    h.line("R");
+    h.line("E"); // asks for the row
+    h.line("X"); // back to the Plus menu before the answer
+    assert_eq!(h.state(), Some(SessionState::Plus(PlusStep::MainMenu)));
+    let mark = h.mark();
+    let id = h.id;
+    let seq = h.load_seq();
+    h.custom(move |w| {
+        silvermere_engine::state::plus::registry::on_load_failed(w, id, "Tester", seq)
+    });
+    assert_eq!(h.text_since(mark), "");
+    assert_eq!(h.state(), Some(SessionState::Plus(PlusStep::MainMenu)));
+    let s = h.engine.world.session(id).unwrap();
+    assert!(s.registry.is_none());
+    assert!(!s.registry_loaded);
+    assert!(!s.registry_edit_pending);
+}
+
+// The load sent when a name is validated has nobody waiting: a failed one stays silent and
+// leaves the cache unloaded rather than turning it into an empty row.
+#[test]
+fn a_failed_background_registry_load_leaves_the_cache_unloaded() {
+    let mut h = Harness::new(|_| {});
+    {
+        let s = h.engine.world.session_mut(h.id).unwrap();
+        s.registry = None;
+        s.registry_loaded = false;
+        s.registry_edit_pending = false;
+    }
+    let mark = h.mark();
+    let id = h.id;
+    let seq = h.load_seq();
+    h.custom(move |w| {
+        silvermere_engine::state::plus::registry::on_load_failed(w, id, "Tester", seq)
+    });
+    assert_eq!(h.text_since(mark), "");
+    let s = h.engine.world.session(id).unwrap();
+    assert!(s.registry.is_none());
+    assert!(!s.registry_loaded);
+}
+
+// A name validated with the add-on on asks the store for that name's registry: a registry is
+// keyed by first name, so a reroll or a reused name starts from the row the name already has,
+// not an empty draft (tests/captures/plus-v10/plus-registry-inherit).
+#[test]
+fn a_validated_name_loads_the_registry_its_name_already_has() {
+    let mut h = Harness::new(|w| w.config.addons = vec!["plus".into()]);
+    let id = h.id;
+    {
+        let s = h.engine.world.session_mut(id).unwrap();
+        s.state = SessionState::NewChar(NewCharStep::Validating);
+        s.character
+            .as_mut()
+            .unwrap()
+            .settings
+            .remove(silvermere_types::flags::PlayerSettings::VALIDATED);
+        s.registry = None;
+        s.registry_loaded = false;
+    }
+    let mark = h.mark();
+    h.custom(move |w| silvermere_engine::state::newchar::validate_name::on_checked(w, id, false));
+    assert!(
+        h.log[mark..].iter().any(|o| matches!(
+            o,
+            EngineOutput::RegistryLoad { name, .. } if name == "Tester"
+        )),
+        "{:?}",
+        &h.log[mark..]
+    );
+}
+
+// A load a newer `E` has overtaken is ignored, so the editor opens on the latest answer
+// rather than the first one to come back.
+#[test]
+fn a_superseded_registry_load_does_not_open_the_editor() {
+    let mut h = Harness::new(|_| {});
+    {
+        let s = h.engine.world.session_mut(h.id).unwrap();
+        s.registry = None;
+        s.registry_loaded = false;
+    }
+    h.line("*");
+    h.line("R");
+    h.line("E");
+    let first = h.load_seq();
+    h.line("E");
+    let second = h.load_seq();
+    assert_ne!(first, second);
+
+    let id = h.id;
+    let mut stale = Registry::default();
+    stale.lines[0] = "Stale".into();
+    h.custom(move |w| {
+        silvermere_engine::state::plus::registry::on_load(w, id, "Tester", Some(stale), first)
+    });
+    assert_eq!(h.state(), Some(SessionState::Plus(PlusStep::RegistryMenu)));
+    assert!(h.engine.world.session(id).unwrap().registry.is_none());
+
+    let mut latest = Registry::default();
+    latest.lines[0] = "Latest".into();
+    h.custom(move |w| {
+        silvermere_engine::state::plus::registry::on_load(w, id, "Tester", Some(latest), second)
+    });
+    assert_eq!(h.state(), Some(SessionState::Plus(PlusStep::RegistryEdit)));
+    assert_eq!(
+        h.engine
+            .world
+            .session(id)
+            .unwrap()
+            .registry
+            .as_ref()
+            .unwrap()
+            .lines[0],
+        "Latest"
+    );
+}
+
+// A load that was under way when the player saved must not put the pre-save row back over
+// the cache: a later `E` would then edit and save the old lines again.
+#[test]
+fn a_registry_load_after_a_save_does_not_overwrite_it() {
+    let mut h = Harness::new(|_| {});
+    {
+        let s = h.engine.world.session_mut(h.id).unwrap();
+        s.registry = None;
+        s.registry_loaded = false;
+    }
+    h.line("*");
+    h.line("R");
+    h.line("E");
+    let seq = h.load_seq();
+    let id = h.id;
+    let mut before = Registry::default();
+    before.lines[0] = "Before".into();
+    h.custom(move |w| {
+        silvermere_engine::state::plus::registry::on_load(w, id, "Tester", Some(before), seq)
+    });
+    assert_eq!(h.state(), Some(SessionState::Plus(PlusStep::RegistryEdit)));
+
+    h.line("1");
+    h.line("Saved");
+    h.line("X");
+    assert_eq!(
+        h.engine
+            .world
+            .session(id)
+            .unwrap()
+            .registry
+            .as_ref()
+            .unwrap()
+            .lines[0],
+        "Saved"
+    );
+
+    let mut stale = Registry::default();
+    stale.lines[0] = "Before".into();
+    h.custom(move |w| {
+        silvermere_engine::state::plus::registry::on_load(w, id, "Tester", Some(stale), seq)
+    });
+    assert_eq!(
+        h.engine
+            .world
+            .session(id)
+            .unwrap()
+            .registry
+            .as_ref()
+            .unwrap()
+            .lines[0],
+        "Saved"
+    );
+}
+
+// A registry is keyed by the character's first name, so `E` with no character has nothing
+// to read or edit: answer the key with the prompt instead of leaving the menu silent.
+#[test]
+fn a_registry_edit_without_a_character_answers_with_the_prompt() {
+    let mut h = Harness::new(|_| {});
+    {
+        let s = h.engine.world.session_mut(h.id).unwrap();
+        s.character = None;
+        s.registry = None;
+        s.registry_loaded = false;
+        s.state = SessionState::MainMenu;
+    }
+    h.line("*");
+    h.line("R");
+    let mark = h.mark();
+    h.line("E");
+    let out = h.text_since(mark);
+    assert!(out.contains("MUDREG"), "{out:?}");
+    assert_eq!(h.state(), Some(SessionState::Plus(PlusStep::RegistryMenu)));
+    assert!(
+        !h.log[mark..]
+            .iter()
+            .any(|o| matches!(o, EngineOutput::RegistryLoad { .. }))
+    );
+}
+
+// The registry line is a 60-character field, cut on entry, and a lone `.` clears it: 70
+// characters sent, 60 echoed and stored, then an empty line
+// (tests/captures/plus-v10/plus-registry-field-limits).
+#[test]
+fn a_registry_field_is_cut_to_sixty_and_a_dot_clears_it() {
+    let mut h = Harness::new(|_| {});
+    h.line("*");
+    h.line("R");
+    h.line("E");
+    h.line("1");
+    h.line(&"x".repeat(70));
+    h.line("X");
+    assert_eq!(h.saved_registry().unwrap().1.lines[0].chars().count(), 60);
+
+    h.line("E");
+    h.line("1");
+    h.line(".");
+    h.line("X");
+    assert_eq!(h.registry().unwrap().lines[0], "");
+}
+
+// An invalid field number is refused nowhere: the board echoes the choice, then an empty
+// line redraws the settings and the choice with no message at all
+// (tests/captures/plus-v10/plus-registry-invalid-entry, for `99`, `12` and `Z`).
+#[test]
+fn an_invalid_registry_field_redraws_without_a_refusal() {
+    let mut h = Harness::new(|_| {});
+    h.line("*");
+    h.line("R");
+    h.line("E");
+    let mark = h.mark();
+    h.line("99");
+    let out = h.text_since(mark);
+    assert!(!out.contains("Invalid Entry!"), "{out:?}");
+    assert!(out.contains("Birthplace: "), "{out:?}");
+    assert!(out.contains("Choice:"), "{out:?}");
+    assert_eq!(h.state(), Some(SessionState::Plus(PlusStep::RegistryEdit)));
+    let mark = h.mark();
+    h.line("");
+    let out = h.text_since(mark);
+    assert!(!out.contains("Invalid Entry!"), "{out:?}");
+    assert!(out.contains("Choice:"), "{out:?}");
+    assert_eq!(h.state(), Some(SessionState::Plus(PlusStep::RegistryEdit)));
+}
+
+fn escape(bytes: &[u8]) -> String {
+    bytes
+        .iter()
+        .flat_map(|&b| std::ascii::escape_default(b))
+        .map(char::from)
+        .collect()
+}
+
+// The registry card as the plus-registry capture shows it: committed layout, with the five
+// fixed fields padded or cut to 15 columns by the caller. A line left empty is not printed
+// at all, and a fresh character's zero age prints the start age
+// (tests/captures/plus-v10/plus-registry-partial-card).
+#[test]
+fn the_registry_card_shows_the_character_and_the_stored_fields() {
+    let mut h = Harness::new(|w| {
+        w.races.get_mut(&RaceNo(1)).unwrap().name = "Human".into();
+    });
+    let mut character = h
+        .engine
+        .world
+        .session(h.id)
+        .unwrap()
+        .character
+        .clone()
+        .unwrap();
+    character.firstname = "Nester".into();
+    character.lastname = "TheDupe".into();
+    character.title = "the Bold".into();
+    character.sex = b'M';
+    character.haircol = 4;
+    character.hairlen = 1;
+    character.eyecol = 13;
+    character.evil = 0;
+    character.gang.clear();
+    character.lifemins = 0;
+    h.line("*");
+    h.line("R");
+    h.line("L");
+    let mark = h.mark();
+    let id = h.id;
+    let mut registry = Registry::default();
+    registry.lines[0] = "The Hollow".into();
+    let offline = character.clone();
+    h.custom(move |w| {
+        silvermere_engine::state::plus::registry::on_lookup(
+            w,
+            id,
+            "Nester",
+            Some((offline, Some(registry))),
+            false,
+        )
+    });
+    let out = h.text_since(mark);
+    insta::assert_snapshot!("registry_card", common::redact(&escape(out.as_bytes())));
+    assert!(out.contains("Human          "));
+    assert!(out.contains("Male           "));
+    assert!(out.contains("brown          "));
+    assert!(out.contains("short          "));
+    assert!(out.contains("hazel          "));
+    assert!(out.contains("Neutral"));
+    assert!(out.contains("None"));
+    assert!(out.contains("Age: \x1b[36m17"));
+    assert!(out.contains("Birthplace: "));
+    assert!(out.contains("The Hollow"));
+    assert!(out.contains("Lookup which user? "));
+    assert_eq!(
+        h.state(),
+        Some(SessionState::Plus(PlusStep::RegistryLookup))
+    );
+
+    let mark = h.mark();
+    let id = h.id;
+    let registry = Registry {
+        age: 42,
+        ..Registry::default()
+    };
+    let offline = character.clone();
+    h.custom(move |w| {
+        silvermere_engine::state::plus::registry::on_lookup(
+            w,
+            id,
+            "Nester",
+            Some((offline, Some(registry))),
+            false,
+        )
+    });
+    assert!(h.text_since(mark).contains("Age: \x1b[36m42"));
+}
+
+// A lookup keys the character first name, so an account user-id answers `User not found!`
+// (tests/captures/plus-v10/plus-registry-key: `L kore` then `L Aldric`).
+#[test]
+fn a_missing_registry_lookup_answers_and_re_prompts() {
+    let mut h = Harness::new(|_| {});
+    h.line("*");
+    h.line("R");
+    h.line("L");
+    let mark = h.mark();
+    let id = h.id;
+    h.custom(move |w| {
+        silvermere_engine::state::plus::registry::on_lookup(w, id, "Nobody", None, false)
+    });
+    let out = h.text_since(mark);
+    assert!(out.contains("User not found!"));
+    assert!(out.contains("Lookup which user? "));
+    assert_eq!(
+        h.state(),
+        Some(SessionState::Plus(PlusStep::RegistryLookup))
+    );
+    h.line("x");
+    assert_eq!(h.state(), Some(SessionState::Plus(PlusStep::RegistryMenu)));
+}
+
+// The listing arrives in one burst: the hint, every name and the count
+// (tests/captures/plus-v10/plus-registry-stop-early, three entries), and the line after it is
+// the menu's, not a stop.
+#[test]
+fn the_registry_search_prints_the_names_and_the_count_at_once() {
+    let mut h = Harness::new(|_| {});
+    h.line("*");
+    h.line("R");
+    h.line("S");
+    h.line("");
+    assert!(
+        h.log
+            .iter()
+            .any(|o| matches!(o, EngineOutput::RegistryListing { from: 'A', .. }))
+    );
+    let id = h.id;
+    let mark = h.mark();
+    h.custom(move |w| {
+        silvermere_engine::state::plus::registry::on_listing(
+            w,
+            id,
+            vec!["Lars".into(), "Mia".into()],
+        )
+    });
+    let out = h.text_since(mark);
+    assert!(
+        out.contains("Press <enter> to stop the listing."),
+        "{out:?}"
+    );
+    assert!(out.contains("Lars"), "{out:?}");
+    assert!(out.contains("Mia"), "{out:?}");
+    assert!(out.contains("2 registry entries found."), "{out:?}");
+    assert_eq!(h.state(), Some(SessionState::Plus(PlusStep::RegistryMenu)));
+
+    let mark = h.mark();
+    h.line("");
+    assert!(h.text_since(mark).contains("MUDREG"), "the menu repaints");
+
+    h.line("S");
+    h.line("m");
+    assert!(
+        h.log
+            .iter()
+            .any(|o| matches!(o, EngineOutput::RegistryListing { from: 'M', .. }))
+    );
+}
+
+// The add-on's empty-search answer, as the plus-registry-search-empty capture shows it: the
+// no-record answer goes out and the next line, the stock listing's stop line, answers it
+// again.
+#[test]
+fn an_empty_registry_search_answers_twice() {
+    let mut h = Harness::new(|_| {});
+    h.line("*");
+    h.line("R");
+    h.line("S");
+    h.line("z");
+    let mark = h.mark();
+    let id = h.id;
+    h.custom(move |w| silvermere_engine::state::plus::registry::on_listing(w, id, Vec::new()));
+    let out = h.text_since(mark);
+    assert!(out.contains("No registry entries found!"));
+    assert!(out.contains("MUDREG"));
+    assert_eq!(
+        h.state(),
+        Some(SessionState::Plus(PlusStep::RegistryListing))
+    );
+
+    let mark = h.mark();
+    h.line("");
+    assert!(h.text_since(mark).contains("No registry entries found!"));
+    assert_eq!(h.state(), Some(SessionState::Plus(PlusStep::RegistryMenu)));
+}
+
+#[test]
+// The sysop's `R` asks, removes, and answers with the same line whether or not a row existed;
+// the character itself survives, so a later `L` prints the card without the removed lines
+// (tests/captures/plus-v10/plus-registry-sysop-remove).
+fn a_sysop_removes_a_registry_and_clears_an_online_cache() {
+    let mut h = Harness::sysop(|_| {});
+    let target = h.online_target(AccountId(2), "Target");
+    h.engine.world.session_mut(target).unwrap().registry = Some(Registry::default());
+    h.line("*");
+    h.line("R");
+    assert!(h.text().contains("Remove a Registry entry"));
+    h.line("R");
+    assert!(h.text().contains("Remove which user? "));
+    let mark = h.mark();
+    h.line("Target");
+    let out = h.text_since(mark);
+    assert!(out.contains("Removed custom registry for Target"));
+    assert!(h.log.iter().any(|o| matches!(
+        o,
+        EngineOutput::Persist(PersistRequest::DeleteRegistry { firstname })
+            if firstname == "Target"
+    )));
+    assert!(h.engine.world.session(target).unwrap().registry.is_none());
+    assert_eq!(h.state(), Some(SessionState::Plus(PlusStep::RegistryMenu)));
+
+    // a name with no row gets the same answer, and the lookup still finds the character
+    let mark = h.mark();
+    h.line("R");
+    h.line("Nobody");
+    assert!(
+        h.text_since(mark)
+            .contains("Removed custom registry for Nobody")
+    );
+    let character = h
+        .engine
+        .world
+        .session(target)
+        .unwrap()
+        .character
+        .clone()
+        .unwrap();
+    h.line("L");
+    let mark = h.mark();
+    let id = h.id;
+    h.custom(move |w| {
+        silvermere_engine::state::plus::registry::on_lookup(
+            w,
+            id,
+            "Target",
+            Some((character, None)),
+            false,
+        )
+    });
+    let card = h.text_since(mark);
+    assert!(card.contains("Name: "), "{card:?}");
+    assert!(!card.contains("Birthplace: "), "{card:?}");
+    h.line("x");
+
+    let mut h = Harness::new(|_| {});
+    h.line("*");
+    h.line("R");
+    h.line("R");
+    assert!(h.text().contains("Invalid Entry!"));
+    assert_eq!(h.state(), Some(SessionState::Plus(PlusStep::RegistryMenu)));
+}
+
+// Stock has only the BBS-global `/mudreg`; in-realm `MUDREG` is parsed as speech
+// (tests/captures/plus-v10/plus-mudreg-speech). The port adds the in-realm command as a
+// designed difference (docs/differences.md, "MajorMUD Plus").
+#[test]
+fn the_mudreg_command_asks_for_the_card_only_with_the_add_on() {
+    let mut h = Harness::new(|w| {
+        w.races.get_mut(&RaceNo(1)).unwrap().name = "Human".into();
+    });
+    h.engine.world.session_mut(h.id).unwrap().state = SessionState::Playing;
+    let mark = h.mark();
+    h.line("MUDREG Tester");
+    assert!(
+        h.log[mark..].iter().any(|o| matches!(
+            o,
+            EngineOutput::RegistryLookup { name, command: true, .. } if name == "Tester"
+        )),
+        "{:?}",
+        &h.log[mark..]
+    );
+    let id = h.id;
+    let character = h
+        .engine
+        .world
+        .session(id)
+        .unwrap()
+        .character
+        .clone()
+        .unwrap();
+    h.custom(move |w| {
+        silvermere_engine::state::plus::registry::on_lookup(
+            w,
+            id,
+            "Tester",
+            Some((character, None)),
+            true,
+        )
+    });
+    let out = h.text_since(mark);
+    assert!(out.contains("Tester"));
+    assert!(out.contains("Name: "));
+    assert!(out.ends_with('>'), "{out:?}");
+
+    let mut h = Harness::new(|w| w.config.addons = vec!["none".into()]);
+    h.engine.world.session_mut(h.id).unwrap().state = SessionState::Playing;
+    let mark = h.mark();
+    h.line("MUDREG Tester");
+    assert!(
+        !h.log[mark..]
+            .iter()
+            .any(|o| matches!(o, EngineOutput::RegistryLookup { .. }))
+    );
+}
+
+// The card is a read, but a delayed player's line is swallowed as every command's is
+// (`dispatch`'s delay safeguard): no request goes out and no card comes back.
+#[test]
+fn a_delayed_player_cannot_ask_for_the_card() {
+    let mut h = Harness::new(|_| {});
+    {
+        let s = h.engine.world.session_mut(h.id).unwrap();
+        s.state = SessionState::Playing;
+        s.character.as_mut().unwrap().delay = 3;
+    }
+    let mark = h.mark();
+    h.line("MUDREG Tester");
+    assert!(
+        !h.log[mark..]
+            .iter()
+            .any(|o| matches!(o, EngineOutput::RegistryLookup { .. })),
+        "{:?}",
+        &h.log[mark..]
+    );
+    assert!(!h.text_since(mark).contains("Name: "));
 }

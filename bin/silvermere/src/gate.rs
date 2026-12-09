@@ -89,6 +89,9 @@ pub struct GateDeps {
     pub service: Arc<Service>,
     pub db: Arc<Db>,
     pub config: LoginConfig,
+    /// Whether MajorMUD Plus is on (`game.addons` at start-up): its registry is read at
+    /// login only then, so a login without the add-on leaves the session to read on demand.
+    pub plus: bool,
     /// How long the dialogue waits for a line before closing the connection; `None` for
     /// no limit (`net.login_timeout_secs = 0`).
     pub login_timeout: Option<std::time::Duration>,
@@ -334,7 +337,7 @@ async fn login_task(
                 return;
             };
             let id = account.id;
-            match login_for(&deps.db, account).await {
+            match login_for(&deps.db, account, deps.plus).await {
                 Ok(login) => {
                     if done.send((cid, Box::new(login))).is_err() {
                         deps.service.online().release(id);
@@ -382,7 +385,7 @@ async fn rlogin_task(
         }
     };
     let id = account.id;
-    match login_for(&deps.db, account).await {
+    match login_for(&deps.db, account, deps.plus).await {
         Ok(login) => {
             if done.send((cid, Box::new(login))).is_err() {
                 deps.service.online().release(id);
@@ -551,7 +554,7 @@ async fn refuse(
 }
 
 /// The engine's view of a logged-in account, with its character and kept records.
-async fn login_for(db: &Db, account: Account) -> anyhow::Result<Login> {
+async fn login_for(db: &Db, account: Account, plus: bool) -> anyhow::Result<Login> {
     // The four reads are independent, so they run concurrently (`sanctions` follows).
     // The profile and evil points are read even with no character: `create_player`
     // restores the account's next character from them (`newchar::begin`). The
@@ -567,6 +570,13 @@ async fn login_for(db: &Db, account: Account) -> anyhow::Result<Login> {
         descriptions.get(account.id),
     )?;
     let character = character.map(|row| Box::new(row.character));
+    // the registry is read with the character only when the add-on is on; otherwise the
+    // session leaves it unloaded, so `None` is never mistaken for "no row" if it needs one
+    let registry = match character.as_deref() {
+        Some(character) if plus => db.registries().get(&character.firstname).await?,
+        _ => None,
+    };
+    let registry_loaded = plus && character.is_some();
     Ok(Login {
         account: AccountRef {
             id: account.id,
@@ -579,6 +589,8 @@ async fn login_for(db: &Db, account: Account) -> anyhow::Result<Login> {
         profile,
         evil_points,
         description,
+        registry,
+        registry_loaded,
         may_gossip: has_permission(&account, Perm::Gossip),
         may_auction: has_permission(&account, Perm::Auction),
         sysop_keys: sysop_keys(&account),
@@ -763,7 +775,7 @@ mod tests {
             .await
             .unwrap();
 
-        let login = login_for(&db, account).await.expect("login");
+        let login = login_for(&db, account, false).await.expect("login");
         assert!(login.character.is_some());
         assert_eq!(login.profile, Some(profile));
         assert_eq!(login.evil_points, Some(evil));
@@ -782,7 +794,7 @@ mod tests {
         db.profiles().put(id, &profile).await.unwrap();
         db.evil_points().put(id, &evil).await.unwrap();
 
-        let login = login_for(&db, account).await.expect("login");
+        let login = login_for(&db, account, false).await.expect("login");
         assert!(login.character.is_none());
         assert_eq!(login.profile, Some(profile));
         assert_eq!(login.evil_points, Some(evil));
@@ -794,7 +806,7 @@ mod tests {
         let db = t.db().clone();
         let account = an_account(&db, "aldric").await;
 
-        let login = login_for(&db, account).await.expect("login");
+        let login = login_for(&db, account, false).await.expect("login");
         assert!(login.profile.is_none());
         assert!(login.evil_points.is_none());
     }
@@ -838,7 +850,7 @@ mod tests {
             })
             .expect("opened");
 
-        let login = login_for(&db, account).await.expect("login");
+        let login = login_for(&db, account, false).await.expect("login");
         engine.handle(EngineInput::LoggedIn {
             id: session,
             login: Box::new(login),

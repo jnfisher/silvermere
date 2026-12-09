@@ -463,6 +463,8 @@ mod startup_keys {
         new.cleanup.at = "04:00".into();
         new.cleanup.tz = "UTC".into();
         new.buffers.monsbuf += 1;
+        new.plus.desc_copper += 1;
+        new.plus.buy_life = !new.plus.buy_life;
         new.max_top += 1;
         let kept = keep_startup_values(new, &running.game);
         let mut after = running.clone();

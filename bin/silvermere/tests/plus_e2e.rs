@@ -1,6 +1,6 @@
 //! MajorMUD Plus over a real socket (Layer 3): the `*` menu and its gate, descriptions in the
-//! line and full-screen editors, approval, the sysop tools and the description charge. The
-//! engine's own tests
+//! line and full-screen editors, approval, the sysop tools, the description charge and the
+//! character registries. The engine's own tests
 //! (`crates/silvermere-engine/tests/plus.rs`) pin the state machine; these pin the socket, the
 //! login gate and the store round trip. The add-on's long screens are placeholders here: the
 //! testkit's stock assets leave `WCCMMPLS.MSG` out.
@@ -16,7 +16,7 @@ use silvermere_db::Db;
 use silvermere_engine::{SeededRng, SystemClock};
 use silvermere_testkit::TelnetClient;
 use silvermere_types::ids::{AccountId, RoomId};
-use silvermere_types::records::{Character, Description};
+use silvermere_types::records::{Character, Description, Registry};
 
 /// Every seeded account uses this password.
 const PASSWORD: &str = "pluspass1";
@@ -68,6 +68,18 @@ async fn seed_character(
     db.close().await;
 }
 
+/// A registry row keyed by the character's first name.
+async fn seed_registry(url: &str, firstname: &str, line: &str, age: u16) {
+    let db = Db::connect_and_migrate(url).await.unwrap();
+    let mut r = Registry {
+        age,
+        ..Registry::default()
+    };
+    r.lines[0] = line.to_owned();
+    db.registries().put(firstname, &r).await.unwrap();
+    db.close().await;
+}
+
 /// A description row for `account`, approved or pending.
 async fn seed_description(url: &str, account: AccountId, text: &str, approved: bool) {
     let db = Db::connect_and_migrate(url).await.unwrap();
@@ -83,6 +95,13 @@ async fn seed_description(url: &str, account: AccountId, text: &str, approved: b
 async fn stored_description(url: &str, account: AccountId) -> Option<Description> {
     let db = Db::connect_and_migrate(url).await.unwrap();
     let found = db.descriptions().get(account).await.unwrap();
+    db.close().await;
+    found
+}
+
+async fn stored_registry(url: &str, firstname: &str) -> Option<Registry> {
+    let db = Db::connect_and_migrate(url).await.unwrap();
+    let found = db.registries().get(firstname).await.unwrap();
     db.close().await;
     found
 }
@@ -528,4 +547,223 @@ async fn description_charge_confirmation_over_socket() {
     assert_eq!(paid.text, "priced prose");
     assert!(paid.approved);
     assert_eq!(stored_record(&url, payer).await.coins.copper, 500);
+}
+
+/// The registry editor saves the card; `L` reads it by first name, refuses an account user-id,
+/// and `MUDREG` prints the same card in the realm. Stock has only the BBS-global `/mudreg`
+/// and parses in-realm `MUDREG` as speech; the in-realm command is the port's designed
+/// difference (docs/differences.md, "MajorMUD Plus").
+#[tokio::test]
+async fn registry_edits_saves_and_shows_the_card() {
+    let (_t, url) = common::seeded(&[]).await;
+    let id = seed_account(&url, "kore", Role::Player).await;
+    seed_character(&url, id, "kore", "Aldric", room(), 1_000, 0).await;
+    let r = start(&url).await;
+    let mut c = TelnetClient::connect(r.telnet_addr)
+        .await
+        .unwrap()
+        .with_naws(79, 24);
+    plus_menu(&mut c, "kore").await;
+    c.send_line("R").await.unwrap();
+    c.until(r"\[MUDREG\]:", WAIT).await.unwrap();
+    c.send_line("E").await.unwrap();
+    c.until("Current registry settings:", WAIT).await.unwrap();
+    for value in ["Highport", "."] {
+        c.send_line("1").await.unwrap();
+        c.until("Your character's birthplace: ", WAIT)
+            .await
+            .unwrap();
+        c.send_line(value).await.unwrap();
+        c.until("Choice:", WAIT).await.unwrap();
+    }
+    c.send_line("1").await.unwrap();
+    c.until("Your character's birthplace: ", WAIT)
+        .await
+        .unwrap();
+    c.send_line("Highport").await.unwrap();
+    c.until("Choice:", WAIT).await.unwrap();
+    c.send_line("11").await.unwrap();
+    c.until("Age: ", WAIT).await.unwrap();
+    c.send_line("42").await.unwrap();
+    c.until("Choice:", WAIT).await.unwrap();
+    c.send_line("X").await.unwrap();
+    c.until(r"\[MUDREG\]:", WAIT).await.unwrap();
+
+    c.send_line("L").await.unwrap();
+    c.until(&escape("Lookup which user? "), WAIT).await.unwrap();
+    c.send_line("Aldric").await.unwrap();
+    let card = c.until(&escape("Lookup which user? "), WAIT).await.unwrap();
+    assert!(card.plain.contains("Name: Aldric"), "{}", card.plain);
+    assert!(card.plain.contains("Highport"), "{}", card.plain);
+    assert!(card.plain.contains("Age: 42"), "{}", card.plain);
+    c.send_line("kore").await.unwrap();
+    let missing = c.until(&escape("Lookup which user? "), WAIT).await.unwrap();
+    assert!(
+        missing.plain.contains("User not found!"),
+        "{}",
+        missing.plain
+    );
+    c.send_line("x").await.unwrap();
+    c.until(r"\[MUDREG\]:", WAIT).await.unwrap();
+    leave_submenu(&mut c).await;
+    leave_plus(&mut c).await;
+    enter_realm(&mut c).await;
+    c.send_line("MUDREG Aldric").await.unwrap();
+    let command = c.until(PROMPT, WAIT).await.unwrap();
+    assert!(command.plain.contains("Highport"), "{}", command.plain);
+    assert!(command.plain.contains("Age: 42"), "{}", command.plain);
+    r.stop().await.unwrap();
+    let stored = stored_registry(&url, "Aldric").await.expect("the registry");
+    assert_eq!(stored.age, 42);
+    assert_eq!(stored.lines[0], "Highport");
+    assert_eq!(stored.lines[1], "");
+}
+
+/// Registry search starts at A, prints one name per tick, and a sysop `R` removes one. A
+/// non-sysop is not offered `R` and gets the ordinary refusal for it.
+#[tokio::test]
+async fn registry_search_and_remove() {
+    let (_t, url) = common::seeded(&[]).await;
+    seed_registry(&url, "Anvil", "A line", 0).await;
+    seed_registry(&url, "Bramble", "B line", 0).await;
+    seed_registry(&url, "Cinder", "C line", 0).await;
+    let admin = seed_account(&url, "admin", Role::Sysop).await;
+    seed_character(&url, admin, "admin", "Admin", room(), 1_000, 0).await;
+    let reader = seed_account(&url, "reader", Role::Player).await;
+    seed_character(&url, reader, "reader", "Reader", room(), 1_000, 0).await;
+    let r = start_with(&url, |cfg| cfg.game.sec_fast = 86_400).await;
+
+    let mut s = TelnetClient::connect(r.telnet_addr)
+        .await
+        .unwrap()
+        .with_naws(79, 24);
+    plus_menu(&mut s, "admin").await;
+    s.send_line("R").await.unwrap();
+    let menu = s.until(r"\[MUDREG\]:", WAIT).await.unwrap();
+    assert!(
+        menu.plain.contains("Remove a Registry entry"),
+        "{}",
+        menu.plain
+    );
+    s.send_line("S").await.unwrap();
+    s.until(&escape("Start listing at what letter (enter='a'):"), WAIT)
+        .await
+        .unwrap();
+    s.send_line("").await.unwrap();
+    // the listing is one burst, as the plus-registry-stop-early capture shows
+    let found = s.until("3 registry entries found.", WAIT).await.unwrap();
+    assert!(
+        found.plain.contains("Press <enter> to stop the listing."),
+        "{}",
+        found.plain
+    );
+    assert!(found.plain.contains("Anvil"), "{}", found.plain);
+    assert!(found.plain.contains("Bramble"), "{}", found.plain);
+    assert!(found.plain.contains("Cinder"), "{}", found.plain);
+
+    s.send_line("R").await.unwrap();
+    s.until(&escape("Remove which user? "), WAIT).await.unwrap();
+    s.send_line("Bramble").await.unwrap();
+    let removed = s.until(r"\[MUDREG\]:", WAIT).await.unwrap();
+    assert!(
+        removed
+            .plain
+            .contains("Removed custom registry for Bramble"),
+        "{}",
+        removed.plain
+    );
+
+    s.send_line("S").await.unwrap();
+    s.until(&escape("Start listing at what letter (enter='a'):"), WAIT)
+        .await
+        .unwrap();
+    s.send_line("").await.unwrap();
+    let names = s.until("2 registry entries found.", WAIT).await.unwrap();
+    assert!(!names.plain.contains("Bramble"), "{}", names.plain);
+    assert!(names.plain.contains("Cinder"), "{}", names.plain);
+
+    let mut p = TelnetClient::connect(r.telnet_addr)
+        .await
+        .unwrap()
+        .with_naws(79, 24);
+    plus_menu(&mut p, "reader").await;
+    p.send_line("R").await.unwrap();
+    let plain_menu = p.until(r"\[MUDREG\]:", WAIT).await.unwrap();
+    assert!(
+        !plain_menu.plain.contains("Remove a Registry entry"),
+        "{}",
+        plain_menu.plain
+    );
+    p.send_line("R").await.unwrap();
+    let refused = p.until(r"\[MUDREG\]:", WAIT).await.unwrap();
+    assert!(
+        refused.plain.contains("Invalid Entry!"),
+        "{}",
+        refused.plain
+    );
+    r.stop().await.unwrap();
+    assert!(stored_registry(&url, "Bramble").await.is_none());
+    assert!(stored_registry(&url, "Anvil").await.is_some());
+}
+
+/// An approved description and a saved registry are read by the login gate; a pending one
+/// stays hidden. Both survive a stop and start on the same database.
+#[tokio::test]
+async fn plus_records_survive_a_restart() {
+    const APPROVED: &str = "Approved PLUS prose.";
+    const PENDING: &str = "Pending PLUS prose.";
+    let (_t, url) = common::seeded(&[]).await;
+    let aster = seed_account(&url, "aster", Role::Player).await;
+    seed_character(&url, aster, "aster", "Aster", room(), 1_000, 0).await;
+    seed_description(&url, aster, APPROVED, true).await;
+    seed_registry(&url, "Aster", "Born in Highport", 42).await;
+    let pending = seed_account(&url, "pending", Role::Player).await;
+    seed_character(&url, pending, "pending", "Pending", room(), 1_000, 0).await;
+    seed_description(&url, pending, PENDING, false).await;
+
+    for pass in 0..2 {
+        let r = start(&url).await;
+        let mut a = TelnetClient::connect(r.telnet_addr)
+            .await
+            .unwrap()
+            .with_naws(79, 24);
+        login_to_menu(&mut a, "aster", PASSWORD).await;
+        enter_realm(&mut a).await;
+        a.send_line("LOOK Aster").await.unwrap();
+        let own = a.until(PROMPT, WAIT).await.unwrap();
+        assert!(own.plain.contains(APPROVED), "pass {pass}: {}", own.plain);
+        a.send_line("MUDREG Aster").await.unwrap();
+        let card = a.until(PROMPT, WAIT).await.unwrap();
+        assert!(
+            card.plain.contains("Born in Highport"),
+            "pass {pass}: {}",
+            card.plain
+        );
+        assert!(
+            card.plain.contains("Age: 42"),
+            "pass {pass}: {}",
+            card.plain
+        );
+
+        let mut p = TelnetClient::connect(r.telnet_addr)
+            .await
+            .unwrap()
+            .with_naws(79, 24);
+        login_to_menu(&mut p, "pending", PASSWORD).await;
+        enter_realm(&mut p).await;
+        p.send_line("LOOK Pending").await.unwrap();
+        let hidden = p.until(PROMPT, WAIT).await.unwrap();
+        assert!(
+            !hidden.plain.contains(PENDING),
+            "pass {pass}: {}",
+            hidden.plain
+        );
+        r.stop().await.unwrap();
+    }
+    let approved = stored_description(&url, aster).await.expect("approved");
+    assert!(approved.approved);
+    assert_eq!(approved.text, APPROVED);
+    let pending = stored_description(&url, pending).await.expect("pending");
+    assert!(!pending.approved);
+    assert_eq!(pending.text, PENDING);
 }

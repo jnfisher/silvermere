@@ -1,0 +1,120 @@
+{
+ "scenario": "plus-registry-sysop-remove",
+ "port": null,
+ "naws": null,
+ "description": "the sysop registry remove path",
+ "character": {
+  "user": "sysop",
+  "name": null,
+  "race": null,
+  "class": null,
+  "level": null,
+  "start": null
+ },
+ "behaviours": [
+  "the sysop registry menu has `[R] . Remove a Registry entry`",
+  "`R` asks `Remove which user?`",
+  "an existing name answers `Removed custom registry for Test`",
+  "the card still prints after removal, with the empty labels omitted and Age 17",
+  "a missing name answers `Removed custom registry for Nobody`"
+ ],
+ "mask": [],
+ "notes": [
+  "MBBS v10 R34 board, MajorMUD 1.11p-WG3NT, MajorMUD Plus 1.0e-WG3NT (Feb 17 2005 11:12:51)",
+  "board options in force: DESCCHRG 0, DESCCOPP 0, BUYLIFE 0, COPPLIFE 0, DESCLEN 10, NEEDAPPR NO",
+  "board WCCMMPLS.MSG sha256 e4014146; the stock package copy is 7b722b64; the board copy was loaded",
+  "the BBS login and TOP menu are stripped; the capture starts at the MajorMUD banner",
+  "source recording: MBBS v10 R34 board, a6.raw"
+ ],
+ "steps": [
+  {
+   "op": "connect",
+   "until": "\\[MAJORMUD\\]:",
+   "note": "the MUD banner and menu; the BBS login and TOP menu are stripped",
+   "result": {
+    "offset": 0,
+    "waited": 0.0,
+    "matched": true
+   }
+  },
+  {
+   "send": "*",
+   "result": {
+    "offset": 656,
+    "sent": "*"
+   }
+  },
+  {
+   "send": "R",
+   "result": {
+    "offset": 1166,
+    "sent": "R"
+   }
+  },
+  {
+   "send": "R",
+   "result": {
+    "offset": 1640,
+    "sent": "R"
+   }
+  },
+  {
+   "send": "Test",
+   "result": {
+    "offset": 1680,
+    "sent": "Test"
+   }
+  },
+  {
+   "send": "L",
+   "result": {
+    "offset": 1745,
+    "sent": "L"
+   }
+  },
+  {
+   "send": "Test",
+   "result": {
+    "offset": 1785,
+    "sent": "Test"
+   }
+  },
+  {
+   "send": "X",
+   "result": {
+    "offset": 2220,
+    "sent": "X"
+   }
+  },
+  {
+   "send": "R",
+   "result": {
+    "offset": 2681,
+    "sent": "R"
+   }
+  },
+  {
+   "send": "Nobody",
+   "result": {
+    "offset": 2721,
+    "sent": "Nobody"
+   }
+  },
+  {
+   "send": "X",
+   "result": {
+    "offset": 2790,
+    "sent": "X"
+   }
+  },
+  {
+   "send": "X",
+   "result": {
+    "offset": 3287,
+    "sent": "X"
+   }
+  }
+ ],
+ "captured": "2026-12-08",
+ "dll_sha256": "not-applicable-mbbs-v10"
+}

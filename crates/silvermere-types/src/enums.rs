@@ -1980,6 +1980,20 @@ pub enum PlusStep {
     SysopApprove,
     /// The sysop's listing of unapproved descriptions.
     SysopList,
+    /// The character-registry menu.
+    RegistryMenu,
+    /// The registry lookup prompt.
+    RegistryLookup,
+    /// The registry field editor.
+    RegistryEdit,
+    /// The text of one registry field.
+    RegistryField,
+    /// The registry search's starting letter.
+    RegistrySearch,
+    /// A registry listing is running.
+    RegistryListing,
+    /// The sysop asks whose registry to remove.
+    RegistryRemove,
 }
 
 impl PlusStep {
@@ -1996,6 +2010,13 @@ impl PlusStep {
             Self::SysopDelete => 8,
             Self::SysopApprove => 9,
             Self::SysopList => 10,
+            Self::RegistryMenu => 11,
+            Self::RegistryLookup => 12,
+            Self::RegistryEdit => 13,
+            Self::RegistryField => 14,
+            Self::RegistrySearch => 15,
+            Self::RegistryListing => 16,
+            Self::RegistryRemove => 17,
         }
     }
 
@@ -2012,6 +2033,13 @@ impl PlusStep {
             Self::SysopDelete => "plus_sysop_delete",
             Self::SysopApprove => "plus_sysop_approve",
             Self::SysopList => "plus_sysop_list",
+            Self::RegistryMenu => "plus_registry_menu",
+            Self::RegistryLookup => "plus_registry_lookup",
+            Self::RegistryEdit => "plus_registry_edit",
+            Self::RegistryField => "plus_registry_field",
+            Self::RegistrySearch => "plus_registry_search",
+            Self::RegistryListing => "plus_registry_listing",
+            Self::RegistryRemove => "plus_registry_remove",
         }
     }
 }

@@ -3902,6 +3902,11 @@ refuses_offer_plain
   palette 1: \x1b[79D\x1b[KBob refuses your offer.\r\n
   palette 2: \x1b[79D\x1b[KBob refuses your offer.\r\n
   palette 3: \x1b[79D\x1b[KBob refuses your offer.\r\n
+registry_card
+  palette 0: \x1b[0m\x1b[2J\r\n\r\n        \x1b[32mName: \x1b[36mNester TheDupe\r\n        \x1b[32mRace: \x1b[36mHuman              \x1b[32mTitle: \x1b[36mthe Bold\r\n         \x1b[32mSex: \x1b[36mMale                \x1b[32mAge: \x1b[36m17\r\n\r\n \x1b[32mHair Colour: \x1b[36mbrown         \x1b[32mReputation: \x1b[36mNeutral\r\n \x1b[32mHair Length: \x1b[36mshort               \x1b[32mGang: \x1b[36mOld Guard\r\n  \x1b[32mEye Colour: \x1b[36mhazel\r\n\r\n
+  palette 1: \x1b[0m\x1b[2J\r\n\r\n        \x1b[32mName: \x1b[36mNester TheDupe\r\n        \x1b[32mRace: \x1b[36mHuman              \x1b[32mTitle: \x1b[36mthe Bold\r\n         \x1b[32mSex: \x1b[36mMale                \x1b[32mAge: \x1b[36m17\r\n\r\n \x1b[32mHair Colour: \x1b[36mbrown         \x1b[32mReputation: \x1b[36mNeutral\r\n \x1b[32mHair Length: \x1b[36mshort               \x1b[32mGang: \x1b[36mOld Guard\r\n  \x1b[32mEye Colour: \x1b[36mhazel\r\n\r\n
+  palette 2: \x1b[0m\x1b[2J\r\n\r\n        \x1b[32mName: \x1b[36mNester TheDupe\r\n        \x1b[32mRace: \x1b[36mHuman              \x1b[32mTitle: \x1b[36mthe Bold\r\n         \x1b[32mSex: \x1b[36mMale                \x1b[32mAge: \x1b[36m17\r\n\r\n \x1b[32mHair Colour: \x1b[36mbrown         \x1b[32mReputation: \x1b[36mNeutral\r\n \x1b[32mHair Length: \x1b[36mshort               \x1b[32mGang: \x1b[36mOld Guard\r\n  \x1b[32mEye Colour: \x1b[36mhazel\r\n\r\n
+  palette 3: \x1b[0m\x1b[2J\r\n\r\n        \x1b[32mName: \x1b[36mNester TheDupe\r\n        \x1b[32mRace: \x1b[36mHuman              \x1b[32mTitle: \x1b[36mthe Bold\r\n         \x1b[32mSex: \x1b[36mMale                \x1b[32mAge: \x1b[36m17\r\n\r\n \x1b[32mHair Colour: \x1b[36mbrown         \x1b[32mReputation: \x1b[36mNeutral\r\n \x1b[32mHair Length: \x1b[36mshort               \x1b[32mGang: \x1b[36mOld Guard\r\n  \x1b[32mEye Colour: \x1b[36mhazel\r\n\r\n
 remove_syntax
   palette 0: \x1b[1;31;40mSyntax: REMOVE {item name}\r\n
   palette 1: \x1b[1;31;40mSyntax: REMOVE {item name}\r\n

@@ -190,10 +190,10 @@ impl StatEditor {
     /// Field 0: the given name.
     fn given_name_field(&mut self, answer: &str) -> Verdict {
         if answer.is_empty() {
-            return Verdict::Reject(Msg::NameInvalidField);
+            return Verdict::reject(Msg::NameInvalidField);
         }
         if answer.chars().count() > 10 {
-            return Verdict::Reject(Msg::GivenNameTooLong);
+            return Verdict::reject(Msg::GivenNameTooLong);
         }
         // white space taken out, letters only, capitalised
         let trimmed: String = answer
@@ -202,10 +202,10 @@ impl StatEditor {
             .collect();
         let trimmed = trimmed.as_str();
         if !trimmed.chars().all(|c| c.is_ascii_alphabetic()) {
-            return Verdict::Reject(Msg::NameNotAlpha);
+            return Verdict::reject(Msg::NameNotAlpha);
         }
         if trimmed.is_empty() {
-            return Verdict::Reject(Msg::NameInvalidField);
+            return Verdict::reject(Msg::NameInvalidField);
         }
         self.given_name = capitalise(trimmed);
         Verdict::Accept
@@ -219,7 +219,7 @@ impl StatEditor {
                 self.family_name.clear();
                 return Verdict::ShowCp;
             }
-            return Verdict::Reject(Msg::LastNameRequired);
+            return Verdict::reject(Msg::LastNameRequired);
         }
         let trimmed: String = answer
             .chars()
@@ -227,10 +227,10 @@ impl StatEditor {
             .collect();
         let trimmed = trimmed.as_str();
         if trimmed.chars().count() > 18 {
-            return Verdict::Reject(Msg::FamilyNameTooLong);
+            return Verdict::reject(Msg::FamilyNameTooLong);
         }
         if !trimmed.chars().all(|c| c.is_ascii_alphabetic()) {
-            return Verdict::Reject(Msg::NameNotAlpha);
+            return Verdict::reject(Msg::NameNotAlpha);
         }
         self.family_name = capitalise(trimmed);
         Verdict::ShowCp
@@ -247,19 +247,19 @@ impl StatEditor {
         used -= cp_cost(self.min[i], self.values[i]);
         used += cp_cost(self.min[i], value);
         if self.floor[i] > value {
-            return Verdict::Reject(Msg::StatTooLow {
+            return Verdict::reject(Msg::StatTooLow {
                 stat: stat.name().to_string(),
                 n: self.floor[i],
             });
         }
         if self.max[i] < value {
-            return Verdict::Reject(Msg::StatTooHigh {
+            return Verdict::reject(Msg::StatTooHigh {
                 stat: stat.name().to_string(),
                 n: self.max[i],
             });
         }
         if u32::from(self.totalcp) < used {
-            return Verdict::Reject(Msg::StatTooMuch {
+            return Verdict::reject(Msg::StatTooMuch {
                 stat: stat.name().to_string(),
             });
         }
@@ -279,11 +279,17 @@ pub fn raise_cost(min: u16, from: u16, to: u16) -> u32 {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Verdict {
     /// Refused, with the message shown.
-    Reject(Msg),
+    Reject(Box<Msg>),
     /// Accepted, the CP display is redrawn.
     ShowCp,
     /// Accepted.
     Accept,
+}
+
+impl Verdict {
+    fn reject(msg: Msg) -> Self {
+        Self::Reject(Box::new(msg))
+    }
 }
 
 #[cfg(test)]
@@ -355,20 +361,20 @@ mod tests {
         let s = Field::Stat(Stat::Strength);
         assert_eq!(
             e.verify_field(s, "54"),
-            Verdict::Reject(strength("low", 55))
+            Verdict::reject(strength("low", 55))
         );
         assert_eq!(
             e.verify_field(s, "121"),
-            Verdict::Reject(strength("high", 120))
+            Verdict::reject(strength("high", 120))
         );
         // atol into an unsigned: a negative number is above the maximum
         assert_eq!(
             e.verify_field(s, "-3"),
-            Verdict::Reject(strength("high", 120))
+            Verdict::reject(strength("high", 120))
         );
         assert_eq!(
             e.verify_field(s, "120"),
-            Verdict::Reject(Msg::StatTooMuch {
+            Verdict::reject(Msg::StatTooMuch {
                 stat: "Strength".into()
             })
         );
@@ -384,7 +390,7 @@ mod tests {
         let mut e = editor();
         assert_eq!(
             e.verify_field(Field::FamilyName, ""),
-            Verdict::Reject(Msg::LastNameRequired)
+            Verdict::reject(Msg::LastNameRequired)
         );
         e.blanklast = true;
         assert_eq!(e.verify_field(Field::FamilyName, ""), Verdict::ShowCp);
@@ -402,15 +408,15 @@ mod tests {
         let g = Field::GivenName;
         assert_eq!(
             e.verify_field(g, "Bartholomew"),
-            Verdict::Reject(Msg::GivenNameTooLong)
+            Verdict::reject(Msg::GivenNameTooLong)
         );
         assert_eq!(
             e.verify_field(g, "k4simir"),
-            Verdict::Reject(Msg::NameNotAlpha)
+            Verdict::reject(Msg::NameNotAlpha)
         );
         assert_eq!(
             e.verify_field(g, ""),
-            Verdict::Reject(Msg::NameInvalidField)
+            Verdict::reject(Msg::NameInvalidField)
         );
         assert_eq!(e.verify_field(g, "kasimir"), Verdict::Accept);
         assert_eq!(e.given_name, "Kasimir");
