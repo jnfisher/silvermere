@@ -3467,11 +3467,6 @@ player_left_realm
   palette 1: \x1b[79D\x1b[KBob just left the Realm.\r\n
   palette 2: \x1b[79D\x1b[KBob just left the Realm.\r\n
   palette 3: \x1b[79D\x1b[KBob just left the Realm.\r\n
-plus_about_desc
-  palette 0: \r\n(MajorMUD Plus text is not installed: run `silvermere import --plus PATH`.)\r\n
-  palette 1: \r\n(MajorMUD Plus text is not installed: run `silvermere import --plus PATH`.)\r\n
-  palette 2: \r\n(MajorMUD Plus text is not installed: run `silvermere import --plus PATH`.)\r\n
-  palette 3: \r\n(MajorMUD Plus text is not installed: run `silvermere import --plus PATH`.)\r\n
 plus_approve_desc_prompt
   palette 0: Approve which user\'s description? 
   palette 1: Approve which user\'s description? 
@@ -3482,11 +3477,6 @@ plus_approve_desc_reprompt
   palette 1:  which user\'s description? 
   palette 2:  which user\'s description? 
   palette 3:  which user\'s description? 
-plus_char_desc
-  palette 0: \r\n(MajorMUD Plus text is not installed: run `silvermere import --plus PATH`.)\r\n\r\nA tall traveller in a worn cloak.\r\n
-  palette 1: \r\n(MajorMUD Plus text is not installed: run `silvermere import --plus PATH`.)\r\n\r\nA tall traveller in a worn cloak.\r\n
-  palette 2: \r\n(MajorMUD Plus text is not installed: run `silvermere import --plus PATH`.)\r\n\r\nA tall traveller in a worn cloak.\r\n
-  palette 3: \r\n(MajorMUD Plus text is not installed: run `silvermere import --plus PATH`.)\r\n\r\nA tall traveller in a worn cloak.\r\n
 plus_delete_desc_prompt
   palette 0: Delete which user\'s description? 
   palette 1: Delete which user\'s description? 
@@ -3527,11 +3517,11 @@ plus_done
   palette 1: Done.\r\n
   palette 2: Done.\r\n
   palette 3: Done.\r\n
-plus_info
-  palette 0: \r\n(MajorMUD Plus text is not installed: run `silvermere import --plus PATH`.)\r\n
-  palette 1: \r\n(MajorMUD Plus text is not installed: run `silvermere import --plus PATH`.)\r\n
-  palette 2: \r\n(MajorMUD Plus text is not installed: run `silvermere import --plus PATH`.)\r\n
-  palette 3: \r\n(MajorMUD Plus text is not installed: run `silvermere import --plus PATH`.)\r\n
+plus_editor_line_help
+  palette 0: \x1b[0m\r\nEnter up to 6 lines of up to 80 characters. A line with just . or X saves; Q quits without saving.\r\n
+  palette 1: \x1b[0m\r\nEnter up to 6 lines of up to 80 characters. A line with just . or X saves; Q quits without saving.\r\n
+  palette 2: \x1b[0m\r\nEnter up to 6 lines of up to 80 characters. A line with just . or X saves; Q quits without saving.\r\n
+  palette 3: \x1b[0m\r\nEnter up to 6 lines of up to 80 characters. A line with just . or X saves; Q quits without saving.\r\n
 plus_invalid_entry
   palette 0: \x1b[0m\r\nInvalid Entry!\r\n
   palette 1: \x1b[0m\r\nInvalid Entry!\r\n
@@ -3567,11 +3557,6 @@ plus_list_stop
   palette 1: Press <enter> to stop the listing.\r\n
   palette 2: Press <enter> to stop the listing.\r\n
   palette 3: Press <enter> to stop the listing.\r\n
-plus_main_menu
-  palette 0: \r\n(MajorMUD Plus text is not installed: run `silvermere import --plus PATH`.)\r\n\r\n1.0e-WG3NT (Feb 17 2005 11:12:51)\r\n
-  palette 1: \r\n(MajorMUD Plus text is not installed: run `silvermere import --plus PATH`.)\r\n\r\n1.0e-WG3NT (Feb 17 2005 11:12:51)\r\n
-  palette 2: \r\n(MajorMUD Plus text is not installed: run `silvermere import --plus PATH`.)\r\n\r\n1.0e-WG3NT (Feb 17 2005 11:12:51)\r\n
-  palette 3: \r\n(MajorMUD Plus text is not installed: run `silvermere import --plus PATH`.)\r\n\r\n1.0e-WG3NT (Feb 17 2005 11:12:51)\r\n
 plus_no_desc_for_user
   palette 0: No description found for that user.\r\n
   palette 1: No description found for that user.\r\n
@@ -3637,11 +3622,6 @@ plus_registry_lookup_prompt
   palette 1: \x1b[0m\r\nLookup which user? 
   palette 2: \x1b[0m\r\nLookup which user? 
   palette 3: \x1b[0m\r\nLookup which user? 
-plus_registry_menu
-  palette 0: \r\n(MajorMUD Plus text is not installed: run `silvermere import --plus PATH`.)\r\n
-  palette 1: \r\n(MajorMUD Plus text is not installed: run `silvermere import --plus PATH`.)\r\n
-  palette 2: \r\n(MajorMUD Plus text is not installed: run `silvermere import --plus PATH`.)\r\n
-  palette 3: \r\n(MajorMUD Plus text is not installed: run `silvermere import --plus PATH`.)\r\n
 plus_registry_prompt
   palette 0: \x1b[0m\r\n\x1b[1;30m[\x1b[0mMUDREG\x1b[1;30m]\x1b[0m:
   palette 1: \x1b[0m\r\n\x1b[1;30m[\x1b[0mMUDREG\x1b[1;30m]\x1b[0m:
@@ -3662,11 +3642,6 @@ plus_removed_registry
   palette 1: Removed custom registry for Nester\r\n
   palette 2: Removed custom registry for Nester\r\n
   palette 3: Removed custom registry for Nester\r\n
-plus_sysop_menu
-  palette 0: \r\n(MajorMUD Plus text is not installed: run `silvermere import --plus PATH`.)\r\n
-  palette 1: \r\n(MajorMUD Plus text is not installed: run `silvermere import --plus PATH`.)\r\n
-  palette 2: \r\n(MajorMUD Plus text is not installed: run `silvermere import --plus PATH`.)\r\n
-  palette 3: \r\n(MajorMUD Plus text is not installed: run `silvermere import --plus PATH`.)\r\n
 plus_user_not_found
   palette 0: User not found!\r\n
   palette 1: User not found!\r\n

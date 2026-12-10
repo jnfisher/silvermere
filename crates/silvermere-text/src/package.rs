@@ -4,8 +4,9 @@
 //! two character-creation forms (`EDITCHA1`, `EDTCHAN2` of `WCCTEXT.MSG`), the long
 //! catalogue screens of [`MOVED_KEYS`] and MajorMUD Plus's long screens ([`PLUS_MOVED_KEYS`])
 //! are not compiled in: the import copies the three message files into `<data_dir>/assets/`
-//! and takes the screens out of `WCCMMUD.DLL` into [`DLL_TEXT_FILE`]; `import --plus` copies
-//! the add-on's `WCCMMPLS.MSG` there too. [`PackageText::load`] parses them, [`install`] makes
+//! and takes the screens out of `WCCMMUD.DLL` into [`DLL_TEXT_FILE`]; the add-on's
+//! `WCCMMPLS.MSG` is copied there too (a start-up adds it from the cached package when it is
+//! missing, and `import --plus` replaces it). [`PackageText::load`] parses them, [`install`] makes
 //! them the process's text, and the HELP command, the full-screen form and [`crate::render`]
 //! read them through [`installed`]. Until they are installed, the moved catalogue entries
 //! render their catalogue text, [`NOT_INSTALLED`] or [`PLUS_NOT_INSTALLED`], and HELP prints
@@ -42,9 +43,9 @@ pub const PLUS_TEXT_FILE: &str = "WCCMMPLS.MSG";
 pub const NOT_INSTALLED: &str = "\r(This text is not installed: run `silvermere import`.)\r";
 
 /// What a Plus screen prints until the add-on's message file is installed. It is separate
-/// from [`NOT_INSTALLED`]: the add-on's text comes with its own import option.
+/// from [`NOT_INSTALLED`] so a broken Plus file is told apart from the game's own text.
 pub const PLUS_NOT_INSTALLED: &str =
-    "\r(MajorMUD Plus text is not installed: run `silvermere import --plus PATH`.)\r";
+    "\r(MajorMUD Plus text is not installed: run `silvermere import`.)\r";
 
 /// The catalogue entries whose text comes from the package: the DLL's screens, then
 /// `goodtext` (`WCCTEXT.MSG`). Their keys and arguments stay in `catalogue.toml`.

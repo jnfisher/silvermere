@@ -5162,27 +5162,27 @@ note = "silvermere's own. A jail lifted by the sysop or over; the player is move
 # The copper-only price lines replace the stock credit and membership-day clauses.
 
 [messages.plus_main_menu]
-text = "\r(MajorMUD Plus text is not installed: run `silvermere import --plus PATH`.)\r\r{version}\r"
+text = "\r(MajorMUD Plus text is not installed: run `silvermere import`.)\r\r{version}\r"
 args = { version = "String" }
 example = { version = "1.0e-WG3NT (Feb 17 2005 11:12:51)" }
 note = "The Plus main menu; the installed screen takes the version."
 
 [messages.plus_char_desc]
-text = "\r(MajorMUD Plus text is not installed: run `silvermere import --plus PATH`.)\r\r{description}\r"
+text = "\r(MajorMUD Plus text is not installed: run `silvermere import`.)\r\r{description}\r"
 args = { description = "String" }
 example = { description = "A tall traveller in a worn cloak." }
 note = "The character-description menu; the installed screen takes the description or `<None>`."
 
 [messages.plus_about_desc]
-text = "\r(MajorMUD Plus text is not installed: run `silvermere import --plus PATH`.)\r"
+text = "\r(MajorMUD Plus text is not installed: run `silvermere import`.)\r"
 note = "About Character Descriptions."
 
 [messages.plus_sysop_menu]
-text = "\r(MajorMUD Plus text is not installed: run `silvermere import --plus PATH`.)\r"
+text = "\r(MajorMUD Plus text is not installed: run `silvermere import`.)\r"
 note = "The sysop's description menu."
 
 [messages.plus_registry_menu]
-text = "\r(MajorMUD Plus text is not installed: run `silvermere import --plus PATH`.)\r"
+text = "\r(MajorMUD Plus text is not installed: run `silvermere import`.)\r"
 note = "The character-registry menu."
 
 [messages.registry_card]
@@ -5192,7 +5192,7 @@ example = { first = "Nester", last = "TheDupe", race = "Human", title = "the Bol
 note = "The shipped registry card, with the five fixed-width fields already padded or cut to 15 columns by the caller."
 
 [messages.plus_info]
-text = "\r(MajorMUD Plus text is not installed: run `silvermere import --plus PATH`.)\r"
+text = "\r(MajorMUD Plus text is not installed: run `silvermere import`.)\r"
 note = "The add-on's information screen. The installed text has its copyright line dropped."
 
 [messages.plus_not_approved]
@@ -5315,6 +5315,12 @@ text = "\u001B[0mThis will cost you \u001B[1;33m{copper} \u001B[0mcopper.\r\r\u0
 args = { copper = "i64" }
 example = { copper = "10000" }
 note = "The stock line names credits, copper and membership days; silvermere prints its copper clause."
+
+[messages.plus_editor_line_help]
+text = "\u001B[0m\rEnter up to {lines} lines of up to 80 characters. A line with just . or X saves; Q quits without saving.\r"
+args = { lines = "i64" }
+example = { lines = "6" }
+note = "silvermere's own: the line-by-line fallback editor has no stock counterpart, so it says how to use it."
 
 [messages.plus_desc_bad_characters]
 text = "\u001B[0m\rYour description contains characters the game cannot show; please use the game's characters.\r"

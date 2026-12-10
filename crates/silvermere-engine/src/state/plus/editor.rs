@@ -209,7 +209,11 @@ pub fn open(world: &mut World, id: SessionId, text: &str, full_screen: bool) {
             }
             s.output.push_raw(out);
         }
-        s.output.push_raw(b"\r\n:".to_vec());
+        // the fallback has no key bar, so it says how to finish
+        s.output.push(silvermere_text::Msg::PlusEditorLineHelp {
+            lines: i64::try_from(desclen.clamp(1, 10)).unwrap_or(10),
+        });
+        s.output.push_raw(b":".to_vec());
         s.desc_editor = Some(editor);
         s.state = SessionState::Plus(PlusStep::DescriptionEditor);
         world
@@ -273,6 +277,12 @@ pub fn on_line(world: &mut World, input: Input<'_>) -> Outcome {
         return Outcome::Continue;
     }
     if command.eq_ignore_ascii_case("X") || command == "." {
+        // the lines typed are the new description: the old text's rows below them, which
+        // this editor printed but never showed as part of the edit, go
+        let row = editor.row;
+        for line in &mut editor.lines[row..] {
+            line.clear();
+        }
         close(world, id, true);
         return Outcome::Continue;
     }

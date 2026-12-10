@@ -1,9 +1,6 @@
-//! MajorMUD Plus's long screens over a socket: the add-on's `WCCMMPLS.MSG` supplies the
-//! menu, description, about, sysop, registry and information screens. The default run, which
-//! is the one CI runs, uses the synthetic fixture under `fixtures/plus/`. Set
-//! `SILVERMERE_PLUS_MSG` to a licensed `WCCMMPLS.MSG` to run the stock assertions as a local
-//! check instead; the licensed file cannot be committed, so CI does not run that branch. The
-//! v10 recording of stock Plus (`tests/captures/plus-v10/`) is the oracle for their layout
+//! MajorMUD Plus's long screens over a socket: the add-on's `WCCMMPLS.MSG`, from the stock
+//! package the testkit unpacks (as the import and the start-up install it), supplies the
+//! menu, description, about, sysop, registry and information screens. The v10 recording of stock Plus (`tests/captures/plus-v10/`) is the oracle for their layout
 //! and wording.
 
 mod common;
@@ -35,7 +32,7 @@ impl Drop for TempData {
     }
 }
 
-/// A temp `<data_dir>/assets`: the stock assets plus the synthetic or licensed Plus file.
+/// A temp `<data_dir>/assets`: the stock assets, the Plus file among them.
 fn assets_dir() -> TempData {
     // the sequence keeps two tests in this binary from sharing (and deleting) one directory
     static SEQ: AtomicU32 = AtomicU32::new(0);
@@ -50,11 +47,10 @@ fn assets_dir() -> TempData {
             fs::copy(entry.path(), assets.join(entry.file_name())).unwrap();
         }
     }
-    let plus = match std::env::var_os("SILVERMERE_PLUS_MSG") {
-        Some(path) => fs::read(path).expect("SILVERMERE_PLUS_MSG"),
-        None => include_bytes!("fixtures/plus/WCCMMPLS.MSG").to_vec(),
-    };
-    fs::write(assets.join("WCCMMPLS.MSG"), plus).unwrap();
+    assert!(
+        assets.join("WCCMMPLS.MSG").is_file(),
+        "the stock assets carry the add-on's text"
+    );
     TempData(dir)
 }
 
@@ -90,7 +86,6 @@ async fn the_installed_plus_screens_are_rendered() {
         .await
         .expect("starts");
 
-    let licensed = std::env::var_os("SILVERMERE_PLUS_MSG").is_some();
     let mut c = TelnetClient::connect(r.telnet_addr)
         .await
         .unwrap()
@@ -110,26 +105,18 @@ async fn the_installed_plus_screens_are_rendered() {
         "{}",
         menu.plain
     );
-    if licensed {
-        assert!(menu.plain.contains("P l u s"), "{}", menu.plain);
-        assert!(menu.plain.contains("1.0e-WG3NT"), "{}", menu.plain);
-        assert!(
-            menu.plain.contains("Character Descriptions"),
-            "{}",
-            menu.plain
-        );
-        assert!(
-            menu.plain.contains("Character Registries"),
-            "{}",
-            menu.plain
-        );
-    } else {
-        assert!(
-            menu.plain.contains("Synthetic Plus Main Menu"),
-            "{}",
-            menu.plain
-        );
-    }
+    assert!(menu.plain.contains("P l u s"), "{}", menu.plain);
+    assert!(menu.plain.contains("1.0e-WG3NT"), "{}", menu.plain);
+    assert!(
+        menu.plain.contains("Character Descriptions"),
+        "{}",
+        menu.plain
+    );
+    assert!(
+        menu.plain.contains("Character Registries"),
+        "{}",
+        menu.plain
+    );
 
     c.send_line("I").await.unwrap();
     let info = c.until(r"\[MUDENT\]:", WAIT).await.unwrap();
@@ -139,26 +126,11 @@ async fn the_installed_plus_screens_are_rendered() {
         info.plain
     );
     assert!(!info.plain.contains("Copyright"), "{}", info.plain);
-    if licensed {
-        assert!(
-            info.plain.contains("MajorMUD Plus Entertainment Edition"),
-            "{}",
-            info.plain
-        );
-    }
-    if !licensed {
-        assert!(
-            info.plain.contains("Synthetic Plus Information"),
-            "{}",
-            info.plain
-        );
-        // the copyright line goes; the rest of the screen must stay
-        assert!(
-            info.plain.contains("After the copyright line."),
-            "{}",
-            info.plain
-        );
-    }
+    assert!(
+        info.plain.contains("MajorMUD Plus Entertainment Edition"),
+        "{}",
+        info.plain
+    );
 
     c.send_line("D").await.unwrap();
     let description = c.until(r"\[MUDENT\]:", WAIT).await.unwrap();
@@ -167,19 +139,11 @@ async fn the_installed_plus_screens_are_rendered() {
         "{}",
         description.plain
     );
-    if licensed {
-        assert!(
-            description.plain.contains("Current Description"),
-            "{}",
-            description.plain
-        );
-    } else {
-        assert!(
-            description.plain.contains("Random Character Descriptions"),
-            "{}",
-            description.plain
-        );
-    }
+    assert!(
+        description.plain.contains("Current Description"),
+        "{}",
+        description.plain
+    );
     c.send_line("A").await.unwrap();
     let about = c.until(r"\[MUDENT\]:", WAIT).await.unwrap();
     assert!(
@@ -187,21 +151,13 @@ async fn the_installed_plus_screens_are_rendered() {
         "{}",
         about.plain
     );
-    if licensed {
-        assert!(
-            about
-                .plain
-                .contains("Character Descriptions are user definable"),
-            "{}",
-            about.plain
-        );
-    } else {
-        assert!(
-            about.plain.contains("About Silvermere Plus"),
-            "{}",
-            about.plain
-        );
-    }
+    assert!(
+        about
+            .plain
+            .contains("Character Descriptions are user definable"),
+        "{}",
+        about.plain
+    );
     c.send_line("X").await.unwrap();
     c.until(r"\[MUDENT\]:", WAIT).await.unwrap();
 
@@ -212,24 +168,16 @@ async fn the_installed_plus_screens_are_rendered() {
         "{}",
         registry.plain
     );
-    if licensed {
-        assert!(
-            registry.plain.contains("MajorMUD Registry"),
-            "{}",
-            registry.plain
-        );
-        assert!(
-            registry.plain.contains("Create/Edit your Registry entry"),
-            "{}",
-            registry.plain
-        );
-    } else {
-        assert!(
-            registry.plain.contains("Synthetic Character Registry"),
-            "{}",
-            registry.plain
-        );
-    }
+    assert!(
+        registry.plain.contains("MajorMUD Registry"),
+        "{}",
+        registry.plain
+    );
+    assert!(
+        registry.plain.contains("Create/Edit your Registry entry"),
+        "{}",
+        registry.plain
+    );
     c.send_line("X").await.unwrap();
     c.until(r"\[MUDENT\]:", WAIT).await.unwrap();
 
@@ -247,24 +195,16 @@ async fn the_installed_plus_screens_are_rendered() {
         "{}",
         sysop.plain
     );
-    if licensed {
-        assert!(
-            sysop.plain.contains("Entertainment Edition - Sysop Menu"),
-            "{}",
-            sysop.plain
-        );
-        assert!(
-            sysop.plain.contains("Approve a user's Description"),
-            "{}",
-            sysop.plain
-        );
-    } else {
-        assert!(
-            sysop.plain.contains("Synthetic Plus Sysop Tools"),
-            "{}",
-            sysop.plain
-        );
-    }
+    assert!(
+        sysop.plain.contains("Entertainment Edition - Sysop Menu"),
+        "{}",
+        sysop.plain
+    );
+    assert!(
+        sysop.plain.contains("Approve a user's Description"),
+        "{}",
+        sysop.plain
+    );
 
     r.stop().await.unwrap();
 }

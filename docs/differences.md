@@ -170,7 +170,7 @@ See [the engine note](engine/majormud-plus.md).
 | A pending description is mailed to `APPRUSER` | a log line and the sysop's `L` listing | no BBS mail |
 | The only `MUDREG` is the BBS-global `/mudreg`; in-realm `MUDREG` is parsed as speech | the in-realm `MUDREG` command (there is no BBS-global command) | the port has no BBS-global commands; the in-realm command is a designed difference |
 | The registry card is an editable message-file template | the card is committed layout; the ten labels, prompts and value colour come from `[game.plus]` and are printed verbatim | the catalogue has no column widths; the labels remain sysop-editable |
-| The description, sysop and registry screens are message-file text, and the information screen carries the stock copyright line | `WCCMMPLS.MSG` supplies them (the stock package ships it, so the import installs it and `--plus` replaces it); a placeholder shows without it, and the information screen's copyright line is dropped | the same policy as the base I/C/A screens; the stock copyright line is what is dropped |
+| The description, sysop and registry screens are message-file text, and the information screen carries the stock copyright line | `WCCMMPLS.MSG` supplies them (the stock package ships it, so the import installs it, a start-up adds it where it is missing, and `--plus` replaces it); a placeholder shows without it, and the information screen's copyright line is dropped | the same policy as the base I/C/A screens; the stock copyright line is what is dropped |
 | The add-on's offline utilities: action editor, database merge, contest tools, registry/description clearing | not carried | this is the runtime add-on only |
 
 ## Kept exact

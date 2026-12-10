@@ -81,8 +81,10 @@ it is a full-screen editor: printable characters insert, arrows/Home/End move,
 Backspace/Delete remove, Enter opens a new line, Ctrl-G saves and Ctrl-O or Escape aborts.
 Its status line shows the cursor row and the row count. Smaller or non-ANSI sessions, and
 scrolling-log clients such as Mudlet and TinTin++ (named by their GMCP `Core.Hello`), get a
-port-only line-by-line fallback: the current text is printed, each line is prompted with
-`:`, `.` stops, `X` saves and `Q` aborts. Aborting changes nothing and charges nothing.
+port-only line-by-line fallback: the current text is printed, then a line saying how many
+lines it takes and that `.` or `X` alone saves and `Q` quits, then each line is prompted
+with `:`. The lines typed replace the whole description: a save before the last row drops
+the old text's rows below. Aborting changes nothing and charges nothing.
 
 Stock instead hands the text to the host editor. With ANSI that is the full-screen `LINEDT`
 (`^G` save, `^O` quit with `Are you sure you want to quit?`, `^X` line editor, `^T` topic,
@@ -215,8 +217,10 @@ successful one is. `LOOK` itself never reads the store because both records are 
 ## Text and differences
 
 The six long screens come from `WCCMMPLS.MSG`; the catalogue entries are placeholders until
-the import installs it (the stock package ships it, and `silvermere import --plus` replaces it
-with another edition's copy). The information screen's copyright line is dropped at parse
+it is installed. The stock package ships it, so the import writes it, and a start-up copies it
+from the cached package into a data directory that lacks it (one imported before the add-on
+existed), with no command to run; `silvermere import --plus` replaces it with another
+edition's copy. The information screen's copyright line is dropped at parse
 time, as the base game drops it from the I/C/A screens. Short menu lines, prompts and replies
 live in the catalogue and prompt files. The registry card is committed layout, not package
 prose.
@@ -236,8 +240,8 @@ activation codes are `game.addons`. The full list of dropped or changed behaviou
 `crates/silvermere-engine/tests/plus.rs` covers the menu entry and dispatch, the description
 flow and its charges and approval rules, the sysop tools, the registry editor/card/lookup and
 the life purchase. `bin/silvermere/tests/plus_screens.rs` renders the six long screens from
-an installed `WCCMMPLS.MSG`: the synthetic fixture by default, which is the branch CI runs,
-and a licensed file through `SILVERMERE_PLUS_MSG` as a local check.
+the stock package's `WCCMMPLS.MSG`, the copy the import and the start-up install, so CI
+checks the shipped screens.
 `crates/silvermere-text/tests/package_text.rs` covers the optional package file, its
 placeholders and the copyright drop. The engine snapshot pins the placeholder layout and the
 short lines; the text snapshots pin the menu lines.

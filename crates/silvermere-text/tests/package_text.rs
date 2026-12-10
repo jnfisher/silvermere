@@ -481,11 +481,12 @@ fn a_missing_plus_file_is_not_an_error() {
     let package = load_with_plus("missing", None);
     assert!(package.catalogue_text("plus_main_menu").is_none());
     // the catalogue's placeholder is what a Plus screen shows until its file is installed
-    let msg = Msg::PlusMainMenu {
-        version: "1.0e-WG3NT (Feb 17 2005 11:12:51)".to_string(),
-    };
-    assert!(msg.text().contains("MajorMUD Plus text is not installed"));
-    assert!(msg.text().contains("1.0e-WG3NT"));
+    // (the process's installed text carries the stock file, so read the catalogue itself)
+    let catalogue =
+        silvermere_text::catalogue::parse(silvermere_text::msg::CATALOGUE_TOML).unwrap();
+    let placeholder = &catalogue.messages["plus_main_menu"].text;
+    assert!(placeholder.contains("MajorMUD Plus text is not installed"));
+    assert!(placeholder.contains("{version}"));
 }
 
 #[test]

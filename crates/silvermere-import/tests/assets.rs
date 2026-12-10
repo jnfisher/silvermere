@@ -158,7 +158,7 @@ fn broken_archive_refused() {
 }
 
 /// The cached package is the pinned file, and the testkit's unpacked copy of the assets is
-/// what the import writes, plus the add-on's message file the testkit leaves out.
+/// what the import writes, the add-on's message file included.
 #[test]
 fn stock_package_is_the_pinned_file() {
     let bytes = std::fs::read(stock_data::zip()).unwrap();
@@ -176,19 +176,13 @@ fn stock_package_is_the_pinned_file() {
         .unwrap()
         .map(|e| e.unwrap().file_name())
         .collect();
-    helper.push("WCCMMPLS.MSG".into());
     helper.sort();
     assert_eq!(written.len(), 98);
     assert_eq!(written, helper);
     for n in &written {
-        let want = if n.to_string_lossy() == "WCCMMPLS.MSG" {
-            stock_data::file("WCCMMPLS.MSG")
-        } else {
-            stock_data::assets_dir().join(n)
-        };
         assert_eq!(
             std::fs::read(dest.join(n)).unwrap(),
-            std::fs::read(want).unwrap(),
+            std::fs::read(stock_data::assets_dir().join(n)).unwrap(),
             "{n:?}"
         );
     }

@@ -42,7 +42,7 @@ fn missing_text_comes_from_the_cached_package() {
     assert!(missing_text_assets(&assets).unwrap().is_empty());
     assert_eq!(std::fs::read(assets.join("wccmmhlp.msg")).unwrap(), own);
     assert_eq!(std::fs::read(assets.join("WCCMMUD.NOT")).unwrap(), b"notes");
-    for name in ["WCCMMUD.MSG", "WCCTEXT.MSG", "DLLTEXT.TXT"] {
+    for name in ["WCCMMUD.MSG", "WCCTEXT.MSG", "DLLTEXT.TXT", "WCCMMPLS.MSG"] {
         assert_eq!(
             std::fs::read(assets.join(name)).unwrap(),
             std::fs::read(silvermere_testkit::stock::assets_dir().join(name)).unwrap(),
@@ -132,12 +132,11 @@ fn a_skipped_dll_text_comes_from_the_cached_package() {
     assert_eq!(missing_text_assets(&assets).unwrap(), ["DLLTEXT.TXT"]);
 }
 
-// MajorMUD Plus's text is an optional fifth file: a broken one is found by the start-up
-// check, and the ordinary missing-asset list never demands it.
+// MajorMUD Plus's text is a fifth file the start-up completes: a broken one is found by the
+// start-up check and replaced from the package.
 #[test]
 fn a_broken_plus_file_is_found_by_the_start_up_check() {
     let (data, assets) = with_stock_text("text-assets-plus-broken");
-    assert!(!TEXT_ASSETS.contains(&"WCCMMPLS.MSG"));
     std::fs::write(assets.join("WCCMMPLS.MSG"), b"MAINMENU {never closed\r\n").unwrap();
     let err = PackageText::load(&assets).unwrap_err();
     assert_eq!(err.file, "WCCMMPLS.MSG");

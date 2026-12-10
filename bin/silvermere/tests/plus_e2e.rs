@@ -167,7 +167,7 @@ async fn star_opens_the_plus_menu_over_socket() {
 
     let mut c = TelnetClient::connect(r.telnet_addr).await.unwrap();
     let menu = plus_menu(&mut c, "player").await;
-    assert!(menu.contains("MajorMUD Plus"), "{menu}");
+    assert!(menu.contains("1.0e-WG3NT"), "{menu}");
     assert!(menu.contains("Purchase an additional Life"), "{menu}");
     assert!(
         !menu.contains("View/Delete Character Descriptions"),
@@ -176,7 +176,7 @@ async fn star_opens_the_plus_menu_over_socket() {
     leave_plus(&mut c).await;
     c.send_line("*anything").await.unwrap();
     let again = c.until(r"\[MUDENT\]:", WAIT).await.unwrap().plain;
-    assert!(again.contains("MajorMUD Plus"), "{again}");
+    assert!(again.contains("1.0e-WG3NT"), "{again}");
     leave_plus(&mut c).await;
 
     let mut s = TelnetClient::connect(r.telnet_addr).await.unwrap();

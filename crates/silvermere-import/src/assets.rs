@@ -40,13 +40,16 @@ pub const TEXT_FILES: &[&str] = &["WCCMMUD.MSG", "WCCMMHLP.MSG", "WCCTEXT.MSG"];
 /// it; `--plus` overrides it with another copy.
 pub const PLUS_TEXT_FILE: &str = "WCCMMPLS.MSG";
 
-/// Every file the game's long text needs in the assets directory: [`TEXT_FILES`] and the
-/// DLL's screens.
+/// Every file the game's long text needs in the assets directory: [`TEXT_FILES`], the
+/// DLL's screens and MajorMUD Plus's [`PLUS_TEXT_FILE`]. The Plus file is listed so a data
+/// directory imported before the add-on existed gets it from the cached package at start-up,
+/// with no command to run.
 pub const TEXT_ASSETS: &[&str] = &[
     "WCCMMUD.MSG",
     "WCCMMHLP.MSG",
     "WCCTEXT.MSG",
     dll_text::OUTPUT_NAME,
+    PLUS_TEXT_FILE,
 ];
 
 /// The archives `WCCMISC.BAT` unpacks into the BBS directory, in its order.

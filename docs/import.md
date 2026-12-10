@@ -166,9 +166,9 @@ needed, so one file never leaves all the help and screens uninstalled.
 MajorMUD Plus's message file ships loose in the distribution, so the ordinary pass writes
 it like any other asset: a plain import installs `WCCMMPLS.MSG`, and the add-on's other files
 (`WCCMMPLS.DLL` and so on) are left alone. `--plus DIR|ZIP` replaces that copy with another
-edition's, because naming the add-on is an explicit request for its text. A realm that has
-neither keeps whatever copy it already has, or sees the Plus screens' placeholder; a missing
-Plus file is never one of the reasons a start-up downloads or repairs the game's text.
+edition's, because naming the add-on is an explicit request for its text. A data directory
+imported before the add-on existed has no copy: the start-up check above treats it like a
+missing `DLLTEXT.TXT` and copies the stock package's, so no sysop has to run a command for it.
 
 Names match in any case, as on DOS. A file already in the assets directory is kept (counted
 "kept") unless `--overwrite-assets`, which writes over it under its existing name. A dry run

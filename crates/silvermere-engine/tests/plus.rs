@@ -1,6 +1,6 @@
 //! MajorMUD Plus: the `*` menu, the description menu and the editor, end to end on the
-//! engine. The long screens are the package placeholders here; the add-on's text itself is
-//! covered by `silvermere-text`'s package tests.
+//! engine. The long screens are the stock package's `WCCMMPLS.MSG`, installed with the rest of
+//! the game's text; the add-on's text itself is covered by `silvermere-text`'s package tests.
 
 use crate::common;
 
@@ -106,6 +106,13 @@ impl Harness {
         self.pump();
     }
 
+    /// A terminal too small for the full-screen editor, so the line fallback runs.
+    fn line_mode_terminal(&mut self) {
+        if let Some(s) = self.engine.world.session_mut(self.id) {
+            s.caps.rows = 10;
+        }
+    }
+
     fn key(&mut self, byte: u8) {
         self.engine.handle(EngineInput::Key { id: self.id, byte });
         self.pump();
@@ -203,8 +210,8 @@ fn star_and_any_star_word_open_the_plus_menu() {
     assert_eq!(h.state(), Some(SessionState::Plus(PlusStep::MainMenu)));
     let out = h.text_since(mark);
     assert!(
-        out.contains("MajorMUD Plus Extensions")
-            || out.contains("MajorMUD Plus text is not installed")
+        out.contains("1.0e-WG3NT"),
+        "the Plus menu with its version: {out}"
     );
     assert!(out.contains("MUDENT"));
     let mark = h.mark();
@@ -274,6 +281,55 @@ fn a_line_beginning_with_a_command_letter_is_text() {
         Some(SessionState::Plus(PlusStep::DescriptionMenu))
     );
     assert_eq!(h.description().unwrap().text, "Xavier is my home.");
+}
+
+// silvermere's own: the line fallback has no key bar, so it says how to finish
+#[test]
+fn the_line_fallback_says_how_to_save_and_quit() {
+    let mut h = Harness::new(|_| {});
+    h.line_mode_terminal();
+    h.line("*");
+    h.line("D");
+    let mark = h.mark();
+    h.line("D");
+    let shown = h.text_since(mark);
+    assert!(
+        shown.contains("Enter up to 6 lines of up to 80 characters."),
+        "{shown:?}"
+    );
+    assert!(
+        shown.contains("A line with just . or X saves; Q quits without saving."),
+        "{shown:?}"
+    );
+    assert!(shown.ends_with(':'), "{shown:?}");
+}
+
+// silvermere's own: a fallback save keeps only the lines typed, not the old text's rows below
+// them, which the editor printed but the player never saw as part of the edit
+#[test]
+fn a_line_fallback_save_drops_the_old_rows_below() {
+    let mut h = Harness::new(|_| {});
+    h.line_mode_terminal();
+    h.line("*");
+    h.line("D");
+    h.line("D");
+    h.line("Old one.");
+    h.line("Old two.");
+    h.line("Old three.");
+    h.line(".");
+    assert_eq!(
+        h.description().unwrap().text,
+        "Old one.\nOld two.\nOld three."
+    );
+
+    h.line("D");
+    h.line("New one.");
+    h.line("X");
+    assert_eq!(
+        h.state(),
+        Some(SessionState::Plus(PlusStep::DescriptionMenu))
+    );
+    assert_eq!(h.description().unwrap().text, "New one.");
 }
 
 #[test]
@@ -1945,10 +2001,10 @@ fn a_delayed_player_cannot_ask_for_the_card() {
 // The add-on's menu layout and short lines, as docs/engine/majormud-plus.md ("State and
 // entry", "Descriptions", "Sysop description tools", "Registries", "Buying a life") records
 // them from its shipped message file and option records. The tests/captures/plus-v10/ set
-// confirms the menu markers, prompt, labels, life cap and quirks. The long screens are the
-// package placeholders here, so the pins hold the layout and the short lines without
-// committing the add-on's prose; `bin/silvermere/tests/plus_screens.rs` renders them from an
-// installed file.
+// confirms the menu markers, prompt, labels, life cap and quirks. The long screens come from
+// the stock package's `WCCMMPLS.MSG` and are redacted, so the pins hold the layout and the
+// short lines without committing the add-on's prose; `bin/silvermere/tests/plus_screens.rs`
+// checks the screens' words over a socket.
 #[test]
 fn the_plus_screens_are_pinned() {
     let mut h = Harness::sysop(|w| {
@@ -1960,7 +2016,8 @@ fn the_plus_screens_are_pinned() {
     let mut add = |name: &str, h: &Harness, mark: usize| {
         out.push_str(&format!(
             "{name}:\n{}|\n",
-            common::redact(&escape(&h.bytes_since(mark)))
+            // redacted before escaping, so an apostrophe in the add-on's prose still matches
+            escape(common::redact(&String::from_utf8_lossy(&h.bytes_since(mark))).as_bytes())
         ));
     };
 
@@ -2234,7 +2291,7 @@ fn a_yes_answers_with_the_prompt_and_a_no_repaints_the_menu() {
     let out = h.text_since(mark);
     assert!(out.contains("You have purchased an additional life for your character."));
     assert!(
-        !out.contains("MajorMUD Plus text is not installed"),
+        !out.contains("1.0e-WG3NT"),
         "the menu is not repainted after a yes: {out}"
     );
     assert!(out.contains("MUDENT"), "the prompt is reprinted: {out}");
@@ -2245,8 +2302,7 @@ fn a_yes_answers_with_the_prompt_and_a_no_repaints_the_menu() {
     let mark = h.mark();
     h.line("N");
     assert!(
-        h.text_since(mark)
-            .contains("MajorMUD Plus text is not installed"),
+        h.text_since(mark).contains("1.0e-WG3NT"),
         "the decline repaints the menu"
     );
 }

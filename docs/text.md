@@ -190,7 +190,8 @@ package when it starts (T-138; `silvermere-text`'s `package` module). The import
 game's three message files into `<data_dir>/assets/` and writes the long screens it takes out
 of `WCCMMUD.DLL` into `DLLTEXT.TXT` there ([import.md](import.md#assets)); a data directory
 without them gets them from the cached package at start-up. MajorMUD Plus's message file is a
-fifth one: the stock package ships it, so the import installs it, and `--plus` replaces it.
+fifth one: the stock package ships it, so the import installs it, a start-up adds it to a
+data directory that lacks it, and `--plus` replaces it.
 `PackageText::load` parses them
 and `package::install` makes them the process's text:
 
@@ -208,7 +209,8 @@ and `package::PLUS_NOT_INSTALLED` for Plus, which is what they print while no te
 installed. Once it is, the renderer takes their template from the package. HELP without the
 text prints the game notice (the built-in topics still work), and character creation uses the
 line-mode editor. The short messages stay in `catalogue.toml` and `prompt.toml`. A missing
-`WCCMMPLS.MSG` is not an error and does not stop the game's own text loading; a present but
+`WCCMMPLS.MSG` is added from the cached package at start-up like the game's own files; when
+that cannot be done it is not an error and does not stop the game's own text loading; a present but
 invalid one is reported by the start-up check and, when that cannot repair it, is left out
 while the game's own text still loads. `INFOTEXT` loses its copyright line at parse
 time, including the shipped line that starts with an SGR escape.
