@@ -463,7 +463,7 @@ impl World {
         world.room_cache_free =
             room_cache_free(world.rooms.keys().copied(), world.config.buffers.roombuf);
         world.check_special_rooms()?;
-        // The first NRESTOCK shops queue their restocks once
+        // Every shop queues its restocks once
         let mut rng = world.rng.clone();
         crate::shops::initiate_all(&mut world, &mut rng);
         world.rng = rng;

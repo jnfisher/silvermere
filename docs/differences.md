@@ -51,6 +51,13 @@ Stated here so they are not read as differences from a stock install.
 - **Character set negotiation.** Telnet clients are told the text is CP437 (telnet CHARSET,
   `net.charset_negotiation`), so Mudlet switches its encoding by itself. Clients that
   refuse or ignore the offer get the same bytes as before. See [net.md](net.md#charset).
+- **Every shop restocks.** The original queued restocks only for shops 0-199 and each restock
+  pass looked at only the 1000 newest queue entries, so a world with more shops never restocked
+  the rest, and once the queue passed 1000 entries the older ones stayed empty for ever.
+  silvermere walks every shop and the whole queue; a world under both sizes, the stock one
+  included, restocks exactly as before. `SYSOP LIST RESTOCK [shop]` filters by shop before its
+  2000-line cap and its `Total I2R` counts every pending entry, so a shop whose entries are old
+  is listed and a long queue is counted in full ([shops.md](engine/shops.md#restocking)).
 - **Accounts.** Passwords are stored with argon2id, failed logins lock an account for a while, and
   passwords are 1-128 bytes with no 5-9 character limit. See [auth.md](auth.md),
   [lockout code](../crates/silvermere-auth/src/lockout.rs).

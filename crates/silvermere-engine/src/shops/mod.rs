@@ -7,9 +7,11 @@
 //! [`PersistRequest::ShopStock`].
 //!
 //! The restock queue is [`World::restock`]: one [`RestockNode`] per timed slot, due at a
-//! fast-tick count (one tick a second). `check_initiate_restocking` runs once for shops 0
-//! to [`NRESTOCK`]-1 when the world loads and [`restock_items`] on every 21st slow cycle
-//! (the scheduler's count). The daily cleanup runs the untimed part again
+//! fast-tick count (one tick a second). `check_initiate_restocking` runs once for every shop
+//! when the world loads and [`restock_items`], over the whole queue, on every 21st slow cycle
+//! (the scheduler's count). The original's 200 shops (`NRESTOCK`) and 1000 entries a pass
+//! (`MAXRESTOCK`) were the sizes of its tables, not rules: a shop never fails to restock
+//! because of its number or the queue's length (issue #80). The daily cleanup runs the untimed part again
 //! ([`restock_untimed_all`]), as the original's nightly restart did.
 
 use silvermere_rules::Rng;
@@ -23,10 +25,6 @@ use crate::items::inventory::matches_any_word;
 use crate::items::limited::{self, Holder};
 use crate::world::World;
 
-/// `NRESTOCK`: shops 0 to 199 have their restocks queued at start-up.
-pub const NRESTOCK: i32 = 200;
-/// `MAXRESTOCK`: most queue entries one [`restock_items`] looks at.
-pub const MAXRESTOCK: usize = 1000;
 /// `PCTMAX`: the top of a restock roll.
 pub const PCTMAX: i32 = 100;
 /// A gang shop uses only its first ten slots.
@@ -294,14 +292,13 @@ pub fn restock_untimed_slot(s: &mut ShopSlot, rng: &mut dyn Rng) -> Untimed {
     Untimed::Unchanged
 }
 
-/// The untimed slots of every shop in `0..NRESTOCK` that is not a gang shop, as start-up
+/// The untimed slots of every shop that is not a gang shop, in number order, as start-up
 /// gives them ([`restock_untimed_slot`], same rolls in the same order); timed slots are not
 /// touched and nothing is queued. A changed shop's stock is persisted. Returns the number
 /// of slots topped up.
 pub fn restock_untimed_all(world: &mut World, rng: &mut dyn Rng) -> u32 {
     let mut topped = 0;
-    for k in 0..NRESTOCK {
-        let shop = ShopNo(k);
+    for shop in shop_numbers(world) {
         let Some(shp) = world.shops.get_mut(&shop) else {
             continue;
         };
@@ -373,19 +370,16 @@ pub fn check_initiate_restocking(world: &mut World, shop: ShopNo, rng: &mut dyn 
     }
 }
 
-/// After a content reload: every timed slot of a shop in `0..NRESTOCK` that is not a gang
-/// shop and has nothing queued (an item a sysop added to a shop while the game ran) is queued
+/// After a content reload: every timed slot of a shop that is not a gang shop and has nothing queued (an item a sysop added to a shop while the game ran) is queued
 /// as start-up queues it, its first restock a random 1..max(2,`regentime`) minutes away.
 /// Slots already queued keep their place; nothing is topped up or cut back. Returns the
 /// number of slots queued.
 pub fn queue_new_timed_slots(world: &mut World, rng: &mut dyn Rng) -> usize {
     let now = world.scheduler.tick();
+    let queued: std::collections::HashSet<(ShopNo, usize)> =
+        world.restock.iter().map(|n| (n.shop, n.slot)).collect();
     let mut nodes = Vec::new();
-    for k in 0..NRESTOCK {
-        let shop = ShopNo(k);
-        let Some(shp) = world.shops.get(&shop) else {
-            continue;
-        };
+    for (&shop, shp) in &world.shops {
         if shp.shop_type == ShopType::GangShop {
             continue;
         }
@@ -393,7 +387,7 @@ pub fn queue_new_timed_slots(world: &mut World, rng: &mut dyn Rng) -> usize {
             if s.item == ItemNo(0) || s.regentime == 0 {
                 continue;
             }
-            if world.restock.iter().any(|n| n.shop == shop && n.slot == i) {
+            if queued.contains(&(shop, i)) {
                 continue;
             }
             let top = (s.regentime as i16).max(2);
@@ -410,15 +404,20 @@ pub fn queue_new_timed_slots(world: &mut World, rng: &mut dyn Rng) -> usize {
     queued
 }
 
-/// [`check_initiate_restocking`] for every shop in `0..NRESTOCK`.
+/// [`check_initiate_restocking`] for every shop, in number order (the original's order for
+/// shops 0-199, so the stock world's draws are unchanged).
 pub fn initiate_all(world: &mut World, rng: &mut dyn Rng) {
-    for k in 0..NRESTOCK {
-        check_initiate_restocking(world, ShopNo(k), rng);
+    for shop in shop_numbers(world) {
+        check_initiate_restocking(world, shop, rng);
     }
 }
 
-/// Every due entry among the first
-/// [`MAXRESTOCK`] from the head (sic: later ones wait for ever) whose shop still exists and
+/// The numbers of the shops the world has, in order.
+fn shop_numbers(world: &World) -> Vec<ShopNo> {
+    world.shops.keys().copied().collect()
+}
+
+/// Every due entry in the queue, from the head (the newest) back, whose shop still exists and
 /// is not a gang shop: below `maxqty`, a 1-99 roll below `regenpct` adds `regennum`
 /// copies (never past `maxqty`); then the next restock is due one full `regentime`. An
 /// entry whose shop is gone or became a gang shop stays due and is passed over.
@@ -426,7 +425,9 @@ pub fn restock_items(world: &mut World, rng: &mut dyn Rng) {
     let now = world.scheduler.tick();
     let n = world.restock.len();
     let mut changed: Vec<ShopNo> = Vec::new();
-    for k in (n.saturating_sub(MAXRESTOCK)..n).rev() {
+    // The whole queue: the original looked at only the 1000 nearest the head, so on a longer
+    // queue the older entries never restocked again (issue #80)
+    for k in (0..n).rev() {
         let node = world.restock[k];
         if node.due > now {
             continue;

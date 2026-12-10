@@ -67,6 +67,7 @@ mod parse_command;
 mod pending_commands;
 mod player_record;
 mod progression;
+mod restock;
 mod room_display;
 mod room_spells;
 mod scheduler;
