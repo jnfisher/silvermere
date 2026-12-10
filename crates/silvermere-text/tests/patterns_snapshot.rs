@@ -143,12 +143,17 @@ fn examples_cover_every_key_and_render_without_panics() {
 }
 
 /// The rendered bytes of every example in every palette, as escaped text. The entries whose
-/// text is the package's are left out (tests/package_text.rs pins their bytes by hash).
+/// text is the package's, the game's or MajorMUD Plus's, are left out (tests/package_text.rs
+/// pins them).
 #[test]
 fn rendered_examples_snapshot() {
     let mut out = String::new();
     for msg in Msg::examples() {
-        if silvermere_text::package::MOVED_KEYS.contains(&msg.key()) {
+        if silvermere_text::package::MOVED_KEYS.contains(&msg.key())
+            || silvermere_text::package::PLUS_MOVED_KEYS
+                .iter()
+                .any(|m| m.key == msg.key())
+        {
             continue;
         }
         out.push_str(&format!("{}\n", msg.key()));

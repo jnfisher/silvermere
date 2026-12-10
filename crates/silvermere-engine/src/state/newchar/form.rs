@@ -17,10 +17,7 @@
 //!
 //! Not carried: the sub-BBS client's screen start and end codes (`send_screen_start_code`).
 
-use silvermere_fsd::key::{
-    CRSRDN, CRSRLF, CRSRRT, CRSRUP, END, F1, F2, F3, F4, F5, F6, F7, F8, HOME,
-};
-use silvermere_fsd::{Form, Mode, Outcome as FormOutcome, Verdict as FormVerdict};
+use silvermere_fsd::{Ain, Form, Mode, Outcome as FormOutcome, Verdict as FormVerdict};
 use silvermere_text::ansi::resolve_if_ansi;
 use silvermere_text::{Msg, Palette, cp437, package, render, strip_ansi};
 use silvermere_types::ids::SessionId;
@@ -248,7 +245,7 @@ fn ljnvfy(
     editor.values = totals(form);
     match editor.verify_field(checked, &cp437::decode(answer)) {
         Verdict::Reject(msg) => {
-            let text = strip_ansi(&render(&msg, Palette::default()).bytes);
+            let text = strip_ansi(&render(msg.as_ref(), Palette::default()).bytes);
             return (FormVerdict::Reject, text);
         }
         Verdict::ShowCp => display_cp(form.mode() == Mode::FullScreen, editor.unspent(), out),
@@ -261,77 +258,6 @@ fn ljnvfy(
         Field::Stat(_) => {}
     }
     form.done_at_end(field, answer, out)
-}
-
-/// The host's ANSI key translator (`ainchr`): the cursor keys, Home and End
-/// from `ESC [`, F1 to F8 from `ESC O`; `ESC` and another byte is that byte, so `ESC ESC`
-/// is Escape.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-enum Ain {
-    #[default]
-    WaitEsc,
-    WaitBracket,
-    WaitAlpha,
-    WaitO,
-}
-
-impl Ain {
-    /// One byte in; the key code out, 0 for none yet.
-    fn chr(&mut self, c: u8) -> u16 {
-        let c16 = u16::from(c);
-        match *self {
-            Ain::WaitEsc => {
-                if c != 0x1B {
-                    return c16;
-                }
-                *self = Ain::WaitBracket;
-                0
-            }
-            Ain::WaitBracket => match c {
-                b'[' => {
-                    *self = Ain::WaitAlpha;
-                    0
-                }
-                b'O' => {
-                    *self = Ain::WaitO;
-                    0
-                }
-                _ => {
-                    *self = Ain::WaitEsc;
-                    c16
-                }
-            },
-            Ain::WaitAlpha => {
-                if c.is_ascii_digit() || c == b';' {
-                    return 0;
-                }
-                *self = Ain::WaitEsc;
-                match c {
-                    b'A' => CRSRUP,
-                    b'B' => CRSRDN,
-                    b'C' => CRSRRT,
-                    b'D' => CRSRLF,
-                    b'H' | b'f' => HOME,
-                    b'K' => END,
-                    _ => 0,
-                }
-            }
-            Ain::WaitO => {
-                *self = Ain::WaitEsc;
-                match c {
-                    b'P' => F1,
-                    b'Q' => F2,
-                    b'W' => F3,
-                    b'x' => F4,
-                    b't' => F5,
-                    b'u' => F6,
-                    b'q' => F7,
-                    b'r' => F8,
-                    _ => 0,
-                }
-            }
-        }
-    }
 }
 
 /// The output-empty status of the host's next pass: the background has gone out and the
@@ -431,6 +357,7 @@ fn type_keys(world: &mut World, id: SessionId, bytes: &[u8], each_sent: bool) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use silvermere_fsd::key::{CRSRDN, CRSRLF, CRSRRT, CRSRUP, END, F1, F8, HOME};
 
     fn keys(bytes: &[u8]) -> Vec<u16> {
         let mut ain = Ain::default();

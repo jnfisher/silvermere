@@ -1787,6 +1787,17 @@ fn god_change(world: &mut World, id: SessionId, t: SessionId, line: &CommandLine
             if let Some(p) = target_mut(world, t) {
                 p.firstname = new.clone();
             }
+            // The registry is keyed by first name: the renamed character starts from the new
+            // name's row, not the old name's cache, which a later save would write under the
+            // new name. An open registry edit is dropped with it rather than carried over.
+            if let Some(s) = world.session_mut(t) {
+                s.registry = None;
+                s.registry_loaded = false;
+                s.registry_edit_pending = false;
+                s.registry_draft = None;
+                s.registry_field = None;
+                s.invalidate_registry_load();
+            }
             // no user list to rebuild: the WHO order is computed from the names on demand
             push(world, id, Msg::SysopNameChanged);
             audit(

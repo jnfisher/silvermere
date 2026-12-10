@@ -1,0 +1,56 @@
+
+ M A J O R  M U D v1.11p-WG3NT (Dec 30 2005 14:20:26)
+{Realm Of Legends}
+*ANSI RECOMMENDED*
+
+[E] . Enter the Realm
+[H] . Help
+[A] . About the Game
+[C] . Game Counts
+[T] . Topten Adventurers
+[G] . Topten Gangs
+[W] . Who's in the Realm
+[R] . Release Notes
+[I] . Information
+[X] . Exit Game
+
+[*] . MajorMUD Plus Extensions
+
+>>> 'E'
+[MAJORMUD]: E
+=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=
+
+
+Newhaven, Armour Shop
+
+    This makeshift store carries a small assortment of clothes and armour.
+Behind a small wooden counter sits a large, bearded man, with a cheerful look
+on his face. Other than the assortment of items here, there is little of
+interest. You can exit through the doorway to the north. 
+Also here: Betram.
+Obvious exits: north
+
+>>> 'MUDREG Test'
+[HP=30]:MUDREG Test
+You say "MUDREG Test"
+
+>>> 'EXIT'
+[HP=30]:EXIT
+Obvious exits: north
+
+>>> 'X'
+[HP=30]:X
+You will exit after a period of silent meditation.
+................
+Your character has been saved. If you have any comments or suggestions, please
+leave them in E-mail to Sysop. Thanks.
+
+[MAJORMUD]: X
+ 
+
+Main System Menu (TOP)
+Make your selection (T,I,F,E,L,A,P,D,R,Q,N,M,? for help, or X to exit): X
+
+You are about to terminate this connection!
+
+Are you sure (Y/N)? 

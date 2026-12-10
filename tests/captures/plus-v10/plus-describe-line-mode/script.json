@@ -1,0 +1,88 @@
+{
+ "scenario": "plus-describe-line-mode",
+ "port": null,
+ "naws": null,
+ "description": "the same description menu with ANSI off: the host's `EDITOR OPTIONS:` menu and its save",
+ "character": {
+  "user": "Test",
+  "name": "Test Probe",
+  "race": "Human",
+  "class": "Warrior",
+  "level": 1,
+  "start": null
+ },
+ "behaviours": [
+  "the ANSI-off `EDITOR OPTIONS:` menu is the host editor, not the port's line editor"
+ ],
+ "mask": [],
+ "notes": [
+  "MBBS v10 R34 board, MajorMUD 1.11p-WG3NT, MajorMUD Plus 1.0e-WG3NT",
+  "source recording: MBBS v10 R34 board, test-plus-describe-line-mode.raw",
+  "board WCCMMPLS.MSG sha256 e4014146; the stock package copy is 7b722b64",
+  "the BBS login and TOP menu are stripped; the capture starts at the MajorMUD banner",
+  "the board had DESCCHRG 0, DESCCOPP 0, BUYLIFE 0, COPPLIFE 0, DESCLEN 10, NEEDAPPR NO"
+ ],
+ "steps": [
+  {
+   "op": "connect",
+   "until": "\\[MAJORMUD\\]:",
+   "note": "the MUD banner and menu; the BBS login and TOP menu are stripped",
+   "result": {
+    "offset": 0,
+    "waited": 0.0,
+    "matched": true
+   }
+  },
+  {
+   "send": "*",
+   "result": {
+    "offset": 351,
+    "sent": "*"
+   }
+  },
+  {
+   "send": "D",
+   "result": {
+    "offset": 637,
+    "sent": "D"
+   }
+  },
+  {
+   "send": "D",
+   "result": {
+    "offset": 912,
+    "sent": "D"
+   }
+  },
+  {
+   "send": "L",
+   "result": {
+    "offset": 1114,
+    "sent": "L"
+   }
+  },
+  {
+   "send": "S",
+   "result": {
+    "offset": 1234,
+    "sent": "S"
+   }
+  },
+  {
+   "send": "X",
+   "result": {
+    "offset": 1561,
+    "sent": "X"
+   }
+  },
+  {
+   "send": "X",
+   "result": {
+    "offset": 1835,
+    "sent": "X"
+   }
+  }
+ ],
+ "captured": "2026-12-06",
+ "dll_sha256": "not-applicable-mbbs-v10"
+}

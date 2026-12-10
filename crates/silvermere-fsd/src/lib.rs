@@ -46,6 +46,7 @@
 
 #![forbid(unsafe_code)]
 
+mod ain;
 mod answers;
 mod check;
 mod entry;
@@ -58,6 +59,7 @@ mod screen;
 mod spec;
 mod template;
 
+pub use ain::Ain;
 pub use form::{Form, Mode, Outcome, State, Verdict, Verify};
 
 /// Longest answer, and widest field.

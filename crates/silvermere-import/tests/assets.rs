@@ -28,6 +28,7 @@ fn dist(name: &str) -> PathBuf {
         "WCCMMUD.RLN",
         "WCCMMSYS.NOT",
         "WCCMMSYS.REL",
+        "WCCMMPLS.MSG",
     ];
     for f in loose.iter().chain(ASSET_ARCHIVES) {
         std::fs::copy(stock_data::file(f), d.join(f)).unwrap();
@@ -57,8 +58,15 @@ fn stock_assets_unpacked() {
     ] {
         assert_eq!(count(&counts, zip).written, n, "{zip}");
     }
-    // WCCMAP01.ANS, WCCMMUD.NOT, WCCMMUD.RLN, WCCMMSYS.NOT, WCCMMSYS.REL
-    assert_eq!(count(&counts, LOOSE).written, 5);
+    // WCCMAP01.ANS, WCCMMUD.NOT, WCCMMUD.RLN, WCCMMSYS.NOT, WCCMMSYS.REL and the add-on's
+    // WCCMMPLS.MSG
+    assert_eq!(count(&counts, LOOSE).written, 6);
+    // the add-on's message file as the stock package ships it; its other files stay out
+    assert_eq!(
+        sha256_hex(&std::fs::read(dest.join("WCCMMPLS.MSG")).unwrap()),
+        "7b722b6472cd8d5d1570d54d2e681dc8bd083a3131bdd8146a055349b48f728d"
+    );
+    assert!(!dest.join("WCCMMPLS.DLL").exists());
 
     // the bytes as shipped
     for (name, sha) in [
@@ -129,7 +137,7 @@ fn loose_file_wins_over_archive() {
     let dest = dir("loose-out");
     let counts = unpack_assets(&from, &dest, false, false).unwrap();
     assert_eq!(count(&counts, "WCCHSE.ZIP").written, 46);
-    assert_eq!(count(&counts, LOOSE).written, 6);
+    assert_eq!(count(&counts, LOOSE).written, 7);
     assert_eq!(
         std::fs::read(dest.join("WCC85015.HSE")).unwrap(),
         b"Custom House\r\n"
@@ -150,7 +158,7 @@ fn broken_archive_refused() {
 }
 
 /// The cached package is the pinned file, and the testkit's unpacked copy of the assets is
-/// what the import writes.
+/// what the import writes, the add-on's message file included.
 #[test]
 fn stock_package_is_the_pinned_file() {
     let bytes = std::fs::read(stock_data::zip()).unwrap();
@@ -169,7 +177,7 @@ fn stock_package_is_the_pinned_file() {
         .map(|e| e.unwrap().file_name())
         .collect();
     helper.sort();
-    assert_eq!(written.len(), 97);
+    assert_eq!(written.len(), 98);
     assert_eq!(written, helper);
     for n in &written {
         assert_eq!(
@@ -227,7 +235,7 @@ fn a_realm_dll_of_another_build_skips_only_the_screens() {
     assert!(!dest.join(OUTPUT_NAME).exists());
     // everything else is written, the three message files too
     assert_eq!(count(&counts, "WCCHSE.ZIP").written, 47);
-    assert_eq!(count(&counts, LOOSE).written, 8);
+    assert_eq!(count(&counts, LOOSE).written, 9);
     for name in ["WCCMMUD.MSG", "WCCMMHLP.MSG", "WCCTEXT.MSG", "WCCMAP01.ANS"] {
         assert!(dest.join(name).is_file(), "{name}");
     }
@@ -238,4 +246,146 @@ fn a_realm_dll_of_another_build_skips_only_the_screens() {
         Err(AssetError::DllText(DllTextError::Mismatch { key, .. })) => assert_eq!(key, first.key),
         other => panic!("{other:?}"),
     }
+}
+
+/// A one-member ZIP with `data` stored uncompressed: the importer only reads, so a stored
+/// entry needs no compressor.
+fn stored_zip(name: &str, data: &[u8]) -> Vec<u8> {
+    use silvermere_import::zip::crc32;
+
+    let mut out = Vec::new();
+    let name = name.as_bytes();
+    let crc = crc32(data);
+    let local = 30 + name.len() as u32 + data.len() as u32;
+    // local file header
+    out.extend_from_slice(&0x0403_4b50u32.to_le_bytes());
+    out.extend_from_slice(&20u16.to_le_bytes()); // version needed
+    out.extend_from_slice(&0u16.to_le_bytes()); // flags
+    out.extend_from_slice(&0u16.to_le_bytes()); // stored
+    out.extend_from_slice(&0u16.to_le_bytes()); // time
+    out.extend_from_slice(&0u16.to_le_bytes()); // date
+    out.extend_from_slice(&crc.to_le_bytes());
+    out.extend_from_slice(&(data.len() as u32).to_le_bytes());
+    out.extend_from_slice(&(data.len() as u32).to_le_bytes());
+    out.extend_from_slice(&(name.len() as u16).to_le_bytes());
+    out.extend_from_slice(&0u16.to_le_bytes()); // extra
+    out.extend_from_slice(name);
+    out.extend_from_slice(data);
+    // central directory
+    out.extend_from_slice(&0x0201_4b50u32.to_le_bytes());
+    out.extend_from_slice(&20u16.to_le_bytes()); // version made by
+    out.extend_from_slice(&20u16.to_le_bytes()); // version needed
+    out.extend_from_slice(&0u16.to_le_bytes()); // flags
+    out.extend_from_slice(&0u16.to_le_bytes()); // stored
+    out.extend_from_slice(&0u16.to_le_bytes()); // time
+    out.extend_from_slice(&0u16.to_le_bytes()); // date
+    out.extend_from_slice(&crc.to_le_bytes());
+    out.extend_from_slice(&(data.len() as u32).to_le_bytes());
+    out.extend_from_slice(&(data.len() as u32).to_le_bytes());
+    out.extend_from_slice(&(name.len() as u16).to_le_bytes());
+    out.extend_from_slice(&0u16.to_le_bytes()); // extra
+    out.extend_from_slice(&0u16.to_le_bytes()); // comment
+    out.extend_from_slice(&0u16.to_le_bytes()); // disk start
+    out.extend_from_slice(&0u16.to_le_bytes()); // internal attrs
+    out.extend_from_slice(&0u32.to_le_bytes()); // external attrs
+    out.extend_from_slice(&0u32.to_le_bytes()); // local offset
+    out.extend_from_slice(name);
+    // end of central directory
+    out.extend_from_slice(&0x0605_4b50u32.to_le_bytes());
+    out.extend_from_slice(&0u16.to_le_bytes()); // disk
+    out.extend_from_slice(&0u16.to_le_bytes()); // central directory's disk
+    out.extend_from_slice(&1u16.to_le_bytes()); // entries on this disk
+    out.extend_from_slice(&1u16.to_le_bytes()); // total entries
+    out.extend_from_slice(&(46 + name.len() as u32).to_le_bytes()); // directory size
+    out.extend_from_slice(&local.to_le_bytes()); // directory start
+    out.extend_from_slice(&0u16.to_le_bytes()); // comment
+    out
+}
+
+/// MajorMUD Plus's message file: the stock distribution ships it loose, so a plain import
+/// writes it (and nothing else of the add-on); `--plus` overrides that copy from a directory
+/// or a zip.
+#[test]
+fn plus_text_comes_with_the_assets_and_can_be_overridden() {
+    use silvermere_import::assets::{AssetError, PLUS_TEXT_FILE, copy_plus_text};
+    use silvermere_import::zip::Archive;
+
+    // a loose copy is installed by the asset pass; the add-on's other files are not
+    let from = dir("plus-from");
+    std::fs::write(from.join("wccmmpls.msg"), b"MAINMENU {x} T\r\n").unwrap();
+    std::fs::write(from.join("WCCMMPLS.DLL"), b"binary").unwrap();
+    let plain = dir("plus-plain");
+    let counts = unpack_assets(&from, &plain, false, false).unwrap();
+    assert_eq!(
+        std::fs::read(plain.join(PLUS_TEXT_FILE)).unwrap(),
+        b"MAINMENU {x} T\r\n"
+    );
+    assert!(!plain.join("WCCMMPLS.DLL").exists());
+    assert_eq!(count(&counts, LOOSE).written, 1);
+
+    // --plus replaces the copy the assets brought, from a directory or the stock zip
+    let dest = dir("plus-out");
+    std::fs::write(dest.join(PLUS_TEXT_FILE), b"old copy").unwrap();
+    let written = copy_plus_text(&from, &dest).unwrap();
+    assert_eq!(written, dest.join(PLUS_TEXT_FILE));
+    assert_eq!(
+        std::fs::read(dest.join(PLUS_TEXT_FILE)).unwrap(),
+        b"MAINMENU {x} T\r\n"
+    );
+
+    // a realm's own copy keeps its spelling: the override writes over it instead of
+    // leaving two names that differ only in case
+    let lower = dir("plus-lower");
+    std::fs::write(lower.join("wccmmpls.msg"), b"old copy").unwrap();
+    let written = copy_plus_text(&from, &lower).unwrap();
+    assert_eq!(written, lower.join("wccmmpls.msg"));
+    assert_eq!(
+        std::fs::read(lower.join("wccmmpls.msg")).unwrap(),
+        b"MAINMENU {x} T\r\n"
+    );
+    // one file, under the spelling it already had (a case-insensitive filesystem would
+    // make `exists()` on the upper-case name true either way)
+    let names: Vec<_> = std::fs::read_dir(&lower)
+        .unwrap()
+        .map(|e| e.unwrap().file_name())
+        .collect();
+    assert_eq!(names.len(), 1);
+    assert_eq!(names[0].to_string_lossy(), "wccmmpls.msg");
+
+    // the same file from a zip, matched in any case
+    let zip = stock_data::zip();
+    let bytes = std::fs::read(&zip).unwrap();
+    let archive = Archive::new("package.zip", &bytes).unwrap();
+    let member = archive
+        .entries()
+        .iter()
+        .find(|e| !e.is_dir() && e.file_name().eq_ignore_ascii_case(PLUS_TEXT_FILE))
+        .unwrap();
+    let want = archive.read(member).unwrap();
+    copy_plus_text(&zip, &dest).unwrap();
+    assert_eq!(std::fs::read(dest.join(PLUS_TEXT_FILE)).unwrap(), want);
+
+    // a source without the file is an error naming it
+    match copy_plus_text(&dir("plus-empty"), &dir("plus-empty-out")) {
+        Err(AssetError::Missing(name)) => assert_eq!(name, PLUS_TEXT_FILE),
+        other => panic!("{other:?}"),
+    }
+}
+
+/// A Plus member inside one of the five nested archives is not unpacked: those archives hold
+/// the description files, and only a loose `WCCMMPLS.MSG` is the add-on's text.
+#[test]
+fn a_nested_plus_member_is_not_unpacked() {
+    let from = dir("plus-nested-from");
+    let dest = dir("plus-nested-out");
+    std::fs::write(
+        from.join("WCCHSE.ZIP"),
+        stored_zip("WCCMMPLS.MSG", b"MAINMENU {x} T\r\n"),
+    )
+    .unwrap();
+
+    let counts = unpack_assets(&from, &dest, false, false).unwrap();
+    assert!(!dest.join("WCCMMPLS.MSG").exists());
+    assert_eq!(count(&counts, "WCCHSE.ZIP").files, 0);
+    assert_eq!(count(&counts, "WCCHSE.ZIP").written, 0);
 }

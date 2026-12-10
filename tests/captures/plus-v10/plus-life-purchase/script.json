@@ -1,0 +1,76 @@
+{
+ "scenario": "plus-life-purchase",
+ "port": null,
+ "naws": null,
+ "description": "a successful life purchase with more than 10,000 copper",
+ "character": {
+  "user": "sysop",
+  "name": "Posys Sysop",
+  "race": "Human",
+  "class": "Warrior",
+  "level": 1,
+  "start": null
+ },
+ "behaviours": [
+  "the prompt is `This will cost you 1 credits, 10000 copper, and 0 days from your membership.`",
+  "`Y` answers `You have purchased an additional life for your character.`",
+  "the character had 5 lives before and 6 after (STATUS)"
+ ],
+ "mask": [],
+ "notes": [
+  "MBBS v10 R34 board, MajorMUD 1.11p-WG3NT, MajorMUD Plus 1.0e-WG3NT (Feb 17 2005 11:12:51)",
+  "board options in force: DESCCHRG 0, DESCCOPP 0, BUYLIFE 1, COPPLIFE 10000, DESCLEN 10, NEEDAPPR NO",
+  "board WCCMMPLS.MSG sha256 e4014146; the stock package copy is 7b722b64; for this run the board copy was edited to the options above and its sha256 is 76c965cc; the edited board copy was loaded",
+  "the BBS login and TOP menu are stripped; the capture starts at the MajorMUD banner",
+  "source recording: MBBS v10 R34 board, b3good.raw"
+ ],
+ "steps": [
+  {
+   "op": "connect",
+   "until": "\\[MAJORMUD\\]:",
+   "note": "the MUD banner and menu; the BBS login and TOP menu are stripped",
+   "result": {
+    "offset": 0,
+    "waited": 0.0,
+    "matched": true
+   }
+  },
+  {
+   "send": "*",
+   "result": {
+    "offset": 656,
+    "sent": "*"
+   }
+  },
+  {
+   "send": "L",
+   "result": {
+    "offset": 1166,
+    "sent": "L"
+   }
+  },
+  {
+   "send": "Y",
+   "result": {
+    "offset": 1318,
+    "sent": "Y"
+   }
+  },
+  {
+   "send": "X",
+   "result": {
+    "offset": 1438,
+    "sent": "X"
+   }
+  },
+  {
+   "send": "X",
+   "result": {
+    "offset": 2119,
+    "sent": "X"
+   }
+  }
+ ],
+ "captured": "2026-12-08",
+ "dll_sha256": "not-applicable-mbbs-v10"
+}

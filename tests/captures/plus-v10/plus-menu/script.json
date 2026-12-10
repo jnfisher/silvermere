@@ -1,0 +1,92 @@
+{
+ "scenario": "plus-menu",
+ "port": null,
+ "naws": null,
+ "description": "the `[*]` line, `*` and `*junk`, the Information screen, `Invalid Entry!` and the non-sysop `A` repaint",
+ "character": {
+  "user": "Test",
+  "name": "Test Probe",
+  "race": "Human",
+  "class": "Warrior",
+  "level": 1,
+  "start": null
+ },
+ "behaviours": [
+  "the star line's bytes: `\\x1b[1;30m[\\x1b[37m*\\x1b[30m] . \\x1b[0mMajorMUD Plus Extensions`",
+  "`*` and `*junk` both open the Plus menu (first character only)",
+  "the Information screen's long text",
+  "an unknown entry prints `Invalid Entry!`",
+  "a non-sysop `A` repaints the menu"
+ ],
+ "mask": [],
+ "notes": [
+  "MBBS v10 R34 board, MajorMUD 1.11p-WG3NT, MajorMUD Plus 1.0e-WG3NT",
+  "source recording: MBBS v10 R34 board, test-plus-menu.raw",
+  "board WCCMMPLS.MSG sha256 e4014146; the stock package copy is 7b722b64",
+  "the BBS login and TOP menu are stripped; the capture starts at the MajorMUD banner",
+  "the board had DESCCHRG 0, DESCCOPP 0, BUYLIFE 0, COPPLIFE 0, DESCLEN 10, NEEDAPPR NO"
+ ],
+ "steps": [
+  {
+   "op": "connect",
+   "until": "\\[MAJORMUD\\]:",
+   "note": "the MUD banner and menu; the BBS login and TOP menu are stripped",
+   "result": {
+    "offset": 0,
+    "waited": 0.0,
+    "matched": true
+   }
+  },
+  {
+   "send": "*",
+   "result": {
+    "offset": 607,
+    "sent": "*"
+   }
+  },
+  {
+   "send": "X",
+   "result": {
+    "offset": 1050,
+    "sent": "X"
+   }
+  },
+  {
+   "send": "*junk",
+   "result": {
+    "offset": 1682,
+    "sent": "*junk"
+   }
+  },
+  {
+   "send": "I",
+   "result": {
+    "offset": 2129,
+    "sent": "I"
+   }
+  },
+  {
+   "send": "Z",
+   "result": {
+    "offset": 2420,
+    "sent": "Z"
+   }
+  },
+  {
+   "send": "A",
+   "result": {
+    "offset": 2483,
+    "sent": "A"
+   }
+  },
+  {
+   "send": "X",
+   "result": {
+    "offset": 2914,
+    "sent": "X"
+   }
+  }
+ ],
+ "captured": "2026-12-06",
+ "dll_sha256": "not-applicable-mbbs-v10"
+}

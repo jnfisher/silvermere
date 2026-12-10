@@ -59,3 +59,9 @@ path = "tests/all.rs"
 [[test]]
 name = "metrics_recorder"
 path = "tests/metrics_recorder.rs"
+
+# Installs MajorMUD Plus's long text into the process-wide package text first, so it needs a
+# process of its own like the metrics recorder.
+[[test]]
+name = "plus_screens"
+path = "tests/plus_screens.rs"

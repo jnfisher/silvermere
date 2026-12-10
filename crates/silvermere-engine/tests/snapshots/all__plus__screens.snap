@@ -1,0 +1,22 @@
+---
+source: crates/silvermere-engine/tests/plus.rs
+expression: out
+---
+main_menu:
+\x1b[0m\x1b[2J\r\n \x1b[1mM A J O R  M U D  P l u s \x1b[33mv1.0e-WG3NT (Feb 17 2005 11:12:51)\r\n   \x1b[0m{Realm Of Legends}\r\n\x1b[32m[package text]\r\n\r\n\x1b[1;30m[\x1b[37mD\x1b[30m] . \x1b[0mCharacter Descriptions\r\n\x1b[1;30m[\x1b[37mR\x1b[30m] . \x1b[0mCharacter Registries\r\n\x1b[1;30m[\x1b[37mI\x1b[30m] . \x1b[0mInformation\r\n\x1b[1;30m[\x1b[37mX\x1b[30m] . \x1b[0mMajorMUD Main Menu\r\n\r\n\x1b[0;1;30m[\x1b[37mL\x1b[30m] . \x1b[0mPurchase an additional Life\r\n\r\n\x1b[0;1;30m[\x1b[37mS\x1b[30m] . \x1b[0mView/Delete Character Descriptions\r\n\r\n\x1b[0m\r\n\x1b[1;30m[\x1b[0mMUDENT\x1b[1;30m]\x1b[0m: |
+description_menu:
+\x1b[0m\x1b[2J\r\n\x1b[35mCharacter Descriptions\r\n\r\n\x1b[36m[package text]\r\n\x1b[1;30m=\x1b[0m-\x1b[1;30m=\x1b[0m-\x1b[1;30m=\x1b[0m-\x1b[1;30m=\x1b[0m-\x1b[1;30m=\x1b[0m-\x1b[1;30m=\x1b[0m-\x1b[1;30m=\x1b[0m-\x1b[1;30m=\x1b[0m-\x1b[1;30m=\x1b[0m-\x1b[1;30m=\r\n\x1b[0;32m<None>\r\n\r\n\x1b[1;30m[\x1b[37mD\x1b[30m] . \x1b[0mChange your Character Description\r\n\x1b[1;30m[\x1b[37mA\x1b[30m] . \x1b[0mAbout Character Descriptions\r\n\x1b[1;30m[\x1b[37mX\x1b[30m] . \x1b[0mExit to Entertainment Utilities\r\n\r\n\x1b[0;1;33mThis description has not been approved yet.\r\n\r\n\x1b[0m\r\n\x1b[1;30m[\x1b[0mMUDENT\x1b[1;30m]\x1b[0m: |
+description_cost:
+This will cost you 250 copper.\r\nDo you wish to continue? |
+description_about:
+\x1b[0m\x1b[2J\r\n\x1b[35mCharacter Descriptions\r\n\r\n\x1b[32m[package text]\r\n[package text]\r\n[package text]\r\n\r\n[package text]\r\n      [package text]\r\n\x1b[0m\r\n\x1b[1;30m[\x1b[0mMUDENT\x1b[1;30m]\x1b[0m: |
+information:
+\x1b[0m\x1b[2J\r\n[package text]\r\n\r\n\x1b[37m[package text]\r\ne-mail at \x1b[32msupport@majormud.com \x1b[37m(Internet).\r\n\r\n\x1b[0m\r\n\x1b[1;30m[\x1b[0mMUDENT\x1b[1;30m]\x1b[0m: |
+sysop_menu:
+\x1b[0m\x1b[2J\r\n \x1b[1m[package text]\r\n\x1b[0m{Realm Of Legends}\r\n\x1b[32m[package text]\r\n\r\n\x1b[1;30m[\x1b[37mV\x1b[30m] . \x1b[0mView a Description\r\n\x1b[1;30m[\x1b[37mD\x1b[30m] . \x1b[0mDelete a Description\r\n\x1b[1;30m[\x1b[37mL\x1b[30m] . \x1b[0mList Descriptions awaiting approval\r\n\x1b[1;30m[\x1b[37mA\x1b[30m] . \x1b[0mApprove a user\'s Description\r\n\x1b[1;30m[\x1b[37mX\x1b[30m] . \x1b[0mExit to Entertainment Utilities\r\n\r\n\x1b[0m\r\n\x1b[1;30m[\x1b[0mMUDENT\x1b[1;30m]\x1b[0m: |
+registry_menu:
+\x1b[0m\x1b[2J\r\n\x1b[32m[package text]\r\n\x1b[1;30m=\x1b[0m-\x1b[1;30m=\x1b[0m-\x1b[1;30m=\x1b[0m-\x1b[1;30m=\x1b[0m-\x1b[1;30m=\x1b[0m-\x1b[1;30m=\x1b[0m-\x1b[1;30m=\x1b[0m-\x1b[1;30m=\x1b[0m-\x1b[1;30m==\r\n\r\n[\x1b[37mE\x1b[30m] . \x1b[0mCreate/Edit your Registry entry\r\n\x1b[1;30m[\x1b[37mS\x1b[30m] . \x1b[0mSearch for Registry entries\r\n\x1b[1;30m[\x1b[37mL\x1b[30m] . \x1b[0mLook up another user\'s entry\r\n\x1b[1;30m[\x1b[37mX\x1b[30m] . \x1b[0mExit to Entertainment Utilities\r\n\r\n\x1b[0;1;30m[\x1b[37mR\x1b[30m] . \x1b[0mRemove a Registry entry\r\n\x1b[0m\r\n\x1b[1;30m[\x1b[0mMUDREG\x1b[1;30m]\x1b[0m:|
+registry_editor:
+Current registry settings:\r\n\x1b[0;37m 1->\x1b[0m  \x1b[32mBirthplace: \x1b[0;36;40m\r\n\x1b[0;37m 2->\x1b[0m  \x1b[32mAssociates: \x1b[0;36;40m\r\n\x1b[0;37m 3->\x1b[0m     \x1b[32mEnemies: \x1b[0;36;40m\r\n\x1b[0;37m 4->\x1b[0m \x1b[32mFav Hangout: \x1b[0;36;40m\r\n\x1b[0;37m 5->\x1b[0;32m  Fav Weapon: \x1b[0;36;40m\r\n\x1b[0;37m 6->\x1b[0m    \x1b[32mDemeanor: \x1b[0;36;40m\r\n\x1b[0;37m 7->\x1b[0m    \x1b[32mDislikes: \x1b[0;36;40m\r\n\x1b[0;37m 8->\x1b[0m    \x1b[32mComments: \x1b[0;36;40m\r\n\x1b[0;37m 9->\x1b[0m            \x1b[32m: \x1b[0;36;40m\r\n\x1b[0;37m10->\x1b[0m  \x1b[32mLast Words: \x1b[0;36;40m\r\n\x1b[0;37m11->\x1b[0m         \x1b[32mAge: Default based on time played\r\n\x1b[0m\r\nEnter a line number to change, \x1b[1;33mX \x1b[0mto save and exit, or\r\n\x1b[1;33mQ \x1b[0mto exit without saving.\r\n\r\n\x1b[32mChoice:|
+life_confirm:
+\x1b[0mThis will cost you \x1b[1;33m10000 \x1b[0mcopper.\r\n\r\n\x1b[32mAre you sure that you wish to continue? |

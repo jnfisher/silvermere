@@ -50,6 +50,7 @@ fn plain_player() -> MenuInput<'static> {
         version: MUDVER,
         race_change: None,
         sysop: false,
+        plus: false,
         tournament: false,
     }
 }
@@ -186,6 +187,25 @@ fn sysop_and_tournament_lines() {
     assert_eq!(l.len(), 22);
 }
 
+// the add-on line sits after the race change and before the sysop entry
+#[test]
+fn plus_line_sits_between_race_change_and_sysop() {
+    let menu = render_menu(MenuInput {
+        race_change: Some(RaceChange {
+            class_too: false,
+            minutes_left: 5,
+        }),
+        sysop: true,
+        plus: true,
+        ..plain_player()
+    });
+    let l = lines(&menu);
+    assert_eq!(l[16], "[CHANGERACE] . Race Change [5 game minutes left]");
+    assert_eq!(l[18], "[*] . MajorMUD Plus Extensions");
+    assert_eq!(l[19], "");
+    assert_eq!(l[20], "[SYSOP] . For Sysop Menu");
+}
+
 // the title shows whatever version string the config gives
 #[test]
 fn version_is_config() {
@@ -235,6 +255,7 @@ fn snapshots() {
                 minutes_left: 0,
             }),
             sysop: true,
+            plus: true,
             tournament: true,
             ..plain_player()
         }),

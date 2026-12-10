@@ -187,10 +187,13 @@ and `render_login_greeting` is `USRLOGIN` with `SHORTVER`. Their texts are in
 
 The long, prose-like text is not in the repository: the server reads it from the downloaded
 package when it starts (T-138; `silvermere-text`'s `package` module). The import copies the
-module's three message files into `<data_dir>/assets/` and writes the long screens it takes
-out of `WCCMMUD.DLL` into `DLLTEXT.TXT` there ([import.md](import.md#assets)); a data directory
-without them gets them from the cached package at start-up. `PackageText::load` parses them and
-`package::install` makes them the process's text:
+game's three message files into `<data_dir>/assets/` and writes the long screens it takes out
+of `WCCMMUD.DLL` into `DLLTEXT.TXT` there ([import.md](import.md#assets)); a data directory
+without them gets them from the cached package at start-up. MajorMUD Plus's message file is a
+fifth one: the stock package ships it, so the import installs it, a start-up adds it to a
+data directory that lacks it, and `--plus` replaces it.
+`PackageText::load` parses them
+and `package::install` makes them the process's text:
 
 | From | What | Used by |
 |---|---|---|
@@ -198,23 +201,31 @@ without them gets them from the cached package at start-up. `PackageText::load` 
 | `WCCTEXT.MSG` | the six text blocks `goodtext`, `goodpmpt`, `chsrace`, `chsclass`, `menutext`, `menupmpt`, and the full-screen forms `EDITCHA1` and `EDTCHAN2` | `goodtext`; the full-screen character editor (T-063) |
 | `WCCMMHLP.MSG` | the overview (`HL1B0`) and 131 topics | HELP |
 | `DLLTEXT.TXT` | the long catalogue screens of `package::MOVED_KEYS` | the main menu's About, Information and Counts screens (ANSI and plain), the SYSOP help and menu, the line-mode chart, and a few long notices |
+| `WCCMMPLS.MSG` | MajorMUD Plus's long screens, `package::PLUS_MOVED_KEYS`: the Plus menu, the description menu, its about screen, the sysop menu, the registry menu and the information screen | the Plus add-on; ships with the stock package and is installed by the import, `--plus` replaces it, and its `INFOTEXT` copyright line is dropped |
 
 The moved catalogue entries keep their keys and arguments in `catalogue.toml`, so `Msg` still
-has them; their catalogue text is the notice `package::NOT_INSTALLED`, which is what they print
-while no text is installed. Once it is, the renderer takes their template from the package.
-HELP without the text prints the same notice (the built-in topics still work), and character
-creation uses the line-mode editor. The short messages stay in `catalogue.toml` and
-`prompt.toml`.
+has them; their catalogue text is the notice `package::NOT_INSTALLED` for the game's screens
+and `package::PLUS_NOT_INSTALLED` for Plus, which is what they print while no text is
+installed. Once it is, the renderer takes their template from the package. HELP without the
+text prints the game notice (the built-in topics still work), and character creation uses the
+line-mode editor. The short messages stay in `catalogue.toml` and `prompt.toml`. A missing
+`WCCMMPLS.MSG` is added from the cached package at start-up like the game's own files; when
+that cannot be done it is not an error and does not stop the game's own text loading; a present but
+invalid one is reported by the start-up check and, when that cannot repair it, is left out
+while the game's own text still loads. `INFOTEXT` loses its copyright line at parse
+time, including the shipped line that starts with an SGR escape.
 
-The release guard (`tools/release/moved-text-guard.py`) checks that the published tree holds
-none of this text, and `crates/silvermere-text/tests/package_text.rs` that what the package
-gives is byte for byte the text the repository held before (hashes of every help topic, text
-block, form and rendered screen). Tests compare against the text loaded from the stock package,
-and snapshots replace it with `[package text]` (`PackageText::redact`).
+The release guard checks that the published tree holds none of this text, and
+`crates/silvermere-text/tests/package_text.rs` that what the package gives is byte for byte the
+text the repository held before (hashes of every help topic, text block, form and rendered
+screen). Tests compare against the text loaded from the stock package, and snapshots replace it
+with `[package text]` (`PackageText::redact`).
 
 The numeric options of `WCCMMUD.MSG` are not text; they are in `docs/config-defaults.md`.
-`prompt.toml` still carries its own copies of the four short texts the menu and entry screen
-print, and `tests/msg_catalogue.rs` checks that they equal the text blocks the package gives.
+MajorMUD Plus's option records in `WCCMMPLS.MSG` are ignored for the same reason: `[game.plus]`
+owns every value. `prompt.toml` still carries its own copies of the four short texts the menu
+and entry screen print, and `tests/msg_catalogue.rs` checks that they equal the text blocks the
+package gives.
 
 **Escapes and line ends.** In the `.MSG` text `~}` is a literal `}` and `~~` a literal `~`
 (so `MENUTEXT` writes the world name as `{Realm Of Legends~}`). The reader drops every CR

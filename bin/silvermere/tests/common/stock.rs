@@ -254,13 +254,24 @@ pub async fn start_ticked_by_test(url: &str) -> silvermere::Running {
     start_with(url, |cfg| cfg.game.sec_fast = 86_400).await
 }
 
-/// Creates the account `user`/`password` in the database.
-pub async fn add_account(url: &str, user: &str, password: &str) {
+/// Creates the account `user`/`password` with `roles` and returns it.
+pub async fn add_account_with_roles(
+    url: &str,
+    user: &str,
+    password: &str,
+    roles: &[Role],
+) -> silvermere_auth::Account {
     let db = Db::connect_and_migrate(url).await.unwrap();
-    create_with_cost(&db, user, password, &[Role::Player], Cost::Low)
+    let account = create_with_cost(&db, user, password, roles, Cost::Low)
         .await
         .unwrap();
     db.close().await;
+    account
+}
+
+/// Creates the player account `user`/`password` in the database.
+pub async fn add_account(url: &str, user: &str, password: &str) {
+    add_account_with_roles(url, user, password, &[Role::Player]).await;
 }
 
 /// Logs in and answers the menus up to the `[MAJORMUD]:` prompt.

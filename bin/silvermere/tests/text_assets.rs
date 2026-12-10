@@ -42,7 +42,7 @@ fn missing_text_comes_from_the_cached_package() {
     assert!(missing_text_assets(&assets).unwrap().is_empty());
     assert_eq!(std::fs::read(assets.join("wccmmhlp.msg")).unwrap(), own);
     assert_eq!(std::fs::read(assets.join("WCCMMUD.NOT")).unwrap(), b"notes");
-    for name in ["WCCMMUD.MSG", "WCCTEXT.MSG", "DLLTEXT.TXT"] {
+    for name in ["WCCMMUD.MSG", "WCCTEXT.MSG", "DLLTEXT.TXT", "WCCMMPLS.MSG"] {
         assert_eq!(
             std::fs::read(assets.join(name)).unwrap(),
             std::fs::read(silvermere_testkit::stock::assets_dir().join(name)).unwrap(),
@@ -130,4 +130,31 @@ fn a_skipped_dll_text_comes_from_the_cached_package() {
     std::fs::remove_dir_all(silvermere::stock::cache_dir(&data)).unwrap();
     silvermere::stock::complete_text_assets(&data, false);
     assert_eq!(missing_text_assets(&assets).unwrap(), ["DLLTEXT.TXT"]);
+}
+
+// MajorMUD Plus's text is a fifth file the start-up completes: a broken one is found by the
+// start-up check and replaced from the package.
+#[test]
+fn a_broken_plus_file_is_found_by_the_start_up_check() {
+    let (data, assets) = with_stock_text("text-assets-plus-broken");
+    std::fs::write(assets.join("WCCMMPLS.MSG"), b"MAINMENU {never closed\r\n").unwrap();
+    let err = PackageText::load(&assets).unwrap_err();
+    assert_eq!(err.file, "WCCMMPLS.MSG");
+
+    silvermere::stock::complete_text_assets(&data, false);
+    PackageText::load(&assets).expect("the start-up check replaces the broken Plus text");
+    assert_eq!(
+        std::fs::read(assets.join("WCCMMPLS.MSG.REALM")).unwrap(),
+        b"MAINMENU {never closed\r\n"
+    );
+}
+
+// The importer writes the file name the text crate reads: one add-on file, two crates, so
+// the two constants must stay equal.
+#[test]
+fn the_plus_text_file_name_agrees_across_crates() {
+    assert_eq!(
+        silvermere_import::assets::PLUS_TEXT_FILE,
+        silvermere_text::package::PLUS_TEXT_FILE
+    );
 }

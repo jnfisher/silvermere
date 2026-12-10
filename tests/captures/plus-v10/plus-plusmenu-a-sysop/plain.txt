@@ -1,0 +1,73 @@
+
+ M A J O R  M U D v1.11p-WG3NT (Dec 30 2005 14:20:26)
+{Realm Of Legends}
+*ANSI RECOMMENDED*
+
+[E] . Enter the Realm
+[H] . Help
+[A] . About the Game
+[C] . Game Counts
+[T] . Topten Adventurers
+[G] . Topten Gangs
+[W] . Who's in the Realm
+[R] . Release Notes
+[I] . Information
+[X] . Exit Game
+
+[*] . MajorMUD Plus Extensions
+
+[SYSOP] . For Sysop Menu
+
+>>> '*\r'
+[MAJORMUD]: *
+
+ M A J O R  M U D  P l u s v1.0e-WG3NT (Feb 17 2005 11:12:51)
+   {Realm Of Legends}
+*Entertainment Edition*
+
+[D] . Character Descriptions
+[R] . Character Registries
+[I] . Information
+[X] . MajorMUD Main Menu
+
+[L] . Purchase an additional Life
+
+[S] . View/Delete Character Descriptions
+
+
+>>> 'A\r'
+[MUDENT]: A
+Not implemented yet.
+>>> 'X\r'
+X
+
+ M A J O R  M U D v1.11p-WG3NT (Dec 30 2005 14:20:26)
+{Realm Of Legends}
+*ANSI RECOMMENDED*
+
+[E] . Enter the Realm
+[H] . Help
+[A] . About the Game
+[C] . Game Counts
+[T] . Topten Adventurers
+[G] . Topten Gangs
+[W] . Who's in the Realm
+[R] . Release Notes
+[I] . Information
+[X] . Exit Game
+
+[*] . MajorMUD Plus Extensions
+
+[SYSOP] . For Sysop Menu
+
+>>> 'X\r'
+[MAJORMUD]: X
+ 
+
+Main System Menu (TOP)
+>>> 'X\r'
+Make your selection (T,I,F,E,L,A,P,D,R,Q,N,M,U,S,? for help, or X to exit): X
+
+You are about to terminate this connection!
+
+Are you sure (Y/N)? 

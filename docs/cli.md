@@ -208,6 +208,7 @@ silvermere import [OPTIONS] [ZIP|DIR|FILE.mdb]
 | `--live` | read a running realm's `WCC*.DAT` files and import its players; needs `--from` |
 | `--map-files <MAP_FILES>` | the room files, in order (comma separated) |
 | `--overwrite-assets` | replace the files already in `<data_dir>/assets/` |
+| `--plus <DIR\|ZIP>` | replace the stock package's MajorMUD Plus `WCCMMPLS.MSG` in `<data_dir>/assets/` with another edition's copy |
 | `--dry-run` | decode and count only; write nothing |
 | `--json <OUT>` | also write the decoded records as `OUT/<TABLE>.jsonl` |
 | `--content-only` | write content tables only; leave state untouched |

@@ -1,0 +1,130 @@
+[0;37;40m[0m[2J
+ [1mM A J O R  M U D [33mv1.11p-WG3NT (Dec 30 2005 14:20:26)
+[0m{Realm Of Legends}
+[1;35m*ANSI RECOMMENDED*
+
+[30m[[37mE[30m] . [0mEnter the Realm
+[1;30m[[37mH[30m] . [0mHelp
+[1;30m[[37mA[30m] . [0mAbout the Game
+[1;30m[[37mC[30m] . [0mGame Counts
+[1;30m[[37mT[30m] . [0mTopten Adventurers
+[1;30m[[37mG[30m] . [0mTopten Gangs
+[1;30m[[37mW[30m] . [0mWho's in the Realm
+[1;30m[[37mR[30m] . [0mRelease Notes
+[1;30m[[37mI[30m] . [0mInformation
+[1;30m[[37mX[30m] . [0mExit Game
+
+[1;30m[[37m*[30m] . [0mMajorMUD Plus Extensions
+
+[1;30m[[37mSYSOP[30m] . [0mFor Sysop Menu
+
+[1;30m[[0mMAJORMUD[1;30m][0m: [0;37;40m*
+[0m[2J
+ [1mM A J O R  M U D  P l u s [33mv1.0e-WG3NT (Feb 17 2005 11:12:51)
+   [0m{Realm Of Legends}
+[32m*Entertainment Edition*
+
+[1;30m[[37mD[30m] . [0mCharacter Descriptions
+[1;30m[[37mR[30m] . [0mCharacter Registries
+[1;30m[[37mI[30m] . [0mInformation
+[1;30m[[37mX[30m] . [0mMajorMUD Main Menu
+
+[0;1;30m[[37mL[30m] . [0mPurchase an additional Life
+
+[0;1;30m[[37mS[30m] . [0mView/Delete Character Descriptions
+
+[0m
+[1;30m[[0mMUDENT[1;30m][0m: R
+[0m[2J
+[32mMajorMUD Registry
+[1;30m=[0m-[1;30m=[0m-[1;30m=[0m-[1;30m=[0m-[1;30m=[0m-[1;30m=[0m-[1;30m=[0m-[1;30m=[0m-[1;30m==
+
+[[37mE[30m] . [0mCreate/Edit your Registry entry
+[1;30m[[37mS[30m] . [0mSearch for Registry entries
+[1;30m[[37mL[30m] . [0mLook up another user's entry
+[1;30m[[37mX[30m] . [0mExit to Entertainment Utilities
+
+[0;1;30m[[37mR[30m] . [0mRemove a Registry entry
+[0m
+[1;30m[[0mMUDREG[1;30m][0m:R
+[0m
+Remove which user? Test
+Removed custom registry for Test
+[0m
+[1;30m[[0mMUDREG[1;30m][0m:L
+[0m
+Lookup which user? Test
+[0m[2J
+
+        [32mName: [36mTest Probe
+        [32mRace: [36mHuman                        [32mTitle: [36mApprentice
+         [32mSex: [36mMale                           [32mAge: [36m17
+
+ [32mHair Colour: [36mblack                   [32mReputation: [36mNeutral
+ [32mHair Length: [36mnone                          [32mGang: [36mNone
+  [32mEye Colour: [36mblack          
+
+[0m
+Lookup which user? X
+[0m[2J
+[32mMajorMUD Registry
+[1;30m=[0m-[1;30m=[0m-[1;30m=[0m-[1;30m=[0m-[1;30m=[0m-[1;30m=[0m-[1;30m=[0m-[1;30m=[0m-[1;30m==
+
+[[37mE[30m] . [0mCreate/Edit your Registry entry
+[1;30m[[37mS[30m] . [0mSearch for Registry entries
+[1;30m[[37mL[30m] . [0mLook up another user's entry
+[1;30m[[37mX[30m] . [0mExit to Entertainment Utilities
+
+[0;1;30m[[37mR[30m] . [0mRemove a Registry entry
+[0m
+[1;30m[[0mMUDREG[1;30m][0m:R
+[0m
+Remove which user? Nobody
+Removed custom registry for Nobody
+[0m
+[1;30m[[0mMUDREG[1;30m][0m:X
+[0m[2J
+ [1mM A J O R  M U D  P l u s [33mv1.0e-WG3NT (Feb 17 2005 11:12:51)
+   [0m{Realm Of Legends}
+[32m*Entertainment Edition*
+
+[1;30m[[37mD[30m] . [0mCharacter Descriptions
+[1;30m[[37mR[30m] . [0mCharacter Registries
+[1;30m[[37mI[30m] . [0mInformation
+[1;30m[[37mX[30m] . [0mMajorMUD Main Menu
+
+[0;1;30m[[37mL[30m] . [0mPurchase an additional Life
+
+[0;1;30m[[37mS[30m] . [0mView/Delete Character Descriptions
+
+[0m
+[1;30m[[0mMUDENT[1;30m][0m: X
+[0m[2J
+ [1mM A J O R  M U D [33mv1.11p-WG3NT (Dec 30 2005 14:20:26)
+[0m{Realm Of Legends}
+[1;35m*ANSI RECOMMENDED*
+
+[30m[[37mE[30m] . [0mEnter the Realm
+[1;30m[[37mH[30m] . [0mHelp
+[1;30m[[37mA[30m] . [0mAbout the Game
+[1;30m[[37mC[30m] . [0mGame Counts
+[1;30m[[37mT[30m] . [0mTopten Adventurers
+[1;30m[[37mG[30m] . [0mTopten Gangs
+[1;30m[[37mW[30m] . [0mWho's in the Realm
+[1;30m[[37mR[30m] . [0mRelease Notes
+[1;30m[[37mI[30m] . [0mInformation
+[1;30m[[37mX[30m] . [0mExit Game
+
+[1;30m[[37m*[30m] . [0mMajorMUD Plus Extensions
+
+[1;30m[[37mSYSOP[30m] . [0mFor Sysop Menu
+
+[1;30m[[0mMAJORMUD[1;30m][0m: [0;37;40mX
+ 
+[0m
+[1;32mMain System Menu (TOP)
+[36mMake your selection ([1;36mT,I,F,E,L,A,P,D,R,Q,N,M,U,S,[0;1;36m? for help, or X to exit): X
+[0m
+[1;5mYou are about to terminate this connection!
+
+[0;1;36mAre you sure (Y/N)? 

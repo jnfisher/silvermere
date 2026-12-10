@@ -16,6 +16,7 @@ use crate::repo::active_monsters::ActiveMonsters;
 use crate::repo::bank_books::BankBooks;
 use crate::repo::characters::Characters;
 use crate::repo::classes::Classes;
+use crate::repo::descriptions::Descriptions;
 use crate::repo::evil_points::EvilPoints;
 use crate::repo::gangs::Gangs;
 use crate::repo::item_ownership::ItemOwnerships;
@@ -24,6 +25,7 @@ use crate::repo::messages::Messages;
 use crate::repo::monsters::{MonsterStates, Monsters};
 use crate::repo::profiles::Profiles;
 use crate::repo::races::Races;
+use crate::repo::registries::Registries;
 use crate::repo::rooms::{RoomStates, Rooms};
 use crate::repo::shops::{ShopStocks, Shops};
 use crate::repo::spells::Spells;
@@ -162,6 +164,14 @@ impl Db {
     /// Character profiles (`permrec`).
     pub fn profiles(&self) -> Profiles<'_> {
         Profiles::new(self)
+    }
+    /// MajorMUD Plus descriptions.
+    pub fn descriptions(&self) -> Descriptions<'_> {
+        Descriptions::new(self)
+    }
+    /// MajorMUD Plus character registries.
+    pub fn registries(&self) -> Registries<'_> {
+        Registries::new(self)
     }
     /// Evil points (`evilrec`).
     pub fn evil_points(&self) -> EvilPoints<'_> {

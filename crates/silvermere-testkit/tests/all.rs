@@ -21,6 +21,7 @@ mod m4_spells;
 mod m4_sysop;
 mod normalise;
 mod patterns;
+mod plus_captures;
 mod raw_to_lines;
 mod scripted;
 mod startup_stock;

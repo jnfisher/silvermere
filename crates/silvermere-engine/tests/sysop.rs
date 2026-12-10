@@ -21,7 +21,9 @@ mod sysop {
     use silvermere_types::ids::{
         AccountId, ActiveMonsterId, ItemNo, MapId, RoomId, RoomKey, SessionId as Sid, TextBlockNo,
     };
-    use silvermere_types::records::{Character, EvilRecord, Gang, ItemOwnership, TextBlock};
+    use silvermere_types::records::{
+        Character, EvilRecord, Gang, ItemOwnership, Registry, TextBlock,
+    };
 
     const NEWHAVEN: u32 = 2150;
     const SUPPORT: u32 = 164;
@@ -546,6 +548,35 @@ mod sysop {
             "name_change",
             crate::common::redact(&h.line(s, "sysop god bob change name Robert"))
         );
+    }
+
+    // The registry is keyed by first name, so a rename drops the old name's cache: the next
+    // `E` or lookup reads the new name's row instead of saving the old one under the new name.
+    #[test]
+    fn renaming_a_player_drops_the_registry_keyed_to_the_old_name() {
+        let mut h = Harness::new();
+        let s = h.who("Sid", Role::Sysop);
+        let bob = h.who("Bob", Role::Player);
+        let mut registry = Registry::default();
+        registry.lines[0] = "The Hollow".into();
+        {
+            let sess = h.engine.world.session_mut(bob).unwrap();
+            sess.registry = Some(registry);
+            sess.registry_loaded = true;
+            sess.registry_edit_pending = true;
+            sess.registry_draft = Some(Registry::default());
+            sess.registry_field = Some(1);
+        }
+
+        h.line(s, "sysop god bob change name Robert");
+
+        let sess = h.engine.world.session(bob).unwrap();
+        assert_eq!(sess.character.as_ref().unwrap().firstname, "Robert");
+        assert!(sess.registry.is_none());
+        assert!(!sess.registry_loaded);
+        assert!(!sess.registry_edit_pending);
+        assert!(sess.registry_draft.is_none());
+        assert!(sess.registry_field.is_none());
     }
 
     #[test]

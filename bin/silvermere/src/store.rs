@@ -90,6 +90,27 @@ pub enum Job {
         id: SessionId,
         game: Option<Box<silvermere_types::config::GameConfig>>,
     },
+    DescriptionLookup {
+        id: SessionId,
+        name: String,
+    },
+    DescriptionListing {
+        id: SessionId,
+    },
+    RegistryLoad {
+        id: SessionId,
+        name: String,
+        seq: u64,
+    },
+    RegistryLookup {
+        id: SessionId,
+        name: String,
+        command: bool,
+    },
+    RegistryListing {
+        id: SessionId,
+        from: char,
+    },
     GangQuery {
         id: SessionId,
         query: GangQuery,
@@ -113,7 +134,8 @@ enum Failure {
 }
 
 impl Failure {
-    /// The failure answer `job` owes, or `None` for a write (and `Reload`).
+    /// The failure answer `job` owes, or `None` for a write, `Reload`, and the add-on
+    /// reads, which answer their own failures.
     fn of(job: &Job) -> Option<Self> {
         match job {
             Job::NameCheck { id, .. } => Some(Self::NameCheck(*id)),
@@ -121,7 +143,13 @@ impl Failure {
             Job::GangQuery { id, query } => Some(Self::Gang(*id, query.clone())),
             Job::CleanupScan => Some(Self::Cleanup),
             Job::AccountDeleteScan { account } => Some(Self::AccountDelete(*account)),
-            Job::Persist(_) | Job::Reload { .. } => None,
+            Job::Persist(_)
+            | Job::Reload { .. }
+            | Job::DescriptionLookup { .. }
+            | Job::DescriptionListing { .. }
+            | Job::RegistryLoad { .. }
+            | Job::RegistryLookup { .. }
+            | Job::RegistryListing { .. } => None,
         }
     }
 
@@ -350,6 +378,18 @@ async fn handle(
                 })
                 .await?;
         }
+        Job::Persist(PersistRequest::Description { account, record }) => {
+            db.descriptions().put(account, &record).await?;
+        }
+        Job::Persist(PersistRequest::DeleteDescription { account }) => {
+            db.descriptions().delete(account).await?;
+        }
+        Job::Persist(PersistRequest::Registry { firstname, record }) => {
+            db.registries().put(&firstname, &record).await?;
+        }
+        Job::Persist(PersistRequest::DeleteRegistry { firstname }) => {
+            db.registries().delete(&firstname).await?;
+        }
         Job::Persist(PersistRequest::EvilPoints { account, record }) => {
             persist.send(Write::EvilPoints { account, record }).await?;
         }
@@ -437,8 +477,107 @@ async fn handle(
             let _ = to_engine.send(EngineInput::Custom {
                 session: Some(id),
                 run: Box::new(move |w| match game {
-                    Some(g) => w.config = *g,
+                    // The startup-only keys (`game.addons`, `[game.plus]`, the scheduler's
+                    // periods and caches) cannot change under a running game: keep the
+                    // running values, as the web's Apply now already does.
+                    Some(g) => w.config = crate::web::keep_startup_values(*g, &w.config),
                     None => tracing::warn!("SYSOP RELOAD: the configuration did not load"),
+                }),
+            });
+        }
+        Job::DescriptionLookup { id, name } => {
+            let found = match db.accounts().by_username(&name).await {
+                Ok(Some(account)) => match db.descriptions().get(account.id).await {
+                    Ok(description) => description.map(|d| (account.id, d)),
+                    Err(e) => {
+                        tracing::error!(%e, "MajorMUD Plus description read failed");
+                        None
+                    }
+                },
+                Ok(None) => None,
+                Err(e) => {
+                    tracing::error!(%e, "MajorMUD Plus account lookup failed");
+                    None
+                }
+            };
+            let _ = to_engine.send(EngineInput::Custom {
+                session: Some(id),
+                run: Box::new(move |w| {
+                    silvermere_engine::state::plus::sysop::on_description_lookup(
+                        w, id, &name, found,
+                    );
+                }),
+            });
+        }
+        Job::DescriptionListing { id } => {
+            let names = match db.descriptions().unapproved_usernames().await {
+                Ok(names) => names,
+                Err(e) => {
+                    tracing::error!(%e, "MajorMUD Plus description listing failed");
+                    Vec::new()
+                }
+            };
+            let _ = to_engine.send(EngineInput::Custom {
+                session: Some(id),
+                run: Box::new(move |w| {
+                    silvermere_engine::state::plus::sysop::on_description_listing(w, id, names);
+                }),
+            });
+        }
+        Job::RegistryLoad { id, name, seq } => {
+            // An error is not an empty row: answer the wait without opening an editor on
+            // a default draft, which a save would write over the stored registry.
+            let answer = db.registries().get(&name).await;
+            let _ = to_engine.send(EngineInput::Custom {
+                session: Some(id),
+                run: Box::new(move |w| match answer {
+                    Ok(registry) => silvermere_engine::state::plus::registry::on_load(
+                        w, id, &name, registry, seq,
+                    ),
+                    Err(e) => {
+                        tracing::error!(%e, "MajorMUD Plus registry load failed");
+                        silvermere_engine::state::plus::registry::on_load_failed(w, id, &name, seq);
+                    }
+                }),
+            });
+        }
+        Job::RegistryLookup { id, name, command } => {
+            let found = match by_first_name(db, persist, &name).await {
+                Ok(Some(row)) => match db.registries().get(&row.character.firstname).await {
+                    Ok(registry) => Some((row.character, registry)),
+                    Err(e) => {
+                        tracing::error!(%e, "MajorMUD Plus registry read failed");
+                        Some((row.character, None))
+                    }
+                },
+                Ok(None) => None,
+                Err(e) => {
+                    tracing::error!(%e, "MajorMUD Plus registry name lookup failed");
+                    None
+                }
+            };
+            let _ = to_engine.send(EngineInput::Custom {
+                session: Some(id),
+                run: Box::new(move |w| {
+                    silvermere_engine::state::plus::registry::on_lookup(
+                        w, id, &name, found, command,
+                    );
+                }),
+            });
+        }
+        Job::RegistryListing { id, from } => {
+            let names = db
+                .registries()
+                .names_from(&from.to_string())
+                .await
+                .unwrap_or_else(|e| {
+                    tracing::error!(%e, "MajorMUD Plus registry listing failed");
+                    Vec::new()
+                });
+            let _ = to_engine.send(EngineInput::Custom {
+                session: Some(id),
+                run: Box::new(move |w| {
+                    silvermere_engine::state::plus::registry::on_listing(w, id, names);
                 }),
             });
         }

@@ -1,0 +1,132 @@
+
+ M A J O R  M U D v1.11p-WG3NT (Dec 30 2005 14:20:26)
+{Realm Of Legends}
+*ANSI RECOMMENDED*
+
+[E] . Enter the Realm
+[H] . Help
+[A] . About the Game
+[C] . Game Counts
+[T] . Topten Adventurers
+[G] . Topten Gangs
+[W] . Who's in the Realm
+[R] . Release Notes
+[I] . Information
+[X] . Exit Game
+
+[*] . MajorMUD Plus Extensions
+
+[SYSOP] . For Sysop Menu
+
+>>> '*'
+[MAJORMUD]: *
+
+ M A J O R  M U D  P l u s v1.0e-WG3NT (Feb 17 2005 11:12:51)
+   {Realm Of Legends}
+*Entertainment Edition*
+
+[D] . Character Descriptions
+[R] . Character Registries
+[I] . Information
+[X] . MajorMUD Main Menu
+
+[L] . Purchase an additional Life
+
+[S] . View/Delete Character Descriptions
+
+
+>>> 'S'
+[MUDENT]: S
+
+ M A J O R  M U D   P l u s
+{Realm Of Legends}
+*Entertainment Edition - Sysop Menu*
+
+[V] . View a Description
+[D] . Delete a Description
+[L] . List Descriptions awaiting approval
+[A] . Approve a user's Description
+[X] . Exit to Entertainment Utilities
+
+
+>>> 'V'
+[MUDENT]: V
+>>> 'Test'
+View which user's description? Test
+
+This is a test description.
+Second line of the test description.
+
+>>> 'V'
+[MUDENT]: V
+>>> 'NoSuchUser'
+View which user's description? NoSuchUser
+No description found.
+
+>>> 'A'
+[MUDENT]: A
+>>> 'Test'
+Approve which user's description? Test
+Done.
+
+>>> 'A'
+[MUDENT]: A
+>>> ''
+Approve which user's description? 
+>>> 'Test'
+ which user's description? Test
+Done.
+
+>>> 'L'
+[MUDENT]: L
+Press <enter> to stop the listing.
+No descriptions found!
+
+>>> 'X'
+[MUDENT]: X
+
+ M A J O R  M U D  P l u s v1.0e-WG3NT (Feb 17 2005 11:12:51)
+   {Realm Of Legends}
+*Entertainment Edition*
+
+[D] . Character Descriptions
+[R] . Character Registries
+[I] . Information
+[X] . MajorMUD Main Menu
+
+[L] . Purchase an additional Life
+
+[S] . View/Delete Character Descriptions
+
+
+>>> 'X'
+[MUDENT]: X
+
+ M A J O R  M U D v1.11p-WG3NT (Dec 30 2005 14:20:26)
+{Realm Of Legends}
+*ANSI RECOMMENDED*
+
+[E] . Enter the Realm
+[H] . Help
+[A] . About the Game
+[C] . Game Counts
+[T] . Topten Adventurers
+[G] . Topten Gangs
+[W] . Who's in the Realm
+[R] . Release Notes
+[I] . Information
+[X] . Exit Game
+
+[*] . MajorMUD Plus Extensions
+
+[SYSOP] . For Sysop Menu
+
+[MAJORMUD]: X
+ 
+
+Main System Menu (TOP)
+Make your selection (T,I,F,E,L,A,P,D,R,Q,N,M,U,S,? for help, or X to exit): X
+
+You are about to terminate this connection!
+
+Are you sure (Y/N)? 

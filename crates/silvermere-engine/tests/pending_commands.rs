@@ -346,10 +346,7 @@ fn the_mortally_wounded_gate_lets_exactly_the_listed_commands_through() {
             let gated = items.iter().any(|i| {
                 matches!(
                     i,
-                    Item::Msg {
-                        msg: Msg::MortallyWounded,
-                        ..
-                    }
+                    Item::Msg { msg, .. } if **msg == Msg::MortallyWounded
                 )
             });
             if gated {
@@ -361,13 +358,9 @@ fn the_mortally_wounded_gate_lets_exactly_the_listed_commands_through() {
                 passed.push(cmd);
             } else {
                 assert!(
-                    items.first().is_some_and(|i| matches!(
-                        i,
-                        Item::Msg {
-                            msg: Msg::CmdNormal,
-                            ..
-                        }
-                    )),
+                    items.first().is_some_and(
+                        |i| matches!(i, Item::Msg { msg, .. } if **msg == Msg::CmdNormal)
+                    ),
                     "{cmd:?}: ANSI_NORMAL precedes a command that runs"
                 );
                 passed.push(cmd);
@@ -399,10 +392,7 @@ fn the_mortally_wounded_gate_lets_exactly_the_listed_commands_through() {
             .iter()
             .any(|i| matches!(
                 i,
-                Item::Msg {
-                    msg: Msg::MortallyWounded,
-                    ..
-                }
+                Item::Msg { msg, .. } if **msg == Msg::MortallyWounded
             ))
     );
 }

@@ -101,6 +101,19 @@ pub fn on_checked(world: &mut World, id: SessionId, taken: bool) {
     if !crate::player::save_at(world, id, crate::player::SavePoint::NameValidated) {
         tracing::warn!(?id, "new character not saved (no account bound)");
     }
+    // MajorMUD Plus's registry is keyed by first name, so read whatever row this name
+    // already has: a reroll or a reused name inherits it, as the add-on does. With the
+    // add-on off there is no row to read; a session whose cache was not read asks for it
+    // on its first `E`.
+    if world.config.addon_enabled("plus")
+        && let Some(seq) = world.session_mut(id).map(|s| s.next_registry_load())
+    {
+        world.outbox.push(EngineOutput::RegistryLoad {
+            id,
+            name: name.clone(),
+            seq,
+        });
+    }
     let Some(s) = world.session_mut(id) else {
         return;
     };

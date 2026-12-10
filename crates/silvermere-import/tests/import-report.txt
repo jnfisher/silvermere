@@ -30,5 +30,5 @@ assets [WCCEMB.ZIP]: 10 files, 10 written, 0 kept
 assets [WCCBAN.ZIP]: 10 files, 10 written, 0 kept
 assets [WCCSTA.ZIP]: 14 files, 14 written, 0 kept
 assets [WCCSTO.ZIP]: 7 files, 7 written, 0 kept
-assets [text files]: 8 files, 8 written, 0 kept
+assets [text files]: 9 files, 9 written, 0 kept
 assets [WCCMMUD.DLL]: 1 files, 1 written, 0 kept

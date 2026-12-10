@@ -44,8 +44,9 @@ fn push(world: &mut World, id: SessionId, msg: Msg) {
 ///
 /// The hidden words, in the original's order: `sysop` opens the sysop menu for a sysop
 /// (T-055); `changerace` starts the race change while `can_user_change_race` allows it
-/// ([`race_change::start`]); otherwise it is the `C` it starts with. Not carried: `V`
-/// vacation, the add-on command hooks.
+/// ([`race_change::start`]); otherwise it is the `C` it starts with. The add-ons' `*` hook
+/// is [`crate::state::plus`]. Not carried: `V` vacation and the add-ons' other command
+/// hooks.
 fn main_menu_line(world: &mut World, input: Input<'_>, today: i64) -> Outcome {
     let id = input.id;
     let first = input.line.split_whitespace().next().unwrap_or("");
@@ -55,6 +56,11 @@ fn main_menu_line(world: &mut World, input: Input<'_>, today: i64) -> Outcome {
         return Outcome::Continue;
     }
     if eq_ignore_case(first, "changerace") && race_change::start(world, id) {
+        return Outcome::Continue;
+    }
+    // the add-on owns any command whose first character is `*`
+    if first.starts_with('*') && world.config.addon_enabled("plus") {
+        crate::state::plus::open(world, id);
         return Outcome::Continue;
     }
     match key(input.line) {
