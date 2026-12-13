@@ -78,6 +78,59 @@ thread_local! {
     static HOST: RefCell<Option<Rc<Host>>> = const { RefCell::new(None) };
 }
 
+/// Switches RNG_guard on (`Some(seed)`: `Some(n)` a seed of its own, `None` one from the OS)
+/// or off (`None`). A pack asks for it at load (`sm.rng_guard`); tests call this directly.
+/// Without the `rng_guard` feature it's always off.
+pub fn rng_guard(world: &mut World, seed: Option<Option<u64>>) {
+    set_rng_guard(world, seed);
+}
+
+#[cfg(feature = "rng_guard")]
+fn set_rng_guard(world: &mut World, seed: Option<Option<u64>>) {
+    use silvermere_rng_guard::Guard;
+    world.rng_guard = seed.map(|s| match s {
+        Some(n) => Guard::seeded(n),
+        None => Guard::from_os(),
+    });
+    if let Some(g) = &world.rng_guard {
+        tracing::info!(target: "silvermere::script", seed = g.seed(), "RNG_guard on: scripts draw from their own random stream");
+    }
+}
+
+#[cfg(not(feature = "rng_guard"))]
+fn set_rng_guard(_world: &mut World, _seed: Option<Option<u64>>) {}
+
+/// Whether RNG_guard is on.
+pub fn rng_guarded(world: &World) -> bool {
+    #[cfg(feature = "rng_guard")]
+    return world.rng_guard.is_some();
+    #[cfg(not(feature = "rng_guard"))]
+    {
+        let _ = world;
+        false
+    }
+}
+
+/// Runs `f`, something a script does or caused, with RNG_guard's stream in the server's
+/// place when it's on, so the server's stream sees only the stock game's draws. Inside a
+/// script's call already, the stream is in place and stays. Without RNG_guard, just `f`.
+pub fn with_script_rng<T>(world: &mut World, f: impl FnOnce(&mut World) -> T) -> T {
+    #[cfg(feature = "rng_guard")]
+    {
+        let entered = match world.rng_guard.as_mut() {
+            Some(g) => g.enter(&mut world.rng),
+            None => false,
+        };
+        let out = f(world);
+        if entered && let Some(g) = world.rng_guard.as_mut() {
+            g.leave(&mut world.rng);
+        }
+        out
+    }
+    #[cfg(not(feature = "rng_guard"))]
+    f(world)
+}
+
 /// The running scripts on this thread, if any.
 pub fn host() -> Option<Rc<Host>> {
     HOST.with(|h| h.borrow().clone())
@@ -219,9 +272,21 @@ pub fn start(world: &mut World) -> Result<(), String> {
             .raw_set(format!("{t:?}").to_ascii_lowercase(), true)
             .map_err(|e| e.to_string())?;
     }
+    // RNG_guard: the packs learn whether it's built in, and ask for it while they load
+    let guard_built: Function = prelude.get("guard_built").map_err(|e| e.to_string())?;
+    guard_built
+        .call::<()>(cfg!(feature = "rng_guard"))
+        .map_err(|e| e.to_string())?;
     // the top levels draw from a fixed seed, as at start
     let mut rng = SeededRng::new(0);
     load_sources(&vm, &setup.sources, &mut rng).map_err(|e| e.to_string())?;
+    let guard_asked: Function = prelude.get("guard_asked").map_err(|e| e.to_string())?;
+    let asked: Option<Table> = guard_asked.call(()).map_err(|e| e.to_string())?;
+    let seed = match &asked {
+        Some(t) => Some(t.get::<Option<u64>>("seed").map_err(|e| e.to_string())?),
+        None => None,
+    };
+    set_rng_guard(world, seed);
     // the definitions' records are in the world already; their tags are kept for scripts
     let tags = collector
         .finish()
@@ -326,17 +391,21 @@ pub(crate) fn call_one(
         return None;
     }
     let a = args(&host, host.vm.lua()).ok()?;
-    world.script_depth += 1;
-    let mut api = api::EngineHost { world, tier };
-    let result = host
-        .vm
-        .call_host::<Value>(f, a, host.vm.budget(tier), &mut api);
-    let world = api.world;
-    world.script_depth -= 1;
-    // the kills the call dealt, after its own lines
-    if world.script_depth == 0 {
-        combat::finish_pending_kills(world);
-    }
+    // the call, and the kills it dealt, draw from RNG_guard's stream when it's on
+    let result = with_script_rng(world, |world| {
+        world.script_depth += 1;
+        let mut api = api::EngineHost { world, tier };
+        let result = host
+            .vm
+            .call_host::<Value>(f, a, host.vm.budget(tier), &mut api);
+        let world = api.world;
+        world.script_depth -= 1;
+        // the kills the call dealt, after its own lines
+        if world.script_depth == 0 {
+            combat::finish_pending_kills(world);
+        }
+        result
+    });
     let tripped = host.stats.borrow_mut().record(file, event, &result);
     if tripped {
         tracing::error!(

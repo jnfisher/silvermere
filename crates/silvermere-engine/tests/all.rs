@@ -85,6 +85,7 @@ mod player_record;
 mod plus;
 mod progression;
 mod restock;
+mod rng_guard;
 mod room_display;
 mod room_spells;
 mod scheduler;

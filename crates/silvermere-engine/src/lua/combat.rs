@@ -527,6 +527,11 @@ pub fn queue_counter(world: &mut World, id: SessionId, mon: ActiveMonsterId, opt
 /// what each did so scripts can tell the room. A counter's kill is finished after its hooks,
 /// as a script's own blow's is.
 pub fn run_counters(world: &mut World) {
+    // a script's counters: RNG_guard's stream, when it's on
+    super::with_script_rng(world, run_counters_now);
+}
+
+fn run_counters_now(world: &mut World) {
     let queued = std::mem::take(&mut world.script_counters);
     for (id, mon, opts) in queued {
         world.script_depth += 1;

@@ -1,6 +1,7 @@
 # commons: a Lua library pack, roll hooks and a script RNG
 
-Status: **draft** (2026-12-13); Jeff's answers are in [Decisions](#decisions). The library pack is
+Status: **agreed** (2026-12-13), with Jeff's answers in [Decisions](#decisions); being built: step 2
+(the `silvermere_rng_guard` crate and `sm.rng_guard`) is in. The library pack is
 **commons** (in silvermere-modules, folder `commons`). The script RNG is the crate
 `silvermere_rng_guard`, switched on by the **RNG_guard** mod pack.
 
@@ -130,13 +131,14 @@ stream of their own. **The RNG_guard mod pack switches it on**:
   the engine, which `bin/silvermere` passes through. Proposed: on by default, so a sysop's only
   switch is the pack.
 - **Switched on by the pack:** RNG_guard (in silvermere-modules) calls a Load-tier primitive,
-  `sm.rng_guard{ seed = n }`, when it loads. Installing the pack turns the guard on, and removing
+  `sm.rng_guard{ seed = n }` (or `sm.rng_guard()` for a seed from the OS), when it loads. The
+  call only records the ask; the engine switches the guard on once every script has loaded. Installing the pack turns the guard on, and removing
   it (`silvermere scripts remove`) turns it off. No engine config key. On a server built without
   the feature, the call fails with a clear error naming the feature, and the pack says so on
   load.
 - **Seeded by hand for tests:** the pack's `[settings] seed = 1234` in its `pack.toml`, passed to
   the call (as `game.rng_seed` seeds the server's stream). Engine tests call
-  `lua::rng_guard(world, Some(1234))` directly.
+  `lua::rng_guard(world, Some(Some(1234)))` directly.
 - **Without the pack**, `math.random` and the primitives draw from the server's stream, as today.
 
 The swap point already exists: `math.random` draws from `Host::rng()`, which the engine

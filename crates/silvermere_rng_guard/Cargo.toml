@@ -1,0 +1,21 @@
+[package]
+name = "silvermere_rng_guard"
+description = "RNG_guard: scripts' own random stream, so a mod never moves the server's."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+# one test binary for all of tests/ (tests/all.rs), not one per file (T-129)
+autotests = false
+
+[lints]
+workspace = true
+
+[dependencies]
+silvermere-rules.workspace = true
+rand.workspace = true
+
+[[test]]
+name = "all"
+path = "tests/all.rs"

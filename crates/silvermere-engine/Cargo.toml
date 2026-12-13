@@ -18,6 +18,7 @@ silvermere-rules.workspace = true
 silvermere-script.workspace = true
 silvermere-text.workspace = true
 silvermere-types.workspace = true
+silvermere_rng_guard = { workspace = true, optional = true }
 jiff.workspace = true
 metrics.workspace = true
 serde_json.workspace = true
@@ -34,6 +35,11 @@ regex.workspace = true
 serde.workspace = true
 sha2.workspace = true
 ureq.workspace = true
+
+[features]
+# RNG_guard: scripts' own random stream (crates/silvermere_rng_guard), which the RNG_guard
+# pack switches on. bin/silvermere builds it in by default.
+rng_guard = ["dep:silvermere_rng_guard"]
 
 [[test]]
 name = "all"

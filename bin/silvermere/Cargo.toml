@@ -14,6 +14,11 @@ autotests = false
 [lints]
 workspace = true
 
+[features]
+default = ["rng_guard"]
+# RNG_guard: scripts' own random stream, for the RNG_guard pack (design/script-library.md)
+rng_guard = ["silvermere-engine/rng_guard"]
+
 [dependencies]
 silvermere-api.workspace = true
 silvermere-auth.workspace = true

@@ -44,6 +44,9 @@ also stops the server's start, naming the file.
 - **Sandbox:**
   - The libraries are `table`, `string`, `math` and `utf8`. There is no `io`, `os` or `debug`, and no coroutines.
   - `math.random` draws from the game's own seeded generator, so a seeded test replays exactly.
+- **RNG_guard:** by default scripts share the game's random stream, so a script that draws takes numbers the stock game would have used, and a seeded run (`game.rng_seed`) comes out differently with the script installed. With RNG_guard on, everything a script does draws from a stream of its own: its `math.random`, and every roll the game makes for it (an extra blow, a walk's checks, the kill it deals). The game's stream then sees only the stock game's draws, so two servers on the same seed, one with the mods and one without, give the stock game the same numbers. A script can't tell which stream it has.
+  - A pack switches it on at load with `sm.rng_guard()` (a seed from the OS) or `sm.rng_guard{ seed = n }` (a seed of its own, for repeatable runs). It answers `true`, or `false` on a server built without it (and `nil` while the definitions are collected, the first of the two runs, so test for `false`). Called anywhere but a file's top level, it's an error. The RNG_guard pack in silvermere-modules does this and nothing else: installing it turns the guard on, and removing it turns it off.
+  - The server binary builds it in by default (its `rng_guard` feature; `crates/silvermere_rng_guard`). Built with `--no-default-features`, the call answers `false` and scripts share the game's stream.
 - **Budgets:** every call into a script has an instruction budget for the kind of hook. It is counted every 100 instructions, and a call a script makes inside another spends the outer budget too. `pcall` can't catch a budget stop.
 
   The budgets below are the defaults. A sysop can raise or lower each in `[scripts.budgets]` ([config.md](config.md)).

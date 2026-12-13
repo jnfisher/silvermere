@@ -309,6 +309,10 @@ pub struct World {
     /// How many walks scripts queued in a blow's hooks, made after it
     /// ([`crate::lua::run_queued_walks`]).
     pub script_walks: u32,
+    /// RNG_guard: scripts' own random stream, when a pack switched it on (`sm.rng_guard`);
+    /// [`crate::lua::with_script_rng`] puts it in `rng`'s place while a script runs.
+    #[cfg(feature = "rng_guard")]
+    pub rng_guard: Option<silvermere_rng_guard::Guard>,
     /// How many script calls are running (nested hooks count each). While any is, a kill a
     /// script deals (`p:extra_blow`, `m:damage`) waits in `script_kills`.
     pub script_depth: u32,
@@ -460,6 +464,8 @@ impl World {
             script_stuns: BTreeMap::new(),
             script_counters: Vec::new(),
             script_walks: 0,
+            #[cfg(feature = "rng_guard")]
+            rng_guard: None,
             script_depth: 0,
             script_kills: Vec::new(),
             script_round: false,
