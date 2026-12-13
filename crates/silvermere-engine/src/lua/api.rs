@@ -429,6 +429,43 @@ function sm.room.cast(map, room, spell, target)
   return op('room_cast', map, room, spell, kind, rawget(target, 'id'))
 end
 
+-- the room's exits as they are now, by direction name
+function sm.room.exits(map, room)
+  room_key(map, room, 'sm.room.exits(map, room)')
+  return op('room_exits', map, room)
+end
+-- the direction out of `to` that leads back to `from`, or nil: exits needn't go both ways
+function sm.room.way_back(from, to)
+  local usage = 'sm.room.way_back({ map = n, room = n }, { map = n, room = n })'
+  if type(from) ~= 'table' or type(to) ~= 'table' then error(usage, 2) end
+  room_key(to.map, to.room, usage)
+  for _, dir in ipairs(sm.room.directions) do
+    local e = sm.room.exits(to.map, to.room)[dir]
+    if e and e.map == from.map and e.room == from.room then return dir end
+  end
+  return nil
+end
+sm.room.directions = { 'north', 'south', 'east', 'west', 'northeast', 'northwest',
+                       'southeast', 'southwest', 'up', 'down' }
+-- a line to everyone in a room, but those left out (`except`: a player, or a list of two)
+function sm.room.tell(map, room, text, colour, opts)
+  local usage = 'sm.room.tell(map, room, text, colour or nil, { except = player or { player, player } } or nil)'
+  room_key(map, room, usage)
+  if text == nil then error(usage, 2) end
+  local except = opts and opts.except
+  local a, b
+  if type(except) == 'table' and getmetatable(except) == player_mt then
+    a = rawget(except, 'id')
+  elseif type(except) == 'table' then
+    if #except > 2 then error('sm.room.tell: except leaves out at most two players', 2) end
+    a = except[1] and rawget(except[1], 'id')
+    b = except[2] and rawget(except[2], 'id')
+  elseif except ~= nil then
+    error(usage, 2)
+  end
+  op('room_tell', map, room, tostring(text), colour, a, b)
+end
+
 -- a player to the room, as a teleport takes him: true when he went
 function sm.room.move(map, room, p)
   local usage = 'sm.room.move(map, room, player)'
@@ -590,6 +627,7 @@ fn room_op(
         match op {
             "room_players" | "room_wild_monsters" => Vec::<i64>::new().into_lua_multi(lua),
             "room_cast" | "room_move" => false.into_lua_multi(lua),
+            "room_exits" => lua.create_table()?.into_lua_multi(lua),
             _ => ().into_lua_multi(lua),
         }
     };
@@ -697,6 +735,29 @@ fn room_op(
             }
             true.into_lua_multi(lua)
         }
+        "room_exits" => room_exits(w, lua, key)?.into_lua_multi(lua),
+        "room_tell" => {
+            let text: String = arg(lua, args, 2, op)?;
+            let colour: Option<String> = arg(lua, args, 3, op)?;
+            let msg = coloured_text(colour.as_deref(), text)
+                .map_err(silvermere_script::mlua::Error::runtime)?;
+            let except = |i: usize| -> silvermere_script::mlua::Result<Option<SessionId>> {
+                let id: Option<i64> = arg(lua, args, i, op)?;
+                Ok(id.and_then(|n| u16::try_from(n).ok()).map(SessionId))
+            };
+            let leave_out = [except(4)?, except(5)?];
+            tell_room(
+                w,
+                key,
+                leave_out,
+                Noise::Always,
+                TellBlind::All,
+                false,
+                None,
+                &msg,
+            );
+            ().into_lua_multi(lua)
+        }
         "room_move" => {
             if w.room_hooks.before > 0 {
                 return Err(silvermere_script::mlua::Error::runtime(
@@ -726,6 +787,71 @@ fn room_op(
     }
 }
 
+/// The exits of the room `key` as they are now, for `sm.room.exits`: a table by direction
+/// name of `{ map, room, kind, open, locked }`. A direction with no exit is left out. `kind`
+/// is the exit type's name in lower case, words joined by `_` (`door`, `map_change`); `open`
+/// is false for a shut or locked door, gate or keyed exit, `locked` true for a locked one.
+fn room_exits(
+    w: &World,
+    lua: &Lua,
+    key: silvermere_types::ids::RoomKey,
+) -> silvermere_script::mlua::Result<silvermere_script::mlua::Table> {
+    use silvermere_types::enums::Direction;
+    use silvermere_types::records::{ExitParams, Lock};
+    let t = lua.create_table()?;
+    let Some(exits) = crate::movement::exits::live_exits(w, key) else {
+        return Ok(t);
+    };
+    for dir in Direction::COMPASS {
+        let exit = exits[usize::from(dir.code())];
+        if exit.target.0 == 0 {
+            continue;
+        }
+        let params = exit.params();
+        let map = match params {
+            ExitParams::MapChange { map } => map,
+            _ => key.map,
+        };
+        let lock = match params {
+            ExitParams::Door(d) | ExitParams::Gate(d) => Some(d.lock),
+            ExitParams::Key(k) => Some(k.lock),
+            _ => None,
+        };
+        let kind = exit
+            .kind
+            .name()
+            .unwrap_or("unknown")
+            .to_ascii_lowercase()
+            .replace(' ', "_");
+        let e = lua.create_table()?;
+        e.set("map", i64::from(map.0))?;
+        e.set("room", i64::from(exit.target.0))?;
+        e.set("kind", kind)?;
+        e.set("open", lock.is_none_or(|l| l == Lock::Open))?;
+        e.set("locked", lock == Some(Lock::Locked))?;
+        t.set(direction_name(dir), e)?;
+    }
+    Ok(t)
+}
+
+/// A direction's name as scripts spell it: `north` ... `southwest`, `up`, `down`.
+pub(crate) fn direction_name(dir: silvermere_types::enums::Direction) -> &'static str {
+    use silvermere_types::enums::Direction;
+    match dir {
+        Direction::North => "north",
+        Direction::South => "south",
+        Direction::East => "east",
+        Direction::West => "west",
+        Direction::NorthEast => "northeast",
+        Direction::NorthWest => "northwest",
+        Direction::SouthEast => "southeast",
+        Direction::SouthWest => "southwest",
+        Direction::Up => "up",
+        Direction::Down => "down",
+        _ => "none",
+    }
+}
+
 /// The lowest tier an operation may run at: reading and telling are allowed in any hook.
 /// A script's line in `colour` (`p:tell(text, colour)`, `p:say_room(text, colour)`): none, or red, yellow, green, cyan
 /// or white. Any other name is an error, so a misspelt colour is found at once.
@@ -751,7 +877,7 @@ fn tier_needed(op: &str) -> Tier {
         | "saved_world_get" | "saved_world_keys" | "wearing" | "carried"
         | "item_get" | "item_has_tag" | "monster_get" | "get_mod" | "room_monsters"
         | "monster_owner" | "player_pets" | "monster_target" | "monster_bonus"
-        | "room_players" | "room_wild_monsters"
+        | "room_players" | "room_wild_monsters" | "room_exits" | "room_tell"
         // short effects a blow may leave
         | "knock_down" | "stun" | "queue_counter" => Tier::Blow,
         "spell_get" | "item_available" | "spell_rounds" | "monster_resist" => Tier::Blow,
@@ -1147,7 +1273,8 @@ impl Host for EngineHost<'_> {
                     .unwrap_or_default();
                 ids.into_lua_multi(lua)
             }
-            "room_players" | "room_wild_monsters" | "room_spawn" | "room_cast" | "room_move" => {
+            "room_players" | "room_wild_monsters" | "room_spawn" | "room_cast" | "room_move"
+            | "room_exits" | "room_tell" => {
                 let key = room_arg(lua, &args, op)?;
                 room_op(w, lua, op, key, &args)
             }

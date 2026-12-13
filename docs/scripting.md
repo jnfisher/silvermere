@@ -343,6 +343,9 @@ A clause that returns `false` stops the line, as a failed check does.
   - `sm.room.spawn(map, room, { group = n, minlevel = n, maxlevel = n })` spawns a wild monster from the area type `group` (left out: any) and the level band, as a room's own spawn does; `{ monster = n }` names one kind instead. It goes through the game's generator, so the room's `maxmonsters`, its controlling room's area limit and the kind's alive limit still apply, and so does the room's regeneration delay unless `no_delay = true` (as an Arena room spawns). Returns the monster's handle, or nil when nothing was made. A spec with neither `monster` nor a `maxlevel` above 0 is an error. An Action-tier call.
   - `sm.room.cast(map, room, spell, target)`: the room casts spell `spell` on a player or monster in it, as a stock room spell does: the target's resistance, items that negate the spell, the strength rolled between the spell's minimum and maximum, the messages and the effects. Returns false when the target isn't in that room or there's no such spell or room. An Action-tier call.
   - `sm.room.move(map, room, p)` moves the player there as a teleport does: the one they drag is let go, their followers stop following, and they see the room. Returns false when the room or player isn't there, or the move was stopped (a sysop's jail). An Action-tier call, and an error in a `before_enter` or `before_exit` hook: refuse the move there, or move the player from `after_enter`.
+  - `sm.room.exits(map, room)`: the room's exits as they are now, by direction name (`north` ... `southwest`, `up`, `down`; `sm.room.directions` lists them in that order). Each is `{ map, room, kind, open, locked }`: where it leads, the exit type's name in lower case with `_` for spaces (`normal`, `door`, `map_change`, `hidden`, ...), whether it's open (false for a shut or locked door, gate or keyed exit) and whether it's locked. A direction with no exit is left out. Exits needn't go both ways.
+  - `sm.room.way_back(from, to)`: the direction out of room `to` that leads to room `from` (each `{ map = n, room = n }`), or nil when none does: a one-way exit, say.
+  - `sm.room.tell(map, room, text, colour, { except = p })`: one line to everyone in a room, as `p:say_room` sends it, for a room the script's player isn't in. `colour` is `p:tell`'s; `except` leaves out a player, or a list of up to two.
   - `sm.room.on(event, filter, fn)` registers a [room hook](#room-hooks).
   - A room the world doesn't have has nobody in it, and nothing spawns, casts or moves there.
 - **Records:**
@@ -369,7 +372,7 @@ A clause that returns `false` stops the line, as a failed check does.
 | `give`, `drop`, `damage`, `extra_blow`, `set_mod`, writing `sm.saved` | Action |
 | `owner`, `pets`, `level_value`, `target`, `bonus` | Blow |
 | `set_owner`, `despawn`, `sm.spawn`, `pin`, `unpin`, `attack`, `stop`, `anger`, `heal` (a monster's or a player's), `set_display_name`, `set_bonus` | Action |
-| `sm.room.players`, `sm.room.monsters` | Blow |
+| `sm.room.players`, `sm.room.monsters`, `sm.room.exits`, `sm.room.way_back`, `sm.room.tell` | Blow |
 | `sm.room.spawn`, `sm.room.cast`, `sm.room.move` | Action |
 
 ### Owned monsters
