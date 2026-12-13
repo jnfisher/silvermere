@@ -70,11 +70,11 @@ function Player.has_spell(p, n)
   if math.type(n) ~= 'integer' then error('p:has_spell(spell number)', 2) end
   return op('spell_rounds', rawget(p, 'id'), n)
 end
-function Player.show_powers(p, what)
-  if what ~= nil and (type(what) ~= 'string' or #what == 0 or #what > 20) then
-    error('p:show_powers(the list\'s name, 1-20 characters, or nil)', 2)
-  end
-  return op('show_powers', rawget(p, 'id'), what)
+-- the spellbook as SPELLS and POWERS list it: { spell, level, cost, short, name } each,
+-- and whether the class is Kai
+function Player.book(p)
+  local rows, kai = op('book', rawget(p, 'id'))
+  return rows, kai
 end
 function Player.heal(p, amount)
   if math.type(amount) ~= 'integer' or amount < 0 then error('p:heal(whole number, 0 or more)', 2) end
@@ -963,9 +963,9 @@ fn tier_needed(op: &str) -> Tier {
         | "room_players" | "room_wild_monsters" | "room_exits" | "room_tell"
         // short effects a blow may leave
         | "knock_down" | "stun" | "queue_counter" | "script_tier" | "after_blow" => Tier::Blow,
-        "spell_get" | "item_available" | "spell_rounds" | "monster_resist" => Tier::Blow,
+        "spell_get" | "item_available" | "spell_rounds" | "monster_resist" | "book" => Tier::Blow,
         "give_item" | "drop_item" => Tier::Action,
-        "monster_heal" | "monster_walk" | "player_walk" | "player_heal" | "add_mana" | "monster_add_spell" | "show_powers" => Tier::Action,
+        "monster_heal" | "monster_walk" | "player_walk" | "player_heal" | "add_mana" | "monster_add_spell" => Tier::Action,
         "damage" | "extra_blow" => Tier::Action,
         "set_mod" => Tier::Action,
         // owned monsters come and go
@@ -1124,19 +1124,28 @@ impl Host for EngineHost<'_> {
                 });
                 rounds.into_lua_multi(lua)
             }
-            "show_powers" => {
+            "book" => {
                 let id = session_arg(lua, &args, op)?;
-                let what: Option<String> = arg(lua, &args, 1, op)?;
-                let what = what.map(|w| w.chars().filter(|c| !c.is_control()).collect::<String>());
-                let Some(class) = crate::combat::player(w, id).map(|p| p.class) else {
-                    return false.into_lua_multi(lua);
+                let rows = lua.create_table()?;
+                let Some(book) = crate::display::spells::sorted_book(w, id) else {
+                    return (rows, false).into_lua_multi(lua);
                 };
-                let kai = w
-                    .classes
-                    .get(&class)
+                for n in book {
+                    let Some(spl) = w.spells.get(&n) else {
+                        continue;
+                    };
+                    let row = lua.create_table()?;
+                    row.set("spell", i64::from(n.0))?;
+                    row.set("level", i64::from(spl.level))?;
+                    row.set("cost", i64::from(spl.mana))?;
+                    row.set("short", spl.shortnm.as_str())?;
+                    row.set("name", spl.name.as_str())?;
+                    rows.push(row)?;
+                }
+                let kai = crate::combat::player(w, id)
+                    .and_then(|p| w.classes.get(&p.class))
                     .is_some_and(|c| c.magery == silvermere_types::enums::Magery::Kai);
-                crate::display::spells::display_book(w, id, id, kai, what.as_deref());
-                true.into_lua_multi(lua)
+                (rows, kai).into_lua_multi(lua)
             }
             "player_heal" => {
                 let id = session_arg(lua, &args, op)?;
