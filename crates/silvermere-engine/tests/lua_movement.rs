@@ -141,6 +141,32 @@ fn a_rooms_exits_are_read_as_they_are_now() {
 }
 
 #[test]
+fn a_rooms_flags_are_read_by_name() {
+    let (mut w, y) = yard_world(
+        "sm.on('flags', function(map, room)
+           local f, out = sm.room.flags(map, room), {}
+           for _, k in ipairs({ 'protected', 'patrol', 'owned', 'specalive', 'cleanup',
+                                'entryspell', 'ganghouse' }) do
+             if f[k] then out[#out + 1] = k end
+             assert(f[k] ~= nil or next(f) == nil, k)
+           end
+           return out
+         end)",
+    );
+    let m = i64::from(y.court.map.0);
+    let court = i64::from(y.court.room.0);
+    assert!(strings(&call(&mut w, "flags", vec![m, court])).is_empty());
+    w.rooms.get_mut(&y.court).unwrap().flags |= silvermere_types::flags::RoomFlags::PROTECTED
+        | silvermere_types::flags::RoomFlags::GANGHOUSE;
+    assert_eq!(
+        strings(&call(&mut w, "flags", vec![m, court])),
+        ["protected", "ganghouse"]
+    );
+    assert!(strings(&call(&mut w, "flags", vec![m, 99_999])).is_empty());
+    lua::stop();
+}
+
+#[test]
 fn a_line_goes_to_a_room_the_script_isnt_in() {
     let (mut w, y) = yard_world(
         "sm.on('shout', function(map, room, a, b)

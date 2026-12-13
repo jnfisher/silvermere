@@ -54,7 +54,7 @@ also stops the server's start, naming the file.
   | Tier | Budget | Used by |
   |---|---|---|
   | Blow | 10,000 | `fighter`, `blow`, `hit_roll`, `crit_roll`, `damage_roll`, `dodge_roll`, `monster_choice` |
-  | Action | 100,000 | commands, `can_use`, `learns_power`, `round_order`, `monster_may_attack`, `counter`, `cast`, `swing` |
+  | Action | 100,000 | commands, `can_use`, `learns_power`, `keeps_combat`, `round_order`, `monster_may_attack`, `counter`, `cast`, `swing` |
   | Event | 1,000,000 | `round_tick`, `login`, `logout`, `equip_changed`, `monster_loot`, `pet_left_behind`, `pet_died`, `owner_died`, `level_changed`, `rested`, `lua` clauses |
   | Load | 10,000,000 | loading a file |
 
@@ -227,6 +227,7 @@ silvermere scripts remove armsman
 | `rested` | resting player, on each rest heal tick (every 21 seconds while resting, hurt or not) | — |
 | `level_changed` | player, old level, new level | — (after training to a new level, or a sysop's `tweak level`; a pack can change what the player's pets get with the level. Levels lost on entry, for experience a character no longer has, happen before `login`, which sees the new level) |
 | `learns_power` | player, spell number | `false` keeps that Kai power out of the player's book. Asked as TRAIN gives a Kai class the powers of its level, once for each power of the level or below that isn't in the book yet, so a power kept out is asked about again at the next TRAIN. Without it every Kai class learns every Kai power: a pack with a Kai class of its own answers it to keep its powers to its class, and other classes' powers from it |
+| `keeps_combat` | player, spell number | `true` keeps the player's auto-combat on through a typed CAST or INVOKE of that spell (or its short name typed alone). Without it every typed cast stops auto-combat (`*Combat Off*`), as stock does, and the player types ATTACK again. The cast still costs its energy, so a power meant to be used mid-fight with no lost blows has energy 0 |
 
 - **The attacker and defender** are player or monster handles. `move` is the blow's kind in lower case (`"attack"`, `"backstab"`, `"kick"`, ...).
 - **`fighter`'s `a` and `d`** hold the numbers the blow is rolled from: `av`, `dv`, `defalign`, `dr`, `energy`, `mindmg`, `maxdmg`, `dodge`, `crit`, `defmod`, `hit_pct` (added to the hit chance, which stays within 10–99) and `fast_bonus`. Lucky crits (a critical's damage rolled again, the best kept) are the commons pack's `commons.combat.lucky_crits`, on the [roll hooks](#roll-hooks).
@@ -336,6 +337,7 @@ A clause that returns `false` stops the line, as a failed check does.
     - `p:pets()`: handles for the monsters the player owns ([below](#owned-monsters)).
     - `p:has_spell(n)`: the rounds lasting spell `n` has left on the player, or nil.
     - `p:add_mana(n)`: mana back, never above the most. Returns what was given. An Action-tier call.
+    - `p:spend_mana(n)`: takes `n` mana (Kai for a Kai class), as a spell's cost would. Returns `true`, or `false` with nothing taken when the player has less than `n`. So a command can charge for a power it does itself. An Action-tier call.
     - `p:walk(dir)`: the player walks through an exit (`'north'`, `'ne'`, `'up'`, ...) as a typed move does, with every check, line and room hook a typed move has, but made at once rather than after the move's delay. A member of a party who walks off leaves it, as a typed move does; a leader's party steps after them, every follower at once. Returns `true` and the way, or `false` and why not, the player having been told the stock line: `'held'`, `'no_exit'`, `'heavy'`, `'closed'`, `'locked'`, `'refused'` (anything else that stopped the move: an exit's rule, a room hook) or `'gone'`. An Action-tier call, and an error in a Blow hook (hand it to `sm.after_blow`) and in a `before_enter` or `before_exit` hook. The commons pack's `commons.walk` adds `on_done` and makes the hand-over itself.
     - `p:heal(n)`: hit points back, never above the most. A player at 0 hit points or below is dying or dead, and isn't healed. Returns the hit points healed. An Action-tier call.
     - `p:book()`: the player's spellbook as SPELLS and POWERS list it, sorted by level then name, a spell gone from the game left out: a list of `{ spell, level, cost, short, name }`, and whether the class is Kai. It only reads: the stock lists still write their order back to the book. The commons pack's `commons.powers.show(p, what)` lays it out as the stock list, under the pack's own name for it (`'jutsu'`).
@@ -379,6 +381,7 @@ A clause that returns `false` stops the line, as a failed check does.
   - `sm.room.cast(map, room, spell, target)`: the room casts spell `spell` on a player or monster in it, as a stock room spell does: the target's resistance, items that negate the spell, the strength rolled between the spell's minimum and maximum, the messages and the effects. Returns false when the target isn't in that room or there's no such spell or room. An Action-tier call.
   - `sm.room.move(map, room, p)` moves the player there as a teleport does: the one they drag is let go, their followers stop following, and they see the room. Returns false when the room or player isn't there, or the move was stopped (a sysop's jail). An Action-tier call, and an error in a `before_enter` or `before_exit` hook: refuse the move there, or move the player from `after_enter`.
   - `sm.room.exits(map, room)`: the room's exits as they are now, by direction name (`north` ... `southwest`, `up`, `down`; `sm.room.directions` lists them in that order). Each is `{ map, room, kind, open, locked }`: where it leads, the exit type's name in lower case with `_` for spaces (`normal`, `door`, `map_change`, `hidden`, ...), whether it's open (false for a shut or locked door, gate or keyed exit) and whether it's locked. A direction with no exit is left out. Exits needn't go both ways.
+  - `sm.room.flags(map, room)`: the room's flags by name, each `true` or `false`: `protected` (no fighting there), `patrol`, `owned`, `specalive`, `cleanup`, `entryspell`, `ganghouse`. An empty table for a room that doesn't exist.
   - The way back from one room to another, over `sm.room.exits`, is the commons pack's `commons.walk.way_back(from, to)`.
   - `sm.room.tell(map, room, text, colour, { except = p })`: one line to everyone in a room, as `p:say_room` sends it, for a room the script's player isn't in. `colour` is `p:tell`'s; `except` leaves out a player, or a list of up to two.
   - `sm.room.on(event, filter, fn)` registers a [room hook](#room-hooks).
@@ -407,7 +410,7 @@ A clause that returns `false` stops the line, as a failed check does.
 | `give`, `drop`, `damage`, `extra_blow`, `set_mod`, writing `sm.saved` | Action |
 | `owner`, `pets`, `level_value`, `target`, `bonus` | Blow |
 | `set_owner`, `despawn`, `sm.spawn`, `pin`, `unpin`, `attack`, `stop`, `anger`, `walk`, `heal` (a monster's or a player's), `set_display_name`, `set_bonus` | Action |
-| `sm.room.players`, `sm.room.monsters`, `sm.room.exits`, `sm.room.tell`, `sm.tier`, `sm.after_blow` | Blow |
+| `sm.room.players`, `sm.room.monsters`, `sm.room.exits`, `sm.room.flags`, `sm.room.tell`, `sm.tier`, `sm.after_blow` | Blow |
 | `sm.room.spawn`, `sm.room.cast`, `sm.room.move` | Action |
 
 ### Owned monsters

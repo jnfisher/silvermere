@@ -422,7 +422,7 @@ pub fn cast_command(
     };
     if line.argc() == argbase + words {
         // no target
-        stop_autocombat(world, id);
+        stop_autocombat_for(world, id, spl.number);
         let r = cast(
             world,
             Caster::Player(id),
@@ -469,7 +469,7 @@ pub fn cast_command(
             return Handled::Done;
         }
         Found::User(t) => {
-            stop_autocombat(world, id);
+            stop_autocombat_for(world, id, spl.number);
             let hidden = combat::player(world, t).is_some_and(|v| v.hidden != 0);
             let sees = combat::player(world, id)
                 .is_some_and(|p| p.status.contains(PlayerStatus::SEEHIDDEN));
@@ -480,20 +480,20 @@ pub fn cast_command(
             CastTarget::User(t)
         }
         Found::Monster(m) => {
-            stop_autocombat(world, id);
+            stop_autocombat_for(world, id, spl.number);
             CastTarget::Monster(m)
         }
         Found::Inventory(i) => {
-            stop_autocombat(world, id);
+            stop_autocombat_for(world, id, spl.number);
             CastTarget::Item(i)
         }
         Found::Floor(_) => {
-            stop_autocombat(world, id);
+            stop_autocombat_for(world, id, spl.number);
             tell_user(world, id, Msg::CastNotCarrying { what: tname });
             return Handled::Done;
         }
         Found::Spell(_) => {
-            stop_autocombat(world, id);
+            stop_autocombat_for(world, id, spl.number);
             tell_user(world, id, Msg::CastWhyThat);
             return Handled::Done;
         }
@@ -510,6 +510,15 @@ fn stop_autocombat(world: &mut World, id: SessionId) {
         display_autocombat_broken(world, id);
     }
     kill_autocombat(world, id);
+}
+
+/// As [`stop_autocombat`], unless a `keeps_combat` hook keeps the caster fighting through
+/// this spell.
+fn stop_autocombat_for(world: &mut World, id: SessionId, spell: silvermere_types::ids::SpellNo) {
+    if crate::lua::keeps_combat(world, id, spell) {
+        return;
+    }
+    stop_autocombat(world, id);
 }
 
 /// Stage 9 of `execute_input`: a line naming a spell in the spellbook
