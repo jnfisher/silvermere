@@ -1,5 +1,6 @@
 //! Moving through exits from scripts (design/lua-movement.md): `sm.room.exits`,
-//! `sm.room.way_back` and `sm.room.tell`; `m:walk`, a monster's walk or push.
+//! `sm.room.way_back` and `sm.room.tell`; `m:walk`, a monster's walk or push; `p:walk`, a
+//! player's walk made at once.
 //!
 //! The world is the casting world with a small yard of new rooms on a map of their own:
 //! the courtyard, a stable to the east (and back), a locked door north to a shrine (and
@@ -15,7 +16,7 @@ use silvermere_script::mlua::{IntoLuaMulti, MultiValue, Value};
 use silvermere_types::enums::ExitType;
 use silvermere_types::ids::RoomKey;
 
-use crate::casting::{KOBOLD, druid, lines, spawn, world};
+use crate::casting::{KOBOLD, druid, lines, run, spawn, world};
 use silvermere_types::enums::{GroupRole, MonsterType};
 use silvermere_types::flags::ActiveMonsterFlags;
 use silvermere_types::ids::ActiveMonsterId;
@@ -431,5 +432,105 @@ fn a_leaders_group_follows_a_walk_and_not_a_push() {
         y.court,
         "a push the script lets them follow"
     );
+    lua::stop();
+}
+
+// --- p:walk ------------------------------------------------------------------------------
+
+const PWALK: &str = "
+    sm.on('pwalk', function(id, dir)
+      local ok, why = sm.player(id):walk(dir)
+      return { tostring(ok), tostring(why) }
+    end)
+    sm.on('bad_pwalk', function(id)
+      return { pcall(function() sm.player(id):walk('random') end),
+               pcall(function() sm.player(id):walk('sideways') end) }
+    end)
+";
+
+fn pwalk(w: &mut World, id: SessionId, dir: &str) -> (String, String) {
+    let r = lua::fire(w, "pwalk", Tier::Action, |_, lua| {
+        (i64::from(id.0), dir).into_lua_multi(lua)
+    });
+    let Value::Table(t) = &r[0] else {
+        panic!("{r:?}")
+    };
+    (t.get(1).unwrap(), t.get(2).unwrap())
+}
+
+fn room_of(w: &World, id: SessionId) -> RoomKey {
+    w.session(id).unwrap().room_key().unwrap()
+}
+
+#[test]
+fn a_player_walks_at_once_and_sees_the_room() {
+    let (mut w, y) = yard_world(PWALK);
+    let a = standing(&mut w, "Ayla", y.court);
+    let b = standing(&mut w, "Bran", y.court);
+    assert_eq!(pwalk(&mut w, a, "east"), ("true".into(), "east".into()));
+    assert_eq!(room_of(&w, a), y.stable);
+    assert!(
+        lines(&mut w, a).iter().any(|l| l.contains("Stable")),
+        "the new room is shown"
+    );
+    assert!(
+        lines(&mut w, b).iter().any(|l| l.contains("Ayla")),
+        "the room saw her go"
+    );
+    assert_eq!(pwalk(&mut w, a, "w"), ("true".into(), "west".into()));
+    assert_eq!(room_of(&w, a), y.court);
+    lua::stop();
+}
+
+#[test]
+fn a_players_walk_is_refused_with_the_stock_line() {
+    let (mut w, y) = yard_world(PWALK);
+    let a = standing(&mut w, "Ayla", y.court);
+    assert_eq!(pwalk(&mut w, a, "north"), ("false".into(), "locked".into()));
+    assert_eq!(room_of(&w, a), y.court);
+    assert!(!lines(&mut w, a).is_empty(), "told why");
+    w.rooms.get_mut(&y.court).unwrap().exits[0].par1 = 1;
+    assert_eq!(pwalk(&mut w, a, "north"), ("false".into(), "closed".into()));
+    assert_eq!(pwalk(&mut w, a, "west"), ("false".into(), "no_exit".into()));
+    w.session_mut(a)
+        .unwrap()
+        .character
+        .as_mut()
+        .unwrap()
+        .status2 |= silvermere_types::flags::PlayerStatus2::HELD;
+    assert_eq!(pwalk(&mut w, a, "east"), ("false".into(), "held".into()));
+    assert_eq!(room_of(&w, a), y.court);
+    let r = lua::fire(&mut w, "bad_pwalk", Tier::Action, |_, lua| {
+        i64::from(a.0).into_lua_multi(lua)
+    });
+    let Value::Table(t) = &r[0] else {
+        panic!("{r:?}")
+    };
+    assert!(!t.get::<bool>(1).unwrap() && !t.get::<bool>(2).unwrap());
+    lua::stop();
+}
+
+#[test]
+fn a_leaders_party_follows_and_a_member_who_walks_off_leaves_it() {
+    let (mut w, y) = yard_world(PWALK);
+    let a = standing(&mut w, "Ayla", y.court);
+    let b = standing(&mut w, "Bran", y.court);
+    let c = standing(&mut w, "Cora", y.court);
+    for f in ["bran", "cora"] {
+        run(&mut w, a, &format!("invite {f}"));
+    }
+    run(&mut w, b, "follow ayla");
+    run(&mut w, c, "follow ayla");
+    assert_eq!(w.session(b).unwrap().party.leader, Some(a));
+    // the leader walks: the party steps after her
+    assert_eq!(pwalk(&mut w, a, "east"), ("true".into(), "east".into()));
+    assert_eq!(room_of(&w, b), y.stable);
+    assert_eq!(room_of(&w, c), y.stable);
+    // a member walks off: out of the party, and nobody follows him
+    assert_eq!(pwalk(&mut w, b, "west"), ("true".into(), "west".into()));
+    assert_eq!(room_of(&w, b), y.court);
+    assert_eq!(w.session(b).unwrap().party.leader, None);
+    assert_eq!(room_of(&w, c), y.stable);
+    assert_eq!(w.session(c).unwrap().party.leader, Some(a));
     lua::stop();
 }

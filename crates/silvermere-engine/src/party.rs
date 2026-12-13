@@ -382,12 +382,26 @@ pub fn change_user_rank(world: &mut World, id: SessionId, rank: Rank) {
 /// cannot make the move leaves the party line (`leader = -1` only, sic: he stays in the
 /// lists, and the leader is not told).
 pub fn follow_step(world: &mut World, leader: SessionId, dir: i16) {
+    follow_now(world, leader, dir, false);
+}
+
+/// [`follow_step`] for every follower, whatever their session id: a script's walk is made
+/// at once, and may walk back before the fast update would bring the rest after it.
+pub fn follow_all_now(world: &mut World, leader: SessionId, dir: i16) {
+    follow_now(world, leader, dir, true);
+}
+
+fn follow_now(world: &mut World, leader: SessionId, dir: i16, all: bool) {
     let Ok(dir) = u8::try_from(dir) else {
         return;
     };
     for i in world.session_ids() {
-        if i >= leader {
+        // the stock step stops at the leader: the rest follow in their own fast update
+        if !all && i >= leader {
             break;
+        }
+        if i == leader {
+            continue;
         }
         if !world.is_in_game(i) || leader_of(world, i) != Some(leader) {
             continue;

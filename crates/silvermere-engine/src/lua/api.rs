@@ -80,6 +80,11 @@ function Player.heal(p, amount)
   if math.type(amount) ~= 'integer' or amount < 0 then error('p:heal(whole number, 0 or more)', 2) end
   return op('player_heal', rawget(p, 'id'), amount)
 end
+-- a walk through an exit, as a typed move but made at once: ok and the way, or false and why
+function Player.walk(p, dir)
+  if type(dir) ~= 'string' then error('p:walk(direction)', 2) end
+  return op('player_walk', rawget(p, 'id'), dir)
+end
 function Player.add_mana(p, amount)
   if math.type(amount) ~= 'integer' or amount < 0 then error('p:add_mana(whole number, 0 or more)', 2) end
   return op('add_mana', rawget(p, 'id'), amount)
@@ -932,7 +937,7 @@ fn tier_needed(op: &str) -> Tier {
         | "knock_down" | "stun" | "queue_counter" => Tier::Blow,
         "spell_get" | "item_available" | "spell_rounds" | "monster_resist" => Tier::Blow,
         "give_item" | "drop_item" => Tier::Action,
-        "monster_heal" | "monster_walk" | "player_heal" | "add_mana" | "monster_add_spell" | "show_powers" => Tier::Action,
+        "monster_heal" | "monster_walk" | "player_walk" | "player_heal" | "add_mana" | "monster_add_spell" | "show_powers" => Tier::Action,
         "damage" | "extra_blow" => Tier::Action,
         "set_mod" => Tier::Action,
         // owned monsters come and go
@@ -1174,6 +1179,27 @@ impl Host for EngineHost<'_> {
                 super::combat::monster_resist(w, n, &element)
                     .map_err(silvermere_script::mlua::Error::runtime)?
                     .into_lua_multi(lua)
+            }
+            "player_walk" => {
+                let id = session_arg(lua, &args, op)?;
+                let dir: String = arg(lua, &args, 1, op)?;
+                if w.room_hooks.before > 0 {
+                    return Err(silvermere_script::mlua::Error::runtime(
+                        "p:walk: not in a before_enter or before_exit hook: refuse the move there, or walk the player from after_enter",
+                    ));
+                }
+                let one = match walk_directions(w, &dir, None) {
+                    Some(d) if d.len() == 1 && !dir.eq_ignore_ascii_case("random") => d[0],
+                    _ => {
+                        return Err(silvermere_script::mlua::Error::runtime(format!(
+                            "p:walk: no direction `{dir}`"
+                        )));
+                    }
+                };
+                match crate::commands::movement::script_walk(w, id, one) {
+                    Ok(d) => (true, direction_name(d)).into_lua_multi(lua),
+                    Err(why) => (false, why).into_lua_multi(lua),
+                }
             }
             "monster_walk" => {
                 let n = monster_arg(lua, &args, op)?;

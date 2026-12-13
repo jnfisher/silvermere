@@ -4,7 +4,7 @@
 
 use silvermere_rules::spells::MatchKinds;
 use silvermere_text::Msg;
-use silvermere_types::enums::MessageLevel;
+use silvermere_types::enums::{Direction, MessageLevel};
 use silvermere_types::flags::{PlayerStatus, PlayerStatus2};
 use silvermere_types::ids::{RoomKey, SessionId};
 
@@ -32,70 +32,11 @@ pub fn cmd_move(world: &mut World, id: SessionId, cmd: Cmd, _line: &CommandLine)
     let Some(dir) = direction(cmd.code() as i16) else {
         return Handled::NotCommand;
     };
-    let Some(plr) = world.session_mut(id).and_then(|s| s.character.as_mut()) else {
-        return Handled::NotCommand;
+    let encumpct = match start_walk(world, id, dir) {
+        Ok(e) => e,
+        Err(WalkRefused::Gone) => return Handled::NotCommand,
+        Err(_) => return Handled::Done,
     };
-    plr.hidden = 0;
-    plr.status.remove(PlayerStatus::RESTING);
-    plr.status2.remove(PlayerStatus2::MEDITATING);
-    let name = plr.firstname.clone();
-    let room = RoomKey {
-        map: plr.map,
-        room: plr.room,
-    };
-    if plr.status2.contains(PlayerStatus2::HELD) {
-        tell_user(world, id, Msg::CantMoveHeld);
-        return Handled::Done;
-    }
-    if !exit_is_available(world, room, dir) {
-        // no exit: into the wall
-        tell_user(world, id, Msg::NoExitClr);
-        let wall = Msg::RanIntoWall {
-            who: name,
-            dir: dirname(world, dir),
-        };
-        tell_room(
-            world,
-            room,
-            [Some(id), None],
-            Noise::Medium,
-            TellBlind::Sight,
-            true,
-            None,
-            &wall,
-        );
-        let sneaking = world
-            .session(id)
-            .and_then(|s| s.player())
-            .is_some_and(|p| p.status.contains(PlayerStatus::SNEAKING));
-        if sneaking {
-            tell_user(world, id, Msg::NoLongerSneaking);
-            if let Some(p) = world.session_mut(id).and_then(|s| s.character.as_mut()) {
-                p.status.remove(PlayerStatus::SNEAKING);
-            }
-        }
-        return Handled::Done;
-    }
-    // walking away leaves the party being followed
-    if world.session(id).is_some_and(|s| s.party.leader.is_some()) {
-        crate::party::remove_from_group(world, id);
-        if let Some(s) = world.session_mut(id) {
-            s.party.leader = None;
-        }
-    }
-    let sneaking = world
-        .session(id)
-        .and_then(|s| s.player())
-        .is_some_and(|p| p.status.contains(PlayerStatus::SNEAKING));
-    if sneaking {
-        tell_user(world, id, Msg::MoveSneaking);
-    }
-    // over capacity
-    let encumpct = get_encumbrance_percent(world, id);
-    if encumpct > 100 {
-        tell_user(world, id, Msg::MoveTooHeavyAnywhere);
-        return Handled::Done;
-    }
     // the move is queued with its delay
     let debug = world
         .session(id)
@@ -133,6 +74,134 @@ pub fn cmd_move(world: &mut World, id: SessionId, cmd: Cmd, _line: &CommandLine)
     }
     add_delay(world, id, u8::try_from(delay).unwrap_or(u8::MAX));
     Handled::Wait
+}
+
+/// Why a walk didn't start ([`start_walk`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum WalkRefused {
+    /// The player isn't in the game.
+    Gone,
+    /// Held.
+    Held,
+    /// No exit that way: they walked into the wall.
+    NoExit,
+    /// Over their carrying capacity.
+    Heavy,
+}
+
+/// A walk's start, typed or a script's: hiding, resting and meditating end; held, there's
+/// no exit (the player walks into the wall, which the room sees and which ends sneaking) or
+/// over capacity, it's refused with the stock line; walking away leaves the party followed.
+/// Returns the player's encumbrance in percent.
+fn start_walk(world: &mut World, id: SessionId, dir: Direction) -> Result<i16, WalkRefused> {
+    let Some(plr) = world.session_mut(id).and_then(|s| s.character.as_mut()) else {
+        return Err(WalkRefused::Gone);
+    };
+    plr.hidden = 0;
+    plr.status.remove(PlayerStatus::RESTING);
+    plr.status2.remove(PlayerStatus2::MEDITATING);
+    let name = plr.firstname.clone();
+    let room = RoomKey {
+        map: plr.map,
+        room: plr.room,
+    };
+    if plr.status2.contains(PlayerStatus2::HELD) {
+        tell_user(world, id, Msg::CantMoveHeld);
+        return Err(WalkRefused::Held);
+    }
+    if !exit_is_available(world, room, dir) {
+        // no exit: into the wall
+        tell_user(world, id, Msg::NoExitClr);
+        let wall = Msg::RanIntoWall {
+            who: name,
+            dir: dirname(world, dir),
+        };
+        tell_room(
+            world,
+            room,
+            [Some(id), None],
+            Noise::Medium,
+            TellBlind::Sight,
+            true,
+            None,
+            &wall,
+        );
+        let sneaking = world
+            .session(id)
+            .and_then(|s| s.player())
+            .is_some_and(|p| p.status.contains(PlayerStatus::SNEAKING));
+        if sneaking {
+            tell_user(world, id, Msg::NoLongerSneaking);
+            if let Some(p) = world.session_mut(id).and_then(|s| s.character.as_mut()) {
+                p.status.remove(PlayerStatus::SNEAKING);
+            }
+        }
+        return Err(WalkRefused::NoExit);
+    }
+    // walking away leaves the party being followed
+    if world.session(id).is_some_and(|s| s.party.leader.is_some()) {
+        crate::party::remove_from_group(world, id);
+        if let Some(s) = world.session_mut(id) {
+            s.party.leader = None;
+        }
+    }
+    let sneaking = world
+        .session(id)
+        .and_then(|s| s.player())
+        .is_some_and(|p| p.status.contains(PlayerStatus::SNEAKING));
+    if sneaking {
+        tell_user(world, id, Msg::MoveSneaking);
+    }
+    // over capacity
+    let encumpct = get_encumbrance_percent(world, id);
+    if encumpct > 100 {
+        tell_user(world, id, Msg::MoveTooHeavyAnywhere);
+        return Err(WalkRefused::Heavy);
+    }
+    Ok(encumpct)
+}
+
+/// A script's walk (`p:walk`): [`cmd_move`]'s start, then the move made at once instead of
+/// queued (a drag for a player dragging someone, a sneak for one sneaking, as a typed move
+/// that comes due), then a leader's followers after them, all at once. Returns the way they went, or why
+/// not: `"held"`, `"no_exit"`, `"heavy"`, `"closed"` or `"locked"` (a door, gate or keyed
+/// exit) or `"refused"` (anything else the move itself stopped: an exit's rule, a room
+/// hook). The player has been told the stock line.
+pub fn script_walk(
+    world: &mut World,
+    id: SessionId,
+    dir: Direction,
+) -> Result<Direction, &'static str> {
+    if !world.is_in_game(id) {
+        return Err("gone");
+    }
+    match start_walk(world, id, dir) {
+        Ok(_) => {}
+        Err(WalkRefused::Gone) => return Err("gone"),
+        Err(WalkRefused::Held) => return Err("held"),
+        Err(WalkRefused::NoExit) => return Err("no_exit"),
+        Err(WalkRefused::Heavy) => return Err("heavy"),
+    }
+    let Some(from) = world.session(id).and_then(|s| s.room_key()) else {
+        return Err("gone");
+    };
+    let code = dir.code() as i16;
+    if queued_move(world, id, code) {
+        // every follower now, not only those the stock step moves at once
+        crate::party::follow_all_now(world, id, code);
+        return Ok(dir);
+    }
+    use silvermere_types::records::{ExitParams, Lock};
+    let lock = crate::movement::exits::live_exit(world, from, dir).and_then(|e| match e.params() {
+        ExitParams::Door(d) | ExitParams::Gate(d) => Some(d.lock),
+        ExitParams::Key(k) => Some(k.lock),
+        _ => None,
+    });
+    Err(match lock {
+        Some(Lock::Locked) => "locked",
+        Some(Lock::Open) | None => "refused",
+        Some(_) => "closed",
+    })
 }
 
 /// OPEN: [`doors::cmd_open`].
