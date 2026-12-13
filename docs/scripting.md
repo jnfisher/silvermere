@@ -51,7 +51,7 @@ also stops the server's start, naming the file.
   | Tier | Budget | Used by |
   |---|---|---|
   | Blow | 10,000 | `fighter`, `blow`, `monster_choice` |
-  | Action | 100,000 | commands, `can_use`, `monster_may_attack`, `counter`, `cast`, `swing` |
+  | Action | 100,000 | commands, `can_use`, `learns_power`, `monster_may_attack`, `counter`, `cast`, `swing` |
   | Event | 1,000,000 | `round_tick`, `login`, `logout`, `equip_changed`, `monster_loot`, `pet_left_behind`, `pet_died`, `owner_died`, `level_changed`, `rested`, `lua` clauses |
   | Load | 10,000,000 | loading a file |
 
@@ -216,6 +216,7 @@ silvermere scripts remove armsman
 | `pet_left_behind` | owned monster, owner or nil | `true` keeps it where it is; otherwise it's despawned ([owned monsters](#owned-monsters)) |
 | `rested` | resting player, on each rest heal tick (every 21 seconds while resting, hurt or not) | — |
 | `level_changed` | player, old level, new level | — (after training to a new level, or a sysop's `tweak level`; a pack can change what the player's pets get with the level. Levels lost on entry, for experience a character no longer has, happen before `login`, which sees the new level) |
+| `learns_power` | player, spell number | `false` keeps that Kai power out of the player's book. Asked as TRAIN gives a Kai class the powers of its level, once for each power of the level or below that isn't in the book yet, so a power kept out is asked about again at the next TRAIN. Without it every Kai class learns every Kai power: a pack with a Kai class of its own answers it to keep its powers to its class, and other classes' powers from it |
 
 - **The attacker and defender** are player or monster handles. `move` is the blow's kind in lower case (`"attack"`, `"backstab"`, `"kick"`, ...).
 - **`fighter`'s `a` and `d`** hold the numbers the blow is rolled from: `av`, `dv`, `defalign`, `dr`, `energy`, `mindmg`, `maxdmg`, `dodge`, `crit`, `defmod`, `hit_pct` (added to the hit chance, which stays within 10–99) and `fast_bonus`.
