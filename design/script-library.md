@@ -3,7 +3,9 @@
 Status: **agreed** (2026-12-13), with Jeff's answers in [Decisions](#decisions); being built: steps 2
 (the `silvermere_rng_guard` crate, `sm.rng_guard` and the RNG_guard pack) 3 (roll hooks)
 and 4 (the commons skeleton) are in, and of step 5, lucky crits and sure blows (commons.combat;
-`crit_rolls`, `flat_hit` and `extra_blow`'s `hit_chance` gone from the engine). The library pack is
+`crit_rolls`, `flat_hit` and `extra_blow`'s `hit_chance` gone from the engine) and the walks
+(commons.walk: `'random'`, `on_done`, the hand-over from a blow and `way_back`; the engine keeps
+`m:walk` over a list of directions, `p:walk`, and `sm.after_blow` in place of the walk queue). The library pack is
 **commons** (in silvermere-modules, folder `commons`). The script RNG is the crate
 `silvermere_rng_guard`, switched on by the **RNG_guard** mod pack.
 

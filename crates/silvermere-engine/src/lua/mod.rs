@@ -58,8 +58,8 @@ pub struct Host {
     pub(crate) monster_ctor: Function,
     /// `sm.__forget`: drops a session's `sm.session` table.
     forget: Function,
-    /// Makes the walks a blow's hooks queued ([`run_queued_walks`]).
-    run_walks: Function,
+    /// Runs what a blow's hooks handed to `sm.after_blow` ([`run_after_blow`]).
+    after_blow: Function,
     /// The scripts' commands, read after they loaded.
     pub(crate) commands: Vec<CommandSpec>,
     /// Runs script command `i` for a player: `(i, player, words, rest)`, true when taken.
@@ -261,7 +261,7 @@ pub fn start(world: &mut World) -> Result<(), String> {
     let player_ctor: Function = prelude.get("player").map_err(|e| e.to_string())?;
     let monster_ctor: Function = prelude.get("monster").map_err(|e| e.to_string())?;
     let forget: Function = prelude.get("forget").map_err(|e| e.to_string())?;
-    let run_walks: Function = prelude.get("run_walks").map_err(|e| e.to_string())?;
+    let after_blow: Function = prelude.get("run_after_blow").map_err(|e| e.to_string())?;
     let command_list: Table = prelude.get("commands").map_err(|e| e.to_string())?;
     let run_command: Function = prelude.get("run_command").map_err(|e| e.to_string())?;
     let clauses: Table = prelude.get("clauses").map_err(|e| e.to_string())?;
@@ -298,7 +298,7 @@ pub fn start(world: &mut World) -> Result<(), String> {
         player_ctor,
         monster_ctor,
         forget,
-        run_walks,
+        after_blow,
         commands: commands::read_specs(&command_list),
         run_command,
         clauses,
@@ -700,24 +700,29 @@ pub fn on_round(world: &mut World) {
     rooms::run_queued(world);
 }
 
-/// Drops a session's script state (`sm.session`) when it leaves the game.
-/// Makes the walks (`m:walk`, `p:walk`) that hooks of a blow queued, now the blow or round
-/// is over, calling each one's `on_done`; under one Action-tier budget. Called after each
-/// attack, and from the fast cycle for any a hook outside an attack queued.
-pub fn run_queued_walks(world: &mut World) {
-    if world.script_walks == 0 {
+/// Runs the functions a blow's hooks handed to `sm.after_blow`, now the blow or round is
+/// over, under one Action-tier budget. Called after each attack and each extra blow, and
+/// from the fast cycle for any a hook outside an attack handed over.
+pub fn run_after_blow(world: &mut World) {
+    if world.script_after_blow == 0 {
         return;
     }
-    world.script_walks = 0;
+    world.script_after_blow = 0;
     let Some(host) = host() else {
         return;
     };
-    let f = host.run_walks.clone();
-    call_one(world, "queued walks", "walk", Tier::Action, &f, |_, lua| {
-        ().into_lua_multi(lua)
-    });
+    let f = host.after_blow.clone();
+    call_one(
+        world,
+        "after a blow",
+        "after_blow",
+        Tier::Action,
+        &f,
+        |_, lua| ().into_lua_multi(lua),
+    );
 }
 
+/// Drops a session's script state (`sm.session`) when it leaves the game.
 pub fn forget_session(id: crate::SessionId) {
     if let Some(h) = host() {
         let _ = h.forget.call::<()>(i64::from(id.0));

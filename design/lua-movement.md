@@ -6,6 +6,12 @@ away, a monster that chases or flees), scripted monsters, and class abilities in
 silvermere-modules (the Kensei's Striking and Dancing Mongoose Jutsu, the Sohei's Way of the
 Typhoon). Built on the room hooks of [rooms.md](rooms.md).
 
+Since built, split by [script-library.md](script-library.md): the engine keeps the primitives
+(`m:walk` over a direction or a list, `p:walk`, `sm.room.exits`, `sm.room.tell`, and a generic
+`sm.after_blow` in place of the walk queue), and `'random'`, `on_done`, the hand-over from a
+blow's hooks and `way_back` are the commons pack's `commons.walk`. The API below is the one a
+pack sees through commons.
+
 - [Summary](#summary)
 - [What's there today](#whats-there-today)
 - [The calls](#the-calls)

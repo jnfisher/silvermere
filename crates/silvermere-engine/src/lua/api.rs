@@ -80,43 +80,39 @@ function Player.heal(p, amount)
   if math.type(amount) ~= 'integer' or amount < 0 then error('p:heal(whole number, 0 or more)', 2) end
   return op('player_heal', rawget(p, 'id'), amount)
 end
--- walks asked for in a blow's hooks, made once the blow is over (sm.__run_walks)
-local queued_walks = {}
-local function done_arg(opts, usage)
-  local f = opts and opts.on_done
-  if f ~= nil and type(f) ~= 'function' then error(usage, 3) end
-  return f
+-- the tier the script runs at: 'blow', 'action', 'event' or 'load'
+function sm.tier() return op('script_tier') end
+-- functions a blow's hooks hand over, run at the Action tier once the blow is over
+-- (sm.__after_blow)
+local after_blow = {}
+function sm.after_blow(fn)
+  if type(fn) ~= 'function' then error('sm.after_blow(function)', 2) end
+  if op('script_tier') ~= 'blow' then
+    error("sm.after_blow: only in a blow's hooks (sm.tier() == 'blow'); elsewhere, do it now", 2)
+  end
+  after_blow[#after_blow + 1] = fn
+  op('after_blow')
 end
-local function queue_walk(walk, h, dir, opts, on_done)
-  queued_walks[#queued_walks + 1] = { walk = walk, h = h, dir = dir, opts = opts, on_done = on_done }
-  op('queue_walk')
-end
-local function run_walks()
-  local q = queued_walks
-  queued_walks = {}
+local function run_after_blow()
+  local q = after_blow
+  after_blow = {}
   local first
-  for _, w in ipairs(q) do
-    local fine, err = pcall(function()
-      local ok, why = w.walk(w.h, w.dir, w.opts)
-      if w.on_done then w.on_done(ok, why) end
-    end)
+  for _, fn in ipairs(q) do
+    local fine, err = pcall(fn)
     if not fine and first == nil then first = err end
   end
   if first ~= nil then error(first, 0) end
 end
--- a walk through an exit, as a typed move but made at once: ok and the way, or false and why
-function Player.walk(p, dir, opts)
-  local usage = 'p:walk(direction, { on_done = function(ok, why) end } or nil)'
-  if type(dir) ~= 'string' then error(usage, 2) end
-  if opts ~= nil and type(opts) ~= 'table' then error(usage, 2) end
-  local on_done = done_arg(opts, usage)
+local function not_in_a_blow(what)
   if op('script_tier') == 'blow' then
-    queue_walk(Player.walk, p, dir, nil, on_done)
-    return nil
+    error(what .. ": not in a blow's hooks: hand it to sm.after_blow (commons.walk does)", 3)
   end
-  local ok, why = op('player_walk', rawget(p, 'id'), dir)
-  if on_done then on_done(ok, why) end
-  return ok, why
+end
+-- a walk through an exit, as a typed move but made at once: ok and the way, or false and why
+function Player.walk(p, dir)
+  if type(dir) ~= 'string' then error('p:walk(direction)', 2) end
+  not_in_a_blow('p:walk')
+  return op('player_walk', rawget(p, 'id'), dir)
 end
 function Player.add_mana(p, amount)
   if math.type(amount) ~= 'integer' or amount < 0 then error('p:add_mana(whole number, 0 or more)', 2) end
@@ -132,27 +128,25 @@ function Monster.add_spell(m, spell, rounds, value)
 end
 function Monster.resist(m, element) return op('monster_resist', rawget(m, 'id'), element) end
 
--- a walk through an exit: ok and the way it went, or false and why not
-local walk_usage = "m:walk(direction or 'random', { forced = true, quiet = true, followers = false } or nil)"
-local function walk_args(dir, opts, usage)
-  if type(dir) ~= 'string' then error(usage, 3) end
-  if opts ~= nil and type(opts) ~= 'table' then error(usage, 3) end
+-- a walk through an exit, or the first of a list that works: ok and the way it went, or
+-- false and why not (the last exit's refusal)
+local walk_usage = "m:walk(direction or { direction, ... }, { forced = true, quiet = true, followers = false } or nil)"
+function Monster.walk(m, dir, opts)
+  local dirs = dir
+  if type(dir) == 'string' then dirs = { dir } end
+  if type(dirs) ~= 'table' then error(walk_usage, 2) end
+  local list = {}
+  for i, d in ipairs(dirs) do
+    if type(d) ~= 'string' then error(walk_usage, 2) end
+    list[i] = d
+  end
+  if opts ~= nil and type(opts) ~= 'table' then error(walk_usage, 2) end
   opts = opts or {}
   local followers = opts.followers
-  if followers ~= nil and type(followers) ~= 'boolean' then error(usage, 3) end
-  return dir, opts.forced and true or false, opts.quiet and true or false, followers
-end
-function Monster.walk(m, dir, opts)
-  local on_done = done_arg(opts, walk_usage)
-  local d, forced, quiet, followers = walk_args(dir, opts, walk_usage)
-  if op('script_tier') == 'blow' then
-    -- a blow's hook: queued, and its answer goes to on_done
-    queue_walk(Monster.walk, m, dir, { forced = forced, quiet = quiet, followers = followers }, on_done)
-    return nil
-  end
-  local ok, why = op('monster_walk', rawget(m, 'id'), d, forced, quiet, followers)
-  if on_done then on_done(ok, why) end
-  return ok, why
+  if followers ~= nil and type(followers) ~= 'boolean' then error(walk_usage, 2) end
+  not_in_a_blow('m:walk')
+  return op('monster_walk', rawget(m, 'id'), table.concat(list, ' '),
+    opts.forced and true or false, opts.quiet and true or false, followers)
 end
 function Monster.heal(m, amount)
   if math.type(amount) ~= 'integer' or amount < 0 then error('m:heal(whole number, 0 or more)', 2) end
@@ -495,17 +489,6 @@ function sm.room.exits(map, room)
   room_key(map, room, 'sm.room.exits(map, room)')
   return op('room_exits', map, room)
 end
--- the direction out of `to` that leads back to `from`, or nil: exits needn't go both ways
-function sm.room.way_back(from, to)
-  local usage = 'sm.room.way_back({ map = n, room = n }, { map = n, room = n })'
-  if type(from) ~= 'table' or type(to) ~= 'table' then error(usage, 2) end
-  room_key(to.map, to.room, usage)
-  for _, dir in ipairs(sm.room.directions) do
-    local e = sm.room.exits(to.map, to.room)[dir]
-    if e and e.map == from.map and e.room == from.room then return dir end
-  end
-  return nil
-end
 sm.room.directions = { 'north', 'south', 'east', 'west', 'northeast', 'northwest',
                        'southeast', 'southwest', 'up', 'down' }
 -- a line to everyone in a room, but those left out (`except`: a player, or a list of two)
@@ -636,7 +619,7 @@ end
 
 return { hooks = hooks, player = player, monster = monster, forget = forget, commands = commands,
          run_command = run_command, clauses = clauses, room_hooks = room_hooks,
-         room_types = room_types, run_walks = run_walks,
+         room_types = room_types, run_after_blow = run_after_blow,
          guard_built = guard_built, guard_asked = guard_asked }
 "#;
 
@@ -916,15 +899,10 @@ fn room_exits(
     Ok(t)
 }
 
-/// The directions a walk named `name` tries: one (`north`, `n`, ...), or for `random` every
-/// exit of `room` with somewhere to go, in a random order. `None`: no such direction.
-fn walk_directions(
-    w: &mut World,
-    name: &str,
-    room: Option<silvermere_types::ids::RoomKey>,
-) -> Option<Vec<silvermere_types::enums::Direction>> {
+/// The direction a walk names: `north`, `n`, ..., `up`, `down`. `None`: no such direction.
+fn direction(name: &str) -> Option<silvermere_types::enums::Direction> {
     use silvermere_types::enums::Direction;
-    let one = match name.to_ascii_lowercase().as_str() {
+    Some(match name.to_ascii_lowercase().as_str() {
         "north" | "n" => Direction::North,
         "south" | "s" => Direction::South,
         "east" | "e" => Direction::East,
@@ -935,22 +913,8 @@ fn walk_directions(
         "southwest" | "sw" => Direction::SouthWest,
         "up" | "u" => Direction::Up,
         "down" | "d" => Direction::Down,
-        "random" => {
-            let exits = room.and_then(|r| crate::movement::exits::live_exits(w, r));
-            let mut dirs: Vec<Direction> = Direction::COMPASS
-                .into_iter()
-                .filter(|d| exits.is_some_and(|e| e[usize::from(d.code())].target.0 != 0))
-                .collect();
-            // shuffled with the game's own random numbers
-            for i in (1..dirs.len()).rev() {
-                let j = w.rng.range(0, i as i32 + 1) as usize;
-                dirs.swap(i, j);
-            }
-            return Some(dirs);
-        }
         _ => return None,
-    };
-    Some(vec![one])
+    })
 }
 
 /// A direction's name as scripts spell it: `north` ... `southwest`, `up`, `down`.
@@ -998,7 +962,7 @@ fn tier_needed(op: &str) -> Tier {
         | "monster_owner" | "player_pets" | "monster_target" | "monster_bonus"
         | "room_players" | "room_wild_monsters" | "room_exits" | "room_tell"
         // short effects a blow may leave
-        | "knock_down" | "stun" | "queue_counter" | "script_tier" | "queue_walk" => Tier::Blow,
+        | "knock_down" | "stun" | "queue_counter" | "script_tier" | "after_blow" => Tier::Blow,
         "spell_get" | "item_available" | "spell_rounds" | "monster_resist" => Tier::Blow,
         "give_item" | "drop_item" => Tier::Action,
         "monster_heal" | "monster_walk" | "player_walk" | "player_heal" | "add_mana" | "monster_add_spell" | "show_powers" => Tier::Action,
@@ -1251,8 +1215,8 @@ impl Host for EngineHost<'_> {
                 Tier::Load => "load",
             }
             .into_lua_multi(lua),
-            "queue_walk" => {
-                w.script_walks += 1;
+            "after_blow" => {
+                w.script_after_blow += 1;
                 ().into_lua_multi(lua)
             }
             "player_walk" => {
@@ -1263,13 +1227,10 @@ impl Host for EngineHost<'_> {
                         "p:walk: not in a before_enter or before_exit hook: refuse the move there, or walk the player from after_enter",
                     ));
                 }
-                let one = match walk_directions(w, &dir, None) {
-                    Some(d) if d.len() == 1 && !dir.eq_ignore_ascii_case("random") => d[0],
-                    _ => {
-                        return Err(silvermere_script::mlua::Error::runtime(format!(
-                            "p:walk: no direction `{dir}`"
-                        )));
-                    }
+                let Some(one) = direction(&dir) else {
+                    return Err(silvermere_script::mlua::Error::runtime(format!(
+                        "p:walk: no direction `{dir}`"
+                    )));
                 };
                 match crate::commands::movement::script_walk(w, id, one) {
                     Ok(d) => (true, direction_name(d)).into_lua_multi(lua),
@@ -1284,20 +1245,16 @@ impl Host for EngineHost<'_> {
                     quiet: arg(lua, &args, 3, op)?,
                     followers: arg(lua, &args, 4, op)?,
                 };
-                let Some(dirs) = walk_directions(
-                    w,
-                    &dir,
-                    w.active_monsters
-                        .peek(n)
-                        .map(|m| silvermere_types::ids::RoomKey {
-                            map: m.map,
-                            room: m.room,
-                        }),
-                ) else {
-                    return Err(silvermere_script::mlua::Error::runtime(format!(
-                        "m:walk: no direction `{dir}`"
-                    )));
-                };
+                // the directions, space-separated, tried in order
+                let mut dirs = vec![];
+                for name in dir.split_whitespace() {
+                    let Some(d) = direction(name) else {
+                        return Err(silvermere_script::mlua::Error::runtime(format!(
+                            "m:walk: no direction `{name}`"
+                        )));
+                    };
+                    dirs.push(d);
+                }
                 match crate::monsters::move_monster::walk_monster(w, n, &dirs, opts) {
                     Ok(d) => (true, direction_name(d)).into_lua_multi(lua),
                     Err(why) => (false, why.word()).into_lua_multi(lua),
@@ -1368,8 +1325,8 @@ impl Host for EngineHost<'_> {
                     return ().into_lua_multi(lua);
                 }
                 let done = super::combat::extra_blow(w, id, mon, opts);
-                // walks the blow's hooks queued are made before the script goes on
-                super::run_queued_walks(w);
+                // what the blow's hooks handed to sm.after_blow runs before the script goes on
+                super::run_after_blow(w);
                 match done {
                     Some(d) => (d.outcome, d.damage, d.killed, d.critical).into_lua_multi(lua),
                     None => ("none", 0, false, false).into_lua_multi(lua),

@@ -1,6 +1,7 @@
-//! Moving through exits from scripts (design/lua-movement.md): `sm.room.exits`,
-//! `sm.room.way_back` and `sm.room.tell`; `m:walk`, a monster's walk or push; `p:walk`, a
-//! player's walk made at once.
+//! Moving through exits from scripts (design/lua-movement.md): `sm.room.exits` and
+//! `sm.room.tell`; `m:walk`, a monster's walk or push; `p:walk`, a player's walk made at
+//! once; and `sm.after_blow`, for a walk a blow's hooks ask for. (`'random'`, `on_done`
+//! and `way_back` are the commons pack's, over these.)
 //!
 //! The world is the casting world with a small yard of new rooms on a map of their own:
 //! the courtyard, a stable to the east (and back), a locked door north to a shrine (and
@@ -110,9 +111,6 @@ const EXITS: &str = "
       end
       return out
     end)
-    sm.on('back', function(fm, fr, tm, tr)
-      return { tostring(sm.room.way_back({ map = fm, room = fr }, { map = tm, room = tr })) }
-    end)
 ";
 
 #[test]
@@ -139,20 +137,6 @@ fn a_rooms_exits_are_read_as_they_are_now() {
     // a room with none, and a room the world doesn't have
     assert!(strings(&call(&mut w, "exits", vec![m, room(y.loft)])).is_empty());
     assert!(strings(&call(&mut w, "exits", vec![m, 99_999])).is_empty());
-    lua::stop();
-}
-
-#[test]
-fn the_way_back_is_found_or_is_nil() {
-    let (mut w, y) = yard_world(EXITS);
-    let k = |k: RoomKey| vec![i64::from(k.map.0), i64::from(k.room.0)];
-    let back = |w: &mut World, from: RoomKey, to: RoomKey| {
-        strings(&call(w, "back", [k(from), k(to)].concat()))[0].clone()
-    };
-    assert_eq!(back(&mut w, y.court, y.stable), "west");
-    assert_eq!(back(&mut w, y.court, y.shrine), "south");
-    // the ladder goes one way
-    assert_eq!(back(&mut w, y.court, y.loft), "nil");
     lua::stop();
 }
 
@@ -202,12 +186,20 @@ fn a_line_goes_to_a_room_the_script_isnt_in() {
 
 const WALK: &str = "
     sm.on('walk', function(n, dir, forced, quiet)
-      local ok, why = sm.monster(n):walk(dir, { forced = forced == 1, quiet = quiet == 1 })
+      -- several directions, space-separated: a list, tried in order
+      local d = dir
+      if dir:find(' ') then
+        d = {}
+        for one in dir:gmatch('%S+') do d[#d + 1] = one end
+      end
+      local ok, why = sm.monster(n):walk(d, { forced = forced == 1, quiet = quiet == 1 })
       return { tostring(ok), tostring(why) }
     end)
     sm.on('bad_walk', function(n)
       return { pcall(function() sm.monster(n):walk('sideways') end),
-               pcall(function() sm.monster(n):walk('north', 5) end) }
+               pcall(function() sm.monster(n):walk('north', 5) end),
+               pcall(function() sm.monster(n):walk('random') end),
+               pcall(function() sm.monster(n):walk({ 'north', 5 }) end) }
     end)
 ";
 
@@ -315,31 +307,28 @@ fn a_walk_is_refused_by_the_exit_and_the_room() {
 }
 
 #[test]
-fn a_random_walk_tries_every_exit_and_says_where_it_went() {
+fn a_walk_through_a_list_takes_the_first_exit_that_works() {
     let (mut w, y) = yard_world(WALK);
     let k = kobold_in(&mut w, y.court, 40);
-    // north is locked: east or up
-    let (ok, dir) = walk(&mut w, k, "random", false, false);
-    assert_eq!(ok, "true");
-    match dir.as_str() {
-        "east" => assert_eq!(where_is(&w, k), y.stable),
-        "up" => assert_eq!(where_is(&w, k), y.loft),
-        other => panic!("went {other}"),
-    }
+    // north is locked: east
+    assert_eq!(
+        walk(&mut w, k, "north east up", false, false),
+        ("true".into(), "east".into())
+    );
+    assert_eq!(where_is(&w, k), y.stable);
     // the loft has no way out
     let l = kobold_in(&mut w, y.loft, 41);
     assert_eq!(
-        walk(&mut w, l, "random", true, false),
+        walk(&mut w, l, "north south down", true, false),
         ("false".into(), "no_exit".into())
     );
-    // only the locked door: its refusal
-    w.rooms.get_mut(&y.court).unwrap().exits[2].target = silvermere_types::ids::RoomId(0);
-    w.rooms.get_mut(&y.court).unwrap().exits[8].target = silvermere_types::ids::RoomId(0);
+    // none works: the last one's refusal
     let c = kobold_in(&mut w, y.court, 42);
     assert_eq!(
-        walk(&mut w, c, "random", false, false),
+        walk(&mut w, c, "west north", false, false),
         ("false".into(), "locked".into())
     );
+    assert_eq!(where_is(&w, c), y.court);
     lua::stop();
 }
 
@@ -393,6 +382,8 @@ fn a_walk_of_a_monster_that_is_gone_or_a_bad_direction() {
     };
     assert!(!t.get::<bool>(1).unwrap(), "no such direction");
     assert!(!t.get::<bool>(2).unwrap(), "options are a table");
+    assert!(!t.get::<bool>(3).unwrap(), "'random' is commons.walk's");
+    assert!(!t.get::<bool>(4).unwrap(), "a list of directions");
     assert_eq!(
         walk(&mut w, ActiveMonsterId(999), "east", false, false),
         ("false".into(), "gone".into())
@@ -535,26 +526,32 @@ fn a_leaders_party_follows_and_a_member_who_walks_off_leaves_it() {
     lua::stop();
 }
 
-// --- walks queued from a blow's hooks ------------------------------------------------------
+// --- sm.after_blow: a walk a blow's hooks ask for -------------------------------------------
 
-// The Sohei's throw, short: the round's first blow hurls the foe out, and on_done tells.
+// The Sohei's throw, short: the round's first blow on the kobold hurls it out once the
+// blow is over. A walk in the blow's hooks themselves is an error.
 const THROW: &str = "
     local s = {}
     sm.on('blow', function(a, d, b)
-      if s.answer then return end
-      local r = d:walk('random', { forced = true, quiet = true, on_done = function(ok, why)
+      if s.tier or not d.kind_name then return end
+      s.tier = sm.tier()
+      s.walk_in_blow = pcall(function() d:walk('east') end)
+      sm.after_blow(function()
+        s.after = sm.tier()
+        local ok, why = d:walk('east', { forced = true, quiet = true })
         s.said = tostring(ok) .. ' ' .. tostring(why)
-      end })
-      s.answer = tostring(r)
+      end)
     end)
-    sm.on('read', function() return { s.answer, s.said } end)
-    sm.on('fighter_walk', function(n)
-      return { tostring(sm.monster(n):walk('east', { on_done = 5 })) }
+    sm.on('read', function()
+      return { s.tier, tostring(s.walk_in_blow), s.after, s.said }
+    end)
+    sm.on('outside', function()
+      return { sm.tier(), (pcall(sm.after_blow, function() end)) }
     end)
 ";
 
 #[test]
-fn a_walk_from_a_blows_hook_is_made_when_the_blow_is_over() {
+fn a_walk_a_blow_asks_for_is_made_when_the_blow_is_over() {
     let (mut w, y) = yard_world(THROW);
     let a = standing(&mut w, "Ayla", y.court);
     let k = kobold_in(&mut w, y.court, 40);
@@ -568,13 +565,24 @@ fn a_walk_from_a_blows_hook_is_made_when_the_blow_is_over() {
     let Value::Table(t) = &r[0] else {
         panic!("{r:?}")
     };
-    let answer: String = t.get(1).unwrap();
-    let said: String = t.get(2).unwrap();
-    assert_eq!(answer, "nil", "queued: no answer in the hook");
-    // north is locked: east or up
-    assert!(said == "true east" || said == "true up", "{said}");
-    assert_ne!(where_is(&w, k), y.court, "thrown out");
-    assert_eq!(w.script_walks, 0);
+    let got: Vec<String> = (1..=4).map(|i| t.get(i).unwrap()).collect();
+    assert_eq!(got, ["blow", "false", "action", "true east"]);
+    assert_eq!(where_is(&w, k), y.stable, "thrown out");
+    assert_eq!(w.script_after_blow, 0);
+    lua::stop();
+}
+
+#[test]
+fn after_blow_is_only_for_a_blows_hooks() {
+    let (mut w, _) = yard_world(THROW);
+    let r = lua::fire(&mut w, "outside", Tier::Action, |_, lua| {
+        ().into_lua_multi(lua)
+    });
+    let Value::Table(t) = &r[0] else {
+        panic!("{r:?}")
+    };
+    assert_eq!(t.get::<String>(1).unwrap(), "action");
+    assert!(!t.get::<bool>(2).unwrap(), "after_blow outside a blow");
     lua::stop();
 }
 
