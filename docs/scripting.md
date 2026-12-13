@@ -227,7 +227,7 @@ silvermere scripts remove armsman
 | `learns_power` | player, spell number | `false` keeps that Kai power out of the player's book. Asked as TRAIN gives a Kai class the powers of its level, once for each power of the level or below that isn't in the book yet, so a power kept out is asked about again at the next TRAIN. Without it every Kai class learns every Kai power: a pack with a Kai class of its own answers it to keep its powers to its class, and other classes' powers from it |
 
 - **The attacker and defender** are player or monster handles. `move` is the blow's kind in lower case (`"attack"`, `"backstab"`, `"kick"`, ...).
-- **`fighter`'s `a` and `d`** hold the numbers the blow is rolled from: `av`, `dv`, `defalign`, `dr`, `energy`, `mindmg`, `maxdmg`, `dodge`, `crit`, `defmod`, `hit_pct` (added to the hit chance, which stays within 10–99), `crit_rolls` (how many times a critical hit's damage is rolled, the best kept: lucky crits; 1 as the game rolls, at most 5) and `fast_bonus`.
+- **`fighter`'s `a` and `d`** hold the numbers the blow is rolled from: `av`, `dv`, `defalign`, `dr`, `energy`, `mindmg`, `maxdmg`, `dodge`, `crit`, `defmod`, `hit_pct` (added to the hit chance, which stays within 10–99) and `fast_bonus`. Lucky crits (a critical's damage rolled again, the best kept) are the commons pack's `commons.combat.lucky_crits`, on the [roll hooks](#roll-hooks).
 - **`struck`'s `b`** has the hit's `damage` and `critical`. Damage that kills the monster ends the round as the blow's own kill would.
 - **`blow`'s `b`** has `outcome` (`"hit"`, `"miss"`, `"dodged"`, `"nodamage"`), `damage` and `critical`.
 
@@ -339,9 +339,9 @@ A clause that returns `false` stops the line, as a failed check does.
     - `p:show_powers(what)`: the player's book as POWERS shows it (for a Kai class: the Kai column) or SPELLS does (for any other: the Mana column), with no refusal for the wrong class. `what` (1-20 characters) names the list in place of "powers" or "spells", for a pack command of its own: `p:show_powers('jutsu')` heads it "You have the following jutsu:". An Action-tier call.
     - `p:set_mod(name, value)` and `p:mod(name)`: standing changes, such as `'resist'`, the player's resistance to spell damage.
 - **Players in combat:**
-  - `p:extra_blow{ target, weapon, hit_pct, damage_pct, crit_add, hit_chance, dealt_pct }`: one blow outside the round. Returns `{ outcome, damage, killed, critical }`.
+  - `p:extra_blow{ target, weapon, hit_pct, damage_pct, crit_add, dealt_pct }`: one blow outside the round. Returns `{ outcome, damage, killed, critical }`.
     - `hit_pct` changes the hit chance by that percent of it, `damage_pct` the damage range, and `crit_add` adds to the critical chance (1000 makes every hit a crit).
-    - `hit_chance` (0-100) is a flat chance to land in place of the hit roll, and the monster doesn't get its dodge: `hit_chance = 95` lands 94 blows in 99. 0 rolls as usual.
+    - A sure blow (a flat chance to land, and no dodge) is the commons pack's `commons.combat.extra_blow(p, { hit_chance = 95, ... })`, on the [roll hooks](#roll-hooks); `hit_chance` here is an error that says so.
     - `dealt_pct` (0-100) is the share of the damage the monster takes, at least a point of a hit: `dealt_pct = 25` deals a quarter. 0 deals all of it.
     - `damage` is what the monster took, held to the hit points it had left; `critical` says whether the blow was a critical hit.
   - `p:counter{ ... }`: the same blow, made after the monster's attack ends.

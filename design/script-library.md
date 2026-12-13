@@ -1,8 +1,9 @@
 # commons: a Lua library pack, roll hooks and a script RNG
 
 Status: **agreed** (2026-12-13), with Jeff's answers in [Decisions](#decisions); being built: steps 2
-(the `silvermere_rng_guard` crate, `sm.rng_guard` and the RNG_guard pack) and 3 (roll hooks)
-are in. The library pack is
+(the `silvermere_rng_guard` crate, `sm.rng_guard` and the RNG_guard pack) 3 (roll hooks)
+and 4 (the commons skeleton) are in, and of step 5, lucky crits and sure blows (commons.combat;
+`crit_rolls`, `flat_hit` and `extra_blow`'s `hit_chance` gone from the engine). The library pack is
 **commons** (in silvermere-modules, folder `commons`). The script RNG is the crate
 `silvermere_rng_guard`, switched on by the **RNG_guard** mod pack.
 

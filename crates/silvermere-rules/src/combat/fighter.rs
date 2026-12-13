@@ -59,13 +59,6 @@ pub struct Fighter {
     /// Whether a player's blow was fast enough for the critical bonus. Not part of the
     /// game's fighter record; [`is_weapon_too_fast_for_user`] reads it after a normal blow.
     pub fast: bool,
-    /// How many times a critical hit's damage is rolled, the best kept (a script's lucky
-    /// crits). Not part of the game's fighter record; 0 and 1 roll once, as the game does.
-    pub crit_rolls: i32,
-    /// A script's flat chance to land, in percent, in place of the game's hit chance, and
-    /// no dodge (an extra blow's `hit_chance`). The hit roll is 1..=99 against it, as
-    /// against the game's. Not part of the game's fighter record; 0 leaves the game's.
-    pub flat_hit: i32,
 }
 
 /// The ability totals [`player_fighter`] reads, summed by T-032 and passed here as plain
@@ -603,8 +596,6 @@ pub fn monster_fighter(
         fast_bonus: 0,
         hit_pct: 0,
         fast: false,
-        crit_rolls: 0,
-        flat_hit: 0,
     };
 
     // defence against the opponent's alignment, when the opponent is in another

@@ -163,14 +163,15 @@ local function blow_opts(spec)
   spec = spec or {}
   local t = spec.target
   if type(t) == 'table' then t = rawget(t, 'id') end
-  for _, k in ipairs({ 'hit_chance', 'dealt_pct' }) do
-    local v = spec[k]
-    if v ~= nil and (math.type(v) ~= 'integer' or v < 0 or v > 100) then
-      error(k .. ': a whole number from 0 to 100', 3)
-    end
+  if spec.hit_chance ~= nil then
+    error('hit_chance: a sure blow is commons.combat.extra_blow (the commons pack)', 3)
+  end
+  local v = spec.dealt_pct
+  if v ~= nil and (math.type(v) ~= 'integer' or v < 0 or v > 100) then
+    error('dealt_pct: a whole number from 0 to 100', 3)
   end
   return t, spec.weapon, spec.hit_pct or 0, spec.damage_pct or 0, spec.crit_add or 0,
-    spec.hit_chance or 0, spec.dealt_pct or 0
+    spec.dealt_pct or 0
 end
 function Player.extra_blow(p, spec)
   local outcome, damage, killed, critical = op('extra_blow', rawget(p, 'id'), blow_opts(spec))
@@ -1360,8 +1361,7 @@ impl Host for EngineHost<'_> {
                     hit_pct: num(3)?,
                     damage_pct: num(4)?,
                     crit_add: num(5)?,
-                    hit_chance: num(6)?.clamp(0, 100),
-                    dealt_pct: num(7)?.clamp(0, 100),
+                    dealt_pct: num(6)?.clamp(0, 100),
                 };
                 if op == "queue_counter" {
                     super::combat::queue_counter(w, id, mon, opts);

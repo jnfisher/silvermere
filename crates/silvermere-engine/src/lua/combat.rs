@@ -49,7 +49,6 @@ fn to_table(lua: &Lua, f: &Fighter) -> silvermere_script::mlua::Result<Table> {
     t.set("crit", f.crit)?;
     t.set("defmod", f.defmod)?;
     t.set("hit_pct", f.hit_pct)?;
-    t.set("crit_rolls", f.crit_rolls.max(1))?;
     // how much of `crit` a fast blow added (read only: changing it changes nothing)
     t.set("fast_bonus", f.fast_bonus)?;
     Ok(t)
@@ -73,13 +72,6 @@ fn from_table(t: &Table, f: &mut Fighter) {
     f.crit = get("crit", f.crit).max(0);
     f.defmod = get("defmod", f.defmod);
     f.hit_pct = get("hit_pct", f.hit_pct).max(-100);
-    let rolls = get("crit_rolls", f.crit_rolls.max(1));
-    // left at one roll, a blow keeps the game's own rolls
-    f.crit_rolls = if rolls > 1 {
-        rolls.min(silvermere_rules::combat::MAX_CRIT_ROLLS)
-    } else {
-        f.crit_rolls
-    };
 }
 
 /// `fighter(attacker, defender, a, d, move)`: scripts change the two sides of a blow before
@@ -429,9 +421,6 @@ pub struct BlowOpts {
     pub damage_pct: i32,
     /// Points added to the critical chance.
     pub crit_add: i32,
-    /// A flat chance to land in percent (1-100), in place of the hit roll and the dodge;
-    /// 0 rolls as usual.
-    pub hit_chance: i32,
     /// The share of the rolled damage the monster takes, in percent (1-100); 0 is all of
     /// it.
     pub dealt_pct: i32,
@@ -665,7 +654,6 @@ pub fn extra_blow(
         crate::combat::monster_side(world, &m, 0, Move::Attack, crate::combat::user_group(&plr))?;
     atk.hit_pct += opts.hit_pct;
     atk.crit += opts.crit_add;
-    atk.flat_hit = opts.hit_chance.clamp(0, 100);
     if opts.damage_pct != 0 {
         let scale =
             |v: i32| (i64::from(v) * (100 + i64::from(opts.damage_pct)) / 100).max(0) as i32;

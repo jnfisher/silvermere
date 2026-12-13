@@ -142,53 +142,6 @@ fn a_fighter_hook_sees_both_sides_and_the_move() {
     lua::stop();
 }
 
-/// The crits of Kasimir's blows over `rounds` rounds on a rat that can't die, every blow
-/// a crit with `rolls` rolls of its damage: their total, and what the hook read first.
-fn lucky_crits(rolls: i64, rounds: usize) -> (i64, i64) {
-    let mut w = world();
-    w.rng = silvermere_engine::SeededRng::new(5);
-    scripted(
-        &mut w,
-        &format!(
-            "total, seen = 0, nil
-             sm.on('fighter', function(att, def, a, d, mv)
-               if att.kind_name then return end
-               seen = seen or a.crit_rolls
-               a.crit = 400
-               a.crit_rolls = {rolls}
-             end)
-             sm.on('blow', function(att, def, b)
-               if not att.kind_name and b.critical then total = total + b.damage end
-             end)"
-        ),
-    );
-    let k = kang(&mut w, "Kasimir", MessageLevel::High);
-    let rat = spawn(&mut w, RAT, ARENA, 1);
-    for _ in 0..rounds {
-        if let Some(m) = w.active_monsters.peek_mut(rat) {
-            (m.hp, m.maxhp) = (30_000, 30_000);
-        }
-        round(&mut w, k, rat);
-        lines(&mut w, k);
-    }
-    let h = lua::host().unwrap();
-    let out = (h.global("total").unwrap(), h.global("seen").unwrap());
-    lua::stop();
-    out
-}
-
-#[test]
-fn a_fighter_hook_gives_lucky_crits() {
-    let (one, seen) = lucky_crits(1, 40);
-    // a blow starts with one roll
-    assert_eq!(seen, 1);
-    let (three, _) = lucky_crits(3, 40);
-    assert!(
-        one > 0 && three > one * 11 / 10,
-        "one roll {one}, three {three}"
-    );
-}
-
 #[test]
 fn a_taunt_draws_the_monsters_attack() {
     let mut w = world();
@@ -888,33 +841,21 @@ fn blows(spec: &str, n: usize) -> Vec<(String, i64, bool)> {
 }
 
 #[test]
-fn an_extra_blow_with_a_flat_hit_chance_lands_that_often_and_is_never_dodged() {
-    let sure = blows("hit_chance = 100", 200);
-    assert!(
-        sure.iter().all(|(o, ..)| o == "hit" || o == "nodamage"),
-        "{sure:?}"
-    );
-    let never = blows("hit_chance = 1", 200);
-    assert!(never.iter().all(|(o, ..)| o == "miss"), "{never:?}");
-    // 95: the hit roll of 1..=99 is under it 94 times in 99
-    let mostly = blows("hit_chance = 95", 2000);
-    let landed = mostly.iter().filter(|(o, ..)| o != "miss").count();
-    assert!((1840..=1960).contains(&landed), "{landed} of 2000");
-    assert!(!mostly.iter().any(|(o, ..)| o == "dodged"));
-}
-
-#[test]
 fn an_extra_blow_reports_a_critical_and_deals_its_share() {
-    let full = blows("hit_chance = 100, crit_add = 1000, damage_pct = 100", 60);
+    let full = blows("hit_pct = 1000, crit_add = 1000, damage_pct = 100", 60);
     let quarter = blows(
-        "hit_chance = 100, crit_add = 1000, damage_pct = 100, dealt_pct = 25",
+        "hit_pct = 1000, crit_add = 1000, damage_pct = 100, dealt_pct = 25",
         60,
     );
-    assert!(full.iter().all(|&(_, d, c)| c && d > 0), "{full:?}");
-    // the same rolls, the monster taking a quarter of each (at least a point)
+    let hits = full.iter().filter(|(o, ..)| o == "hit").count();
+    assert!(hits > 30, "{full:?}");
+    // the same rolls, the monster taking a quarter of each hit (at least a point)
     for (f, q) in full.iter().zip(&quarter) {
-        assert_eq!(q.1, (f.1 / 4).max(1), "{f:?} {q:?}");
-        assert!(q.2);
+        assert_eq!(f.0, q.0);
+        if f.0 == "hit" {
+            assert!(f.2 && q.2, "every hit a critical: {f:?}");
+            assert_eq!(q.1, (f.1 / 4).max(1), "{f:?} {q:?}");
+        }
     }
 }
 
@@ -924,7 +865,8 @@ fn extra_blow_options_out_of_range_are_errors() {
     scripted(
         &mut w,
         "sm.on('bad', function(p, m)
-           local a = pcall(function() p:extra_blow{ target = m, hit_chance = 101 } end)
+           -- a sure blow is commons.combat's now
+           local a = pcall(function() p:extra_blow{ target = m, hit_chance = 95 } end)
            local b = pcall(function() p:extra_blow{ target = m, dealt_pct = -1 } end)
            local c = pcall(function() p:extra_blow{ target = m, dealt_pct = 2.5 } end)
            return { a, b, c }

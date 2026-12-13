@@ -101,9 +101,6 @@ pub fn hit_chance(av: i32, hitmod: i32, dv: i32, defalign: i32, backstab: bool) 
     hitchance.clamp(10, 99) as i32
 }
 
-/// The most rolls [`Fighter::crit_rolls`] makes of a critical hit's damage.
-pub const MAX_CRIT_ROLLS: i32 = 5;
-
 /// The critical chance a blow rolls against: over 40 only a third
 /// of the excess counts.
 pub const fn effective_crit(crit: i32) -> i32 {
@@ -218,11 +215,7 @@ pub fn resolve_with(
 
     // a defender with a negative dodge rating is, with a chance of about that
     // many percent, caught off guard: then the blow is all but certain (99%).
-    // a script's sure blow: its own chance, in place of the game's and the dodge
-    let flat = atk.flat_hit > 0;
-    let mut hitchance = if flat {
-        atk.flat_hit.min(100)
-    } else if def.dodge < 0 && i32::from(rng.pct()) > def.dodge + 100 {
+    let mut hitchance = if def.dodge < 0 && i32::from(rng.pct()) > def.dodge + 100 {
         99
     } else {
         scaled_hit_chance(
@@ -261,14 +254,6 @@ pub fn resolve_with(
     // a tenth of the defender's damage resistance (dr is kept in tenths).
     let mut damage = rng.range(0, atk.maxdmg - atk.mindmg + 1);
     damage += atk.mindmg;
-    // a script's lucky crits: the critical damage rolled again, the best kept (no more
-    // rolls than that, so a blow without them takes the game's rolls exactly)
-    if critical {
-        for _ in 1..atk.crit_rolls.min(MAX_CRIT_ROLLS) {
-            let again = rng.range(0, atk.maxdmg - atk.mindmg + 1) + atk.mindmg;
-            damage = damage.max(again);
-        }
-    }
     rng.damage(&mut damage, atk.mindmg, atk.maxdmg, critical);
     damage -= def.dr / 10;
 
@@ -283,7 +268,7 @@ pub fn resolve_with(
     }
 
     // a dodged blow does no damage at all.
-    let mut dodged = !flat && def.dodge > 0 && i32::from(rng.pct()) < dodgechance;
+    let mut dodged = def.dodge > 0 && i32::from(rng.pct()) < dodgechance;
     rng.dodge(if def.dodge > 0 { dodgechance } else { 0 }, &mut dodged);
     if dodged {
         return result(Outcome::Dodged, 0, 0);
