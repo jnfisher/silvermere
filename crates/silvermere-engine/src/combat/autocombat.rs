@@ -610,6 +610,38 @@ pub fn do_backstab_autocombat(world: &mut World) {
     }
 }
 
+/// The players a `round_order` hook puts first: each queued player it answers a number
+/// above 0 for makes their round now, before the 60% roll and the monsters' round, highest
+/// number first (ties in ring order). With no `round_order` hooks nothing happens.
+pub fn do_first_autocombat(world: &mut World) {
+    if !crate::lua::has_hooks("round_order") {
+        return;
+    }
+    let mut first: Vec<(i64, SessionId)> = world
+        .autocombat
+        .queue()
+        .into_iter()
+        .map(|id| (crate::lua::round_order(world, id), id))
+        .filter(|&(n, _)| n > 0)
+        .collect();
+    // a stable sort keeps the ring's order among equals
+    first.sort_by_key(|a| std::cmp::Reverse(a.0));
+    for (_, id) in first {
+        // the round is taken out of its place in the ring and made now, as `do_autocombat`
+        // makes it; a fight that goes on queues the player again behind the round
+        let Some(at) = world
+            .autocombat
+            .ring
+            .iter()
+            .position(|r| *r == RingItem::Session(id))
+        else {
+            continue;
+        };
+        world.autocombat.ring.remove(at);
+        do_autocombat_for_user(world, id);
+    }
+}
+
 /// For T-036's monster round: a monster charmed by `master` (who is in auto-combat) attacks
 /// the master's target; when the master attacks the monster itself the charm breaks (its
 /// Enslave spells end).
@@ -689,8 +721,8 @@ pub fn energy_update_monsters(world: &mut World) {
     }
 }
 
-/// The energy round: energy for every player then every monster; the backstabs; then with a
-/// 60% roll the players' auto-combat before the monsters' round, else after; then everyone
+/// The energy round: energy for every player then every monster; the backstabs; the players
+/// a `round_order` hook puts first ([`do_first_autocombat`]); then with a 60% roll the players' auto-combat before the monsters' round, else after; then everyone
 /// may cast again and a player attacked in the round is spotted for the next one. Returns
 /// whether the players went first. The re-arm is the scheduler's.
 pub fn background_energy(world: &mut World) -> bool {
@@ -704,6 +736,7 @@ pub fn background_energy(world: &mut World) -> bool {
     }
     energy_update_monsters(world);
     do_backstab_autocombat(world);
+    do_first_autocombat(world);
     let players_first = world.rng.range(0, 100) < PLAYERS_FIRST;
     if players_first {
         do_autocombat(world);
