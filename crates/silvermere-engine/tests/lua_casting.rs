@@ -452,3 +452,72 @@ fn has_spell_reads_the_rounds_and_add_mana_fills_to_the_most() {
     assert_eq!(call(&mut w, "bad", Tier::Action), Value::Boolean(false));
     lua::stop();
 }
+
+/// `p:spend_mana(n)` takes the whole cost or nothing, at the action tier.
+#[test]
+fn spend_mana_takes_all_of_it_or_none() {
+    let mut w = world();
+    scripted(
+        &mut w,
+        "sm.on('spend', function(p, n) return p:spend_mana(n) end)
+         sm.on('bad', function(p) return pcall(p.spend_mana, p, -1) end)",
+    );
+    let id = druid(&mut w, "Thornwyn", 1);
+    plr(&mut w, id).mana = 5;
+    let call = |w: &mut World, event: &str, n: i64, tier: Tier| {
+        lua::fire(w, event, tier, |h, lua| {
+            (h.player(id)?, n).into_lua_multi(lua)
+        })
+        .into_iter()
+        .next()
+        .unwrap_or(Value::Nil)
+    };
+    // not in a blow
+    assert_eq!(call(&mut w, "spend", 2, Tier::Blow), Value::Nil);
+    assert_eq!(plr(&mut w, id).mana, 5);
+    assert_eq!(call(&mut w, "spend", 3, Tier::Action), Value::Boolean(true));
+    assert_eq!(plr(&mut w, id).mana, 2);
+    // more than there is: nothing taken
+    assert_eq!(
+        call(&mut w, "spend", 3, Tier::Action),
+        Value::Boolean(false)
+    );
+    assert_eq!(plr(&mut w, id).mana, 2);
+    assert_eq!(call(&mut w, "spend", 2, Tier::Action), Value::Boolean(true));
+    assert_eq!(plr(&mut w, id).mana, 0);
+    assert_eq!(call(&mut w, "bad", 0, Tier::Action), Value::Boolean(false));
+    lua::stop();
+}
+
+/// A typed cast stops auto-combat, unless a `keeps_combat` hook answers `true` for that spell.
+#[test]
+fn keeps_combat_leaves_auto_combat_on_through_a_typed_cast() {
+    let star = i64::from(crate::casting::STAR.0);
+    for (hook, kept) in [
+        (String::new(), false),
+        (
+            format!("sm.on('keeps_combat', function(p, s) return s == {star} end)"),
+            true,
+        ),
+        (
+            "sm.on('keeps_combat', function(p, s) return s == 1 end)".into(),
+            false,
+        ),
+        (
+            "sm.on('keeps_combat', function(p, s) return 1 end)".into(),
+            false,
+        ),
+    ] {
+        let mut w = world();
+        scripted(&mut w, &hook);
+        let (id, _) = fighting(&mut w);
+        let out = run(&mut w, id, "cast star");
+        assert_eq!(w.autocombat.queued(id), kept, "{hook}");
+        assert_eq!(
+            out.iter().any(|l| l.contains("*Combat Off*")),
+            !kept,
+            "{hook}: {out:?}"
+        );
+        lua::stop();
+    }
+}

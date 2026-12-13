@@ -666,6 +666,23 @@ pub fn learns_power(
     .any(|v| matches!(v, Value::Boolean(false)))
 }
 
+/// Whether a typed CAST or INVOKE of `spell` leaves the player's auto-combat on: true when
+/// any `keeps_combat(player, spell)` hook answers `true`. Without one every cast stops it.
+pub fn keeps_combat(
+    world: &mut World,
+    id: crate::SessionId,
+    spell: silvermere_types::ids::SpellNo,
+) -> bool {
+    if !has_hooks("keeps_combat") {
+        return false;
+    }
+    fire(world, "keeps_combat", Tier::Action, |h, lua| {
+        (h.player(id)?, i64::from(spell.0)).into_lua_multi(lua)
+    })
+    .into_iter()
+    .any(|v| matches!(v, Value::Boolean(true)))
+}
+
 /// Where the player on `id` comes in the next combat round: the highest number any
 /// `round_order(player)` hook answers. Above 0 puts them first, before the monsters and
 /// the other players; 0 (no hook, or no number) leaves the stock order.

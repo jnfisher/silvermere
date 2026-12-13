@@ -118,6 +118,12 @@ function Player.add_mana(p, amount)
   if math.type(amount) ~= 'integer' or amount < 0 then error('p:add_mana(whole number, 0 or more)', 2) end
   return op('add_mana', rawget(p, 'id'), amount)
 end
+-- takes mana (Kai) as a power's cost would: true if the player had that much, else false and
+-- nothing is taken
+function Player.spend_mana(p, amount)
+  if math.type(amount) ~= 'integer' or amount < 0 then error('p:spend_mana(whole number, 0 or more)', 2) end
+  return op('spend_mana', rawget(p, 'id'), amount)
+end
 
 function Monster.add_spell(m, spell, rounds, value)
   if math.type(spell) ~= 'integer' or math.type(rounds) ~= 'integer' or rounds < 1
@@ -489,6 +495,12 @@ function sm.room.exits(map, room)
   room_key(map, room, 'sm.room.exits(map, room)')
   return op('room_exits', map, room)
 end
+-- the room's flags by name, each true or false: protected, patrol, owned, specalive,
+-- cleanup, entryspell, ganghouse (an empty table for no such room)
+function sm.room.flags(map, room)
+  room_key(map, room, 'sm.room.flags(map, room)')
+  return op('room_flags', map, room)
+end
 sm.room.directions = { 'north', 'south', 'east', 'west', 'northeast', 'northwest',
                        'southeast', 'southwest', 'up', 'down' }
 -- a line to everyone in a room, but those left out (`except`: a player, or a list of two)
@@ -692,7 +704,7 @@ fn room_op(
         match op {
             "room_players" | "room_wild_monsters" => Vec::<i64>::new().into_lua_multi(lua),
             "room_cast" | "room_move" => false.into_lua_multi(lua),
-            "room_exits" => lua.create_table()?.into_lua_multi(lua),
+            "room_exits" | "room_flags" => lua.create_table()?.into_lua_multi(lua),
             _ => ().into_lua_multi(lua),
         }
     };
@@ -801,6 +813,25 @@ fn room_op(
             true.into_lua_multi(lua)
         }
         "room_exits" => room_exits(w, lua, key)?.into_lua_multi(lua),
+        "room_flags" => {
+            use silvermere_types::flags::RoomFlags;
+            let Some(flags) = w.room(key).map(|r| r.flags) else {
+                return none();
+            };
+            let t = lua.create_table()?;
+            for (name, f) in [
+                ("protected", RoomFlags::PROTECTED),
+                ("patrol", RoomFlags::PATROL),
+                ("owned", RoomFlags::OWNED),
+                ("specalive", RoomFlags::SPECALIVE),
+                ("cleanup", RoomFlags::CLEANUP),
+                ("entryspell", RoomFlags::ENTRYSPELL),
+                ("ganghouse", RoomFlags::GANGHOUSE),
+            ] {
+                t.set(name, flags.contains(f))?;
+            }
+            t.into_lua_multi(lua)
+        }
         "room_tell" => {
             let text: String = arg(lua, args, 2, op)?;
             let colour: Option<String> = arg(lua, args, 3, op)?;
@@ -960,12 +991,13 @@ fn tier_needed(op: &str) -> Tier {
         | "saved_world_get" | "saved_world_keys" | "wearing" | "carried"
         | "item_get" | "item_has_tag" | "monster_get" | "get_mod" | "room_monsters"
         | "monster_owner" | "player_pets" | "monster_target" | "monster_bonus"
-        | "room_players" | "room_wild_monsters" | "room_exits" | "room_tell"
+        | "room_players" | "room_wild_monsters" | "room_exits" | "room_flags" | "room_tell"
         // short effects a blow may leave
         | "knock_down" | "stun" | "queue_counter" | "script_tier" | "after_blow" => Tier::Blow,
         "spell_get" | "item_available" | "spell_rounds" | "monster_resist" | "book" => Tier::Blow,
         "give_item" | "drop_item" => Tier::Action,
-        "monster_heal" | "monster_walk" | "player_walk" | "player_heal" | "add_mana" | "monster_add_spell" => Tier::Action,
+        "monster_heal" | "monster_walk" | "player_walk" | "player_heal" | "add_mana" | "spend_mana"
+        | "monster_add_spell" => Tier::Action,
         "damage" | "extra_blow" => Tier::Action,
         "set_mod" => Tier::Action,
         // owned monsters come and go
@@ -1178,6 +1210,21 @@ impl Host for EngineHost<'_> {
                     p.mana = p.mana.saturating_add(amount).min(max);
                 }
                 i64::from(p.mana - before).into_lua_multi(lua)
+            }
+            "spend_mana" => {
+                let id = session_arg(lua, &args, op)?;
+                let amount: i64 = arg(lua, &args, 1, op)?;
+                let Some(p) = crate::combat::player_mut(w, id) else {
+                    return false.into_lua_multi(lua);
+                };
+                let Ok(amount) = i16::try_from(amount) else {
+                    return false.into_lua_multi(lua);
+                };
+                if p.mana < amount {
+                    return false.into_lua_multi(lua);
+                }
+                p.mana -= amount;
+                true.into_lua_multi(lua)
             }
             "monster_add_spell" => {
                 let n = monster_arg(lua, &args, op)?;
@@ -1420,7 +1467,7 @@ impl Host for EngineHost<'_> {
                 ids.into_lua_multi(lua)
             }
             "room_players" | "room_wild_monsters" | "room_spawn" | "room_cast" | "room_move"
-            | "room_exits" | "room_tell" => {
+            | "room_exits" | "room_flags" | "room_tell" => {
                 let key = room_arg(lua, &args, op)?;
                 room_op(w, lua, op, key, &args)
             }
