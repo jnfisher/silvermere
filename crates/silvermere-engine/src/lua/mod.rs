@@ -575,6 +575,24 @@ pub fn monster_may_attack(
     .any(|v| matches!(v, Value::Boolean(false)))
 }
 
+/// May the player on `id` learn Kai power `spell`? Asked as TRAIN gives a Kai class the
+/// powers of its level. A `learns_power(player, spell)` hook that returns `false` says no;
+/// anything else lets the stock rule give it.
+pub fn learns_power(
+    world: &mut World,
+    id: crate::SessionId,
+    spell: silvermere_types::ids::SpellNo,
+) -> bool {
+    if !has_hooks("learns_power") {
+        return true;
+    }
+    !fire(world, "learns_power", Tier::Action, |h, lua| {
+        (h.player(id)?, i64::from(spell.0)).into_lua_multi(lua)
+    })
+    .into_iter()
+    .any(|v| matches!(v, Value::Boolean(false)))
+}
+
 /// The player's worn or wielded items changed: `equip_changed` hooks, with the player.
 pub fn on_equip_changed(world: &mut World, id: crate::SessionId) {
     fire(world, "equip_changed", Tier::Event, |h, lua| {

@@ -66,6 +66,7 @@ mod lua_combat;
 mod lua_commands;
 mod lua_host;
 mod lua_items;
+mod lua_kai;
 mod lua_loot;
 mod lua_pets;
 mod lua_rooms;

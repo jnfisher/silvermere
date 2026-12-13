@@ -195,6 +195,9 @@ pub fn kai_power_cache(world: &World) -> Vec<SpellNo> {
 /// Every Kai power of the character's level or below that is not in the spellbook yet goes
 /// in, under `You learn the following Kai abilities:` and one line per power. Called by
 /// TRAIN for a Kai class.
+///
+/// A `learns_power(player, spell)` hook that returns `false` keeps that power out, so a
+/// pack's Kai class can learn its own powers and not another's.
 pub fn update_kai_powers(world: &mut World, id: SessionId) {
     let cache = kai_power_cache(world);
     let mut first = true;
@@ -206,7 +209,21 @@ pub fn update_kai_powers(world: &mut World, id: SessionId) {
         let Some(plr) = world.session_mut(id).and_then(|s| s.character.as_mut()) else {
             return;
         };
-        if level > plr.level || !add_spell_to_spellbook(plr, number) {
+        // the slots add_spell_to_spellbook looks at
+        let slots = usize::from(plr.nspellslots)
+            .min(silvermere_types::sizes::NSPELLBOOK)
+            .min(plr.spellbook.len());
+        if level > plr.level || plr.spellbook[..slots].contains(&number) {
+            continue;
+        }
+        // a pack may keep a power from a class (`learns_power`)
+        if !crate::lua::learns_power(world, id, number) {
+            continue;
+        }
+        let Some(plr) = world.session_mut(id).and_then(|s| s.character.as_mut()) else {
+            return;
+        };
+        if !add_spell_to_spellbook(plr, number) {
             continue;
         }
         if first {
