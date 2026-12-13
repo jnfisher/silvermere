@@ -308,6 +308,7 @@ A clause that returns `false` stops the line, as a failed check does.
     - `p:pets()`: handles for the monsters the player owns ([below](#owned-monsters)).
     - `p:has_spell(n)`: the rounds lasting spell `n` has left on the player, or nil.
     - `p:add_mana(n)`: mana back, never above the most. Returns what was given. An Action-tier call.
+    - `p:show_powers(what)`: the player's book as POWERS shows it (for a Kai class: the Kai column) or SPELLS does (for any other: the Mana column), with no refusal for the wrong class. `what` (1-20 characters) names the list in place of "powers" or "spells", for a pack command of its own: `p:show_powers('jutsu')` heads it "You have the following jutsu:". An Action-tier call.
     - `p:set_mod(name, value)` and `p:mod(name)`: standing changes, such as `'resist'`, the player's resistance to spell damage.
 - **Players in combat:**
   - `p:extra_blow{ target, weapon, hit_pct, damage_pct, crit_add }`: one blow outside the round. Returns `{ outcome, damage, killed }`.

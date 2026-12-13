@@ -70,6 +70,12 @@ function Player.has_spell(p, n)
   if math.type(n) ~= 'integer' then error('p:has_spell(spell number)', 2) end
   return op('spell_rounds', rawget(p, 'id'), n)
 end
+function Player.show_powers(p, what)
+  if what ~= nil and (type(what) ~= 'string' or #what == 0 or #what > 20) then
+    error('p:show_powers(the list\'s name, 1-20 characters, or nil)', 2)
+  end
+  return op('show_powers', rawget(p, 'id'), what)
+end
 function Player.add_mana(p, amount)
   if math.type(amount) ~= 'integer' or amount < 0 then error('p:add_mana(whole number, 0 or more)', 2) end
   return op('add_mana', rawget(p, 'id'), amount)
@@ -739,7 +745,7 @@ fn tier_needed(op: &str) -> Tier {
         | "knock_down" | "stun" | "queue_counter" => Tier::Blow,
         "spell_get" | "item_available" | "spell_rounds" | "monster_resist" => Tier::Blow,
         "give_item" | "drop_item" => Tier::Action,
-        "monster_heal" | "add_mana" | "monster_add_spell" => Tier::Action,
+        "monster_heal" | "add_mana" | "monster_add_spell" | "show_powers" => Tier::Action,
         "damage" | "extra_blow" => Tier::Action,
         "set_mod" => Tier::Action,
         // owned monsters come and go
@@ -897,6 +903,20 @@ impl Host for EngineHost<'_> {
                     Some(i64::from(p.spellrnds[i]))
                 });
                 rounds.into_lua_multi(lua)
+            }
+            "show_powers" => {
+                let id = session_arg(lua, &args, op)?;
+                let what: Option<String> = arg(lua, &args, 1, op)?;
+                let what = what.map(|w| w.chars().filter(|c| !c.is_control()).collect::<String>());
+                let Some(class) = crate::combat::player(w, id).map(|p| p.class) else {
+                    return false.into_lua_multi(lua);
+                };
+                let kai = w
+                    .classes
+                    .get(&class)
+                    .is_some_and(|c| c.magery == silvermere_types::enums::Magery::Kai);
+                crate::display::spells::display_book(w, id, id, kai, what.as_deref());
+                true.into_lua_multi(lua)
             }
             "add_mana" => {
                 let id = session_arg(lua, &args, op)?;
