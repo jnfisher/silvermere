@@ -312,7 +312,11 @@ A clause that returns `false` stops the line, as a failed check does.
     - `p:show_powers(what)`: the player's book as POWERS shows it (for a Kai class: the Kai column) or SPELLS does (for any other: the Mana column), with no refusal for the wrong class. `what` (1-20 characters) names the list in place of "powers" or "spells", for a pack command of its own: `p:show_powers('jutsu')` heads it "You have the following jutsu:". An Action-tier call.
     - `p:set_mod(name, value)` and `p:mod(name)`: standing changes, such as `'resist'`, the player's resistance to spell damage.
 - **Players in combat:**
-  - `p:extra_blow{ target, weapon, hit_pct, damage_pct, crit_add }`: one blow outside the round. Returns `{ outcome, damage, killed }`.
+  - `p:extra_blow{ target, weapon, hit_pct, damage_pct, crit_add, hit_chance, dealt_pct }`: one blow outside the round. Returns `{ outcome, damage, killed, critical }`.
+    - `hit_pct` changes the hit chance by that percent of it, `damage_pct` the damage range, and `crit_add` adds to the critical chance (1000 makes every hit a crit).
+    - `hit_chance` (0-100) is a flat chance to land in place of the hit roll, and the monster doesn't get its dodge: `hit_chance = 95` lands 94 blows in 99. 0 rolls as usual.
+    - `dealt_pct` (0-100) is the share of the damage the monster takes, at least a point of a hit: `dealt_pct = 25` deals a quarter. 0 deals all of it.
+    - `damage` is what the monster took, held to the hit points it had left; `critical` says whether the blow was a critical hit.
   - `p:counter{ ... }`: the same blow, made after the monster's attack ends.
 - **Monsters:** `sm.monster(id)`.
   - **Fields:** `name`, `kind_name`, `number`, `level`, `hp`, `maxhp`, `ac`, `dr`, `map`, `room`, `down`, `pinned`, `hpregen` (hit points it heals every 30 seconds), `charm_level` (the level a player needs to charm its kind; 999 and above is never). A dead monster reads `nil`. `name` is the name it's shown by, `kind_name` its kind's.

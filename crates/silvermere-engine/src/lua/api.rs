@@ -103,11 +103,18 @@ local function blow_opts(spec)
   spec = spec or {}
   local t = spec.target
   if type(t) == 'table' then t = rawget(t, 'id') end
-  return t, spec.weapon, spec.hit_pct or 0, spec.damage_pct or 0, spec.crit_add or 0
+  for _, k in ipairs({ 'hit_chance', 'dealt_pct' }) do
+    local v = spec[k]
+    if v ~= nil and (math.type(v) ~= 'integer' or v < 0 or v > 100) then
+      error(k .. ': a whole number from 0 to 100', 3)
+    end
+  end
+  return t, spec.weapon, spec.hit_pct or 0, spec.damage_pct or 0, spec.crit_add or 0,
+    spec.hit_chance or 0, spec.dealt_pct or 0
 end
 function Player.extra_blow(p, spec)
-  local outcome, damage, killed = op('extra_blow', rawget(p, 'id'), blow_opts(spec))
-  return { outcome = outcome, damage = damage, killed = killed }
+  local outcome, damage, killed, critical = op('extra_blow', rawget(p, 'id'), blow_opts(spec))
+  return { outcome = outcome, damage = damage, killed = killed, critical = critical }
 end
 function Player.counter(p, spec) op('queue_counter', rawget(p, 'id'), blow_opts(spec)) end
 
@@ -1050,14 +1057,16 @@ impl Host for EngineHost<'_> {
                     hit_pct: num(3)?,
                     damage_pct: num(4)?,
                     crit_add: num(5)?,
+                    hit_chance: num(6)?.clamp(0, 100),
+                    dealt_pct: num(7)?.clamp(0, 100),
                 };
                 if op == "queue_counter" {
                     super::combat::queue_counter(w, id, mon, opts);
                     return ().into_lua_multi(lua);
                 }
                 match super::combat::extra_blow(w, id, mon, opts) {
-                    Some(d) => (d.outcome, d.damage, d.killed).into_lua_multi(lua),
-                    None => ("none", 0, false).into_lua_multi(lua),
+                    Some(d) => (d.outcome, d.damage, d.killed, d.critical).into_lua_multi(lua),
+                    None => ("none", 0, false, false).into_lua_multi(lua),
                 }
             }
             "item_available" => {

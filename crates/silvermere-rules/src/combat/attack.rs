@@ -161,7 +161,11 @@ pub fn resolve(atk: &mut Fighter, def: &Fighter, mv: Move, rng: &mut impl Rng) -
 
     // a defender with a negative dodge rating is, with a chance of about that
     // many percent, caught off guard: then the blow is all but certain (99%).
-    let hitchance = if def.dodge < 0 && i32::from(rng.pct()) > def.dodge + 100 {
+    // a script's sure blow: its own chance, in place of the game's and the dodge
+    let flat = atk.flat_hit > 0;
+    let hitchance = if flat {
+        atk.flat_hit.min(100)
+    } else if def.dodge < 0 && i32::from(rng.pct()) > def.dodge + 100 {
         99
     } else {
         scaled_hit_chance(
@@ -219,7 +223,7 @@ pub fn resolve(atk: &mut Fighter, def: &Fighter, mv: Move, rng: &mut impl Rng) -
     }
 
     // a dodged blow does no damage at all.
-    if def.dodge > 0 && i32::from(rng.pct()) < dodgechance {
+    if !flat && def.dodge > 0 && i32::from(rng.pct()) < dodgechance {
         return result(Outcome::Dodged, 0, 0);
     }
     // a blow the armour absorbs completely does no damage; a real hit copies

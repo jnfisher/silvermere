@@ -243,6 +243,12 @@ pub struct BlowOpts {
     pub damage_pct: i32,
     /// Points added to the critical chance.
     pub crit_add: i32,
+    /// A flat chance to land in percent (1-100), in place of the hit roll and the dodge;
+    /// 0 rolls as usual.
+    pub hit_chance: i32,
+    /// The share of the rolled damage the monster takes, in percent (1-100); 0 is all of
+    /// it.
+    pub dealt_pct: i32,
 }
 
 /// What an extra blow did.
@@ -251,6 +257,8 @@ pub struct BlowDone {
     pub outcome: &'static str,
     pub damage: i32,
     pub killed: bool,
+    /// Whether the blow was a critical hit.
+    pub critical: bool,
 }
 
 /// Knocks `mon` down for at least `rounds` of its own rounds (the game's knock-down: it
@@ -471,6 +479,7 @@ pub fn extra_blow(
         crate::combat::monster_side(world, &m, 0, Move::Attack, crate::combat::user_group(&plr))?;
     atk.hit_pct += opts.hit_pct;
     atk.crit += opts.crit_add;
+    atk.flat_hit = opts.hit_chance.clamp(0, 100);
     if opts.damage_pct != 0 {
         let scale =
             |v: i32| (i64::from(v) * (100 + i64::from(opts.damage_pct)) / 100).max(0) as i32;
@@ -478,6 +487,7 @@ pub fn extra_blow(
         atk.maxdmg = scale(atk.maxdmg).max(atk.mindmg);
     }
     let res = silvermere_rules::combat::resolve(&mut atk, &def, Move::Attack, &mut world.rng);
+    let critical = matches!(res.outcome, Outcome::Hit { critical: true, .. });
     let (outcome, damage) = match res.outcome {
         Outcome::Hit { damage, .. } => ("hit", damage),
         Outcome::Miss => ("miss", 0),
@@ -486,6 +496,12 @@ pub fn extra_blow(
     };
     let mut killed = false;
     let mut dealt = 0;
+    // the share the monster takes, never below a point of a hit
+    let damage = if opts.dealt_pct > 0 && damage > 0 {
+        (i64::from(damage) * i64::from(opts.dealt_pct.min(100)) / 100).max(1) as i32
+    } else {
+        damage
+    };
     if damage > 0 {
         dealt = damage.min(i32::from(m.hp).max(0));
         if let Some(mm) = world.active_monsters.peek_mut(mon) {
@@ -498,6 +514,7 @@ pub fn extra_blow(
         outcome,
         damage: dealt,
         killed,
+        critical,
     })
 }
 

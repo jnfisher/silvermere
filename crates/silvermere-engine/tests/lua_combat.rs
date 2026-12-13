@@ -855,3 +855,89 @@ fn a_player_is_healed_up_to_their_most_and_not_from_death() {
     assert_eq!(healed, vec![5, i64::from(max) - 15, 0, 0]);
     lua::stop();
 }
+
+/// `n` extra blows by Kasimir at a rat that can't die, with `spec` (a Lua table's
+/// fields): each one's outcome, damage and critical.
+fn blows(spec: &str, n: usize) -> Vec<(String, i64, bool)> {
+    let mut w = world();
+    w.rng = silvermere_engine::SeededRng::new(17);
+    scripted(
+        &mut w,
+        &format!(
+            "sm.on('strike', function(p, m)
+               local r = p:extra_blow{{ target = m, {spec} }}
+               return {{ r.outcome, r.damage, r.critical }}
+             end)"
+        ),
+    );
+    let k = kang(&mut w, "Kasimir", MessageLevel::High);
+    let rat = spawn(&mut w, RAT, ARENA, 1);
+    let mut out = Vec::new();
+    for _ in 0..n {
+        if let Some(m) = w.active_monsters.peek_mut(rat) {
+            (m.hp, m.maxhp) = (30_000, 30_000);
+        }
+        let r = fire_with(&mut w, "strike", Tier::Action, k, rat);
+        let Value::Table(t) = &r[0] else {
+            panic!("{r:?}")
+        };
+        out.push((t.get(1).unwrap(), t.get(2).unwrap(), t.get(3).unwrap()));
+    }
+    lua::stop();
+    out
+}
+
+#[test]
+fn an_extra_blow_with_a_flat_hit_chance_lands_that_often_and_is_never_dodged() {
+    let sure = blows("hit_chance = 100", 200);
+    assert!(
+        sure.iter().all(|(o, ..)| o == "hit" || o == "nodamage"),
+        "{sure:?}"
+    );
+    let never = blows("hit_chance = 1", 200);
+    assert!(never.iter().all(|(o, ..)| o == "miss"), "{never:?}");
+    // 95: the hit roll of 1..=99 is under it 94 times in 99
+    let mostly = blows("hit_chance = 95", 2000);
+    let landed = mostly.iter().filter(|(o, ..)| o != "miss").count();
+    assert!((1840..=1960).contains(&landed), "{landed} of 2000");
+    assert!(!mostly.iter().any(|(o, ..)| o == "dodged"));
+}
+
+#[test]
+fn an_extra_blow_reports_a_critical_and_deals_its_share() {
+    let full = blows("hit_chance = 100, crit_add = 1000, damage_pct = 100", 60);
+    let quarter = blows(
+        "hit_chance = 100, crit_add = 1000, damage_pct = 100, dealt_pct = 25",
+        60,
+    );
+    assert!(full.iter().all(|&(_, d, c)| c && d > 0), "{full:?}");
+    // the same rolls, the monster taking a quarter of each (at least a point)
+    for (f, q) in full.iter().zip(&quarter) {
+        assert_eq!(q.1, (f.1 / 4).max(1), "{f:?} {q:?}");
+        assert!(q.2);
+    }
+}
+
+#[test]
+fn extra_blow_options_out_of_range_are_errors() {
+    let mut w = world();
+    scripted(
+        &mut w,
+        "sm.on('bad', function(p, m)
+           local a = pcall(function() p:extra_blow{ target = m, hit_chance = 101 } end)
+           local b = pcall(function() p:extra_blow{ target = m, dealt_pct = -1 } end)
+           local c = pcall(function() p:extra_blow{ target = m, dealt_pct = 2.5 } end)
+           return { a, b, c }
+         end)",
+    );
+    let k = kang(&mut w, "Kasimir", MessageLevel::High);
+    let rat = spawn(&mut w, RAT, ARENA, 1);
+    let r = fire_with(&mut w, "bad", Tier::Action, k, rat);
+    let Value::Table(t) = &r[0] else {
+        panic!("{r:?}")
+    };
+    for i in 1..=3 {
+        assert!(!t.get::<bool>(i).unwrap(), "option {i} was let through");
+    }
+    lua::stop();
+}
