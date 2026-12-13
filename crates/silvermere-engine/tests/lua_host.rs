@@ -98,6 +98,36 @@ fn say_room_reaches_the_others_but_not_the_speaker() {
 }
 
 #[test]
+fn say_room_takes_a_colour_as_tell_does() {
+    let mut w = tiny_world(4);
+    scripted(
+        &mut w,
+        &[(
+            "shout.lua",
+            "sm.on('shout', function(p)\n\
+               p:say_room(p.name .. ' hits hard!', 'red')\n\
+               p:say_room(p.name .. ' stamps the ground!')\n\
+             end)",
+        )],
+    );
+    let a = enter(&mut w, "Aldric", ROOM, MessageLevel::High);
+    let b = enter(&mut w, "Brenna", ROOM, MessageLevel::High);
+    fire_for(&mut w, "shout", Tier::Event, a);
+    let palette = palette_of(&w, b);
+    let s = w.session_mut(b).unwrap();
+    let out = String::from_utf8_lossy(&s.output.render(palette, b"")).into_owned();
+    // the game's bright red, ended with the line; the plain line has no colour of its own
+    assert!(
+        out.contains("\x1b[1;31mAldric hits hard!\x1b[0;37;40m"),
+        "{out:?}"
+    );
+    let plain = out.split("hits hard!").nth(1).unwrap();
+    assert!(!plain.contains("\x1b[1;31m"), "{out:?}");
+    assert!(plain.contains("Aldric stamps the ground!"), "{out:?}");
+    lua::stop();
+}
+
+#[test]
 fn hooks_run_in_registration_order_across_files() {
     let mut w = tiny_world(4);
     scripted(

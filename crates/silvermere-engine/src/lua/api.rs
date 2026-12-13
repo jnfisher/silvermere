@@ -141,7 +141,9 @@ function sm.item(n)
   return setmetatable({ number = n }, item_mt)
 end
 function Item.has_tag(it, tag) return op('item_has_tag', rawget(it, 'number'), tag) end
-function Player.say_room(p, text) op('say_room', rawget(p, 'id'), tostring(text)) end
+function Player.say_room(p, text, colour)
+  op('say_room', rawget(p, 'id'), tostring(text), colour)
+end
 
 function sm.players()
   local out = {}
@@ -708,7 +710,7 @@ fn room_op(
 }
 
 /// The lowest tier an operation may run at: reading and telling are allowed in any hook.
-/// A script's line in `colour` (`p:tell(text, colour)`): none, or red, yellow, green, cyan
+/// A script's line in `colour` (`p:tell(text, colour)`, `p:say_room(text, colour)`): none, or red, yellow, green, cyan
 /// or white. Any other name is an error, so a misspelt colour is found at once.
 fn coloured_text(colour: Option<&str>, text: String) -> Result<Msg, String> {
     Ok(match colour {
@@ -812,6 +814,10 @@ impl Host for EngineHost<'_> {
             "say_room" => {
                 let id = session_arg(lua, &args, op)?;
                 let text: String = arg(lua, &args, 1, op)?;
+                // a colour as `p:tell`'s
+                let colour: Option<String> = arg(lua, &args, 2, op)?;
+                let msg = coloured_text(colour.as_deref(), text)
+                    .map_err(silvermere_script::mlua::Error::runtime)?;
                 if let Some(p) = w.session(id).and_then(|s| s.player()) {
                     let room = silvermere_types::ids::RoomKey {
                         map: p.map,
@@ -825,7 +831,7 @@ impl Host for EngineHost<'_> {
                         TellBlind::All,
                         false,
                         None,
-                        &Msg::ScriptText { text },
+                        &msg,
                     );
                 }
                 ().into_lua_multi(lua)

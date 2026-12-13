@@ -298,7 +298,7 @@ A clause that returns `false` stops the line, as a failed check does.
   - **Fields (read-only):** `name`, `full_name`, `level`, `class`, `class_name`, `race`, `hp`, `maxhp`, `mana`, `maxmana`, `energy`, `maxenergy`, `map`, `room`, `str`, `int`, `wil`, `agi`, `hea`, `cha`, `evil`, `exp`, `weapon`, `spellcast`, `his`, `target` (the monster number of their auto-combat while it goes on, else nil), `sysop` (true for the sysop or a game operator, as the SYSOP command allows). A player who left reads `nil`.
   - **Methods:**
     - `p:tell(text)` and `p:say_room(text)`: one line to the player, or to the others in the room.
-    - `p:tell(text, colour)`: the line in `'red'` (as the game's refusals are), `'yellow'`, `'green'`, `'cyan'` or `'white'`. The colour ends with the line. Any other colour is an error.
+    - `p:tell(text, colour)` and `p:say_room(text, colour)`: the line in `'red'` (as the game's refusals and your blows' damage are), `'yellow'`, `'green'`, `'cyan'` or `'white'`. The colour ends with the line. Any other colour is an error.
     - `p:wearing(location)`: the item worn there (`'OffHand'`, `'Head'`, ...) or nil.
     - `p:carries()`: a list of item numbers in the pack.
     - `p:give(item)`: to the pack, or to the floor when the pack is full. Returns `'pack'`, `'floor'`, or `'none'` for a limited item with no copy free.
