@@ -824,3 +824,34 @@ fn a_monsters_resistance_can_be_read() {
     );
     lua::stop();
 }
+
+#[test]
+fn a_player_is_healed_up_to_their_most_and_not_from_death() {
+    let mut w = world();
+    scripted(
+        &mut w,
+        "healed = {}
+         sm.command{ word = 'mend', min = 4, run = function(p, words, rest)
+           healed[#healed + 1] = p:heal(tonumber(rest))
+         end }",
+    );
+    let k = kang(&mut w, "Kasimir", MessageLevel::High);
+    let plr = |w: &mut World| {
+        w.session_mut(k)
+            .and_then(|s| s.character.as_mut())
+            .map(|c| (c.hp, c.maxhp))
+            .unwrap()
+    };
+    let max = plr(&mut w).1;
+    w.session_mut(k).unwrap().character.as_mut().unwrap().hp = 10;
+    for line in ["mend 5", "mend 1000", "mend 3"] {
+        silvermere_engine::commands::input::execute_input(&mut w, k, line, false);
+    }
+    assert_eq!(plr(&mut w).0, max);
+    w.session_mut(k).unwrap().character.as_mut().unwrap().hp = 0;
+    silvermere_engine::commands::input::execute_input(&mut w, k, "mend 10", false);
+    assert_eq!(plr(&mut w).0, 0);
+    let healed: Vec<i64> = lua::host().unwrap().global("healed").unwrap();
+    assert_eq!(healed, vec![5, i64::from(max) - 15, 0, 0]);
+    lua::stop();
+}

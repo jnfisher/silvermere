@@ -308,6 +308,7 @@ A clause that returns `false` stops the line, as a failed check does.
     - `p:pets()`: handles for the monsters the player owns ([below](#owned-monsters)).
     - `p:has_spell(n)`: the rounds lasting spell `n` has left on the player, or nil.
     - `p:add_mana(n)`: mana back, never above the most. Returns what was given. An Action-tier call.
+    - `p:heal(n)`: hit points back, never above the most. A player at 0 hit points or below is dying or dead, and isn't healed. Returns the hit points healed. An Action-tier call.
     - `p:show_powers(what)`: the player's book as POWERS shows it (for a Kai class: the Kai column) or SPELLS does (for any other: the Mana column), with no refusal for the wrong class. `what` (1-20 characters) names the list in place of "powers" or "spells", for a pack command of its own: `p:show_powers('jutsu')` heads it "You have the following jutsu:". An Action-tier call.
     - `p:set_mod(name, value)` and `p:mod(name)`: standing changes, such as `'resist'`, the player's resistance to spell damage.
 - **Players in combat:**
@@ -363,7 +364,7 @@ A clause that returns `false` stops the line, as a failed check does.
 | reading fields, `tell`, `say_room`, `carries`, `wearing`, `monsters_here`, `mod`, `knock_down`, `stun`, `counter` | Blow |
 | `give`, `drop`, `damage`, `extra_blow`, `set_mod`, writing `sm.saved` | Action |
 | `owner`, `pets`, `level_value`, `target`, `bonus` | Blow |
-| `set_owner`, `despawn`, `sm.spawn`, `pin`, `unpin`, `attack`, `stop`, `anger`, `heal`, `set_display_name`, `set_bonus` | Action |
+| `set_owner`, `despawn`, `sm.spawn`, `pin`, `unpin`, `attack`, `stop`, `anger`, `heal` (a monster's or a player's), `set_display_name`, `set_bonus` | Action |
 | `sm.room.players`, `sm.room.monsters` | Blow |
 | `sm.room.spawn`, `sm.room.cast`, `sm.room.move` | Action |
 

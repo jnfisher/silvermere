@@ -76,6 +76,10 @@ function Player.show_powers(p, what)
   end
   return op('show_powers', rawget(p, 'id'), what)
 end
+function Player.heal(p, amount)
+  if math.type(amount) ~= 'integer' or amount < 0 then error('p:heal(whole number, 0 or more)', 2) end
+  return op('player_heal', rawget(p, 'id'), amount)
+end
 function Player.add_mana(p, amount)
   if math.type(amount) ~= 'integer' or amount < 0 then error('p:add_mana(whole number, 0 or more)', 2) end
   return op('add_mana', rawget(p, 'id'), amount)
@@ -745,7 +749,7 @@ fn tier_needed(op: &str) -> Tier {
         | "knock_down" | "stun" | "queue_counter" => Tier::Blow,
         "spell_get" | "item_available" | "spell_rounds" | "monster_resist" => Tier::Blow,
         "give_item" | "drop_item" => Tier::Action,
-        "monster_heal" | "add_mana" | "monster_add_spell" | "show_powers" => Tier::Action,
+        "monster_heal" | "player_heal" | "add_mana" | "monster_add_spell" | "show_powers" => Tier::Action,
         "damage" | "extra_blow" => Tier::Action,
         "set_mod" => Tier::Action,
         // owned monsters come and go
@@ -917,6 +921,24 @@ impl Host for EngineHost<'_> {
                     .is_some_and(|c| c.magery == silvermere_types::enums::Magery::Kai);
                 crate::display::spells::display_book(w, id, id, kai, what.as_deref());
                 true.into_lua_multi(lua)
+            }
+            "player_heal" => {
+                let id = session_arg(lua, &args, op)?;
+                let amount: i64 = arg(lua, &args, 1, op)?;
+                let amount = amount.clamp(0, i64::from(i16::MAX)) as i16;
+                let Some(p) = crate::combat::player_mut(w, id) else {
+                    return 0.into_lua_multi(lua);
+                };
+                // a player at 0 hit points or below is dying or dead: no script brings
+                // them back
+                if p.hp <= 0 {
+                    return 0.into_lua_multi(lua);
+                }
+                let before = p.hp;
+                if p.hp < p.maxhp {
+                    p.hp = p.hp.saturating_add(amount).min(p.maxhp);
+                }
+                i64::from(p.hp - before).into_lua_multi(lua)
             }
             "add_mana" => {
                 let id = session_arg(lua, &args, op)?;
