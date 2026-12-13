@@ -101,6 +101,9 @@ pub fn hit_chance(av: i32, hitmod: i32, dv: i32, defalign: i32, backstab: bool) 
     hitchance.clamp(10, 99) as i32
 }
 
+/// The most rolls [`Fighter::crit_rolls`] makes of a critical hit's damage.
+pub const MAX_CRIT_ROLLS: i32 = 5;
+
 /// The critical chance a blow rolls against: over 40 only a third
 /// of the excess counts.
 pub const fn effective_crit(crit: i32) -> i32 {
@@ -195,6 +198,14 @@ pub fn resolve(atk: &mut Fighter, def: &Fighter, mv: Move, rng: &mut impl Rng) -
     // a tenth of the defender's damage resistance (dr is kept in tenths).
     let mut damage = rng.range(0, atk.maxdmg - atk.mindmg + 1);
     damage += atk.mindmg;
+    // a script's lucky crits: the critical damage rolled again, the best kept (no more
+    // rolls than that, so a blow without them takes the game's rolls exactly)
+    if critical {
+        for _ in 1..atk.crit_rolls.min(MAX_CRIT_ROLLS) {
+            let again = rng.range(0, atk.maxdmg - atk.mindmg + 1) + atk.mindmg;
+            damage = damage.max(again);
+        }
+    }
     damage -= def.dr / 10;
 
     // the defender's chance to dodge.

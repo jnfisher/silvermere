@@ -49,6 +49,7 @@ fn to_table(lua: &Lua, f: &Fighter) -> silvermere_script::mlua::Result<Table> {
     t.set("crit", f.crit)?;
     t.set("defmod", f.defmod)?;
     t.set("hit_pct", f.hit_pct)?;
+    t.set("crit_rolls", f.crit_rolls.max(1))?;
     // how much of `crit` a fast blow added (read only: changing it changes nothing)
     t.set("fast_bonus", f.fast_bonus)?;
     Ok(t)
@@ -72,6 +73,13 @@ fn from_table(t: &Table, f: &mut Fighter) {
     f.crit = get("crit", f.crit).max(0);
     f.defmod = get("defmod", f.defmod);
     f.hit_pct = get("hit_pct", f.hit_pct).max(-100);
+    let rolls = get("crit_rolls", f.crit_rolls.max(1));
+    // left at one roll, a blow keeps the game's own rolls
+    f.crit_rolls = if rolls > 1 {
+        rolls.min(silvermere_rules::combat::MAX_CRIT_ROLLS)
+    } else {
+        f.crit_rolls
+    };
 }
 
 /// `fighter(attacker, defender, a, d, move)`: scripts change the two sides of a blow before
