@@ -963,7 +963,7 @@ pattern = "spells_wrong_kind"
 text = "{@ANSI_CLRLINE}{@ANSI_WHITE}You have the following {what}:\r"
 pattern = "spells_header"
 example = { what = "spells" }
-note = "what: `spells` or `powers`, or the name a script's `p:show_powers(what)` gives the list."
+note = "what: `spells` or `powers`."
 
 [messages.spells_columns]
 text = "{@ANSI_MAGENTA}Level {cost} Short Spell Name\r{@ANSI_FGCYAN}"
