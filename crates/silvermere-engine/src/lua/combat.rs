@@ -111,6 +111,192 @@ pub fn shape(
     }
 }
 
+// ---------------------------------------------------------------------------------------
+// Roll hooks: a blow's rolls offered to scripts as they're made (design/script-library.md).
+
+/// Which roll hooks scripts registered.
+#[derive(Debug, Clone, Copy, Default)]
+struct RollHooks {
+    hit: bool,
+    crit: bool,
+    damage: bool,
+    dodge: bool,
+}
+
+impl RollHooks {
+    fn now() -> Self {
+        Self {
+            hit: has_hooks("hit_roll"),
+            crit: has_hooks("crit_roll"),
+            damage: has_hooks("damage_roll"),
+            dodge: has_hooks("dodge_roll"),
+        }
+    }
+
+    fn any(self) -> bool {
+        self.hit || self.crit || self.damage || self.dodge
+    }
+}
+
+/// A blow rolled by the rules ([`silvermere_rules::combat::resolve_with`]) with each roll
+/// offered to the roll hooks: `hit_roll`, `crit_roll`, `damage_roll` and `dodge_roll`
+/// (attacker, defender, r), at the blow tier. `extra` for a script's extra blow (`r.extra`).
+/// A blow that won't happen (`happens` false: the attacker's energy can't pay for it, which
+/// the caller finds after the roll) is rolled as the game rolls it and offered to nobody.
+/// With no roll hooks, it's the game's roll exactly.
+pub fn resolve(
+    world: &mut World,
+    sides: (Side, Side),
+    mv: Move,
+    atk: &mut Fighter,
+    def: &Fighter,
+    extra: bool,
+    happens: bool,
+) -> AttackResult {
+    let hooks = RollHooks::now();
+    if !happens || !hooks.any() {
+        return silvermere_rules::combat::resolve(atk, def, mv, &mut world.rng);
+    }
+    let mut rolls = Hooked {
+        world,
+        sides,
+        mv,
+        extra,
+        hooks,
+    };
+    silvermere_rules::combat::resolve_with(atk, def, mv, &mut rolls)
+}
+
+/// The world's random source, and the roll hooks a blow's rolls are offered to.
+struct Hooked<'w> {
+    world: &'w mut World,
+    sides: (Side, Side),
+    mv: Move,
+    extra: bool,
+    hooks: RollHooks,
+}
+
+impl silvermere_rules::Rng for Hooked<'_> {
+    fn range(&mut self, lo: i32, hi: i32) -> i32 {
+        self.world.rng.range(lo, hi)
+    }
+
+    fn long(&mut self, lo: i64, hi: i64) -> i64 {
+        self.world.rng.long(lo, hi)
+    }
+
+    fn pct(&mut self) -> u8 {
+        self.world.rng.pct()
+    }
+}
+
+impl Hooked<'_> {
+    /// Fires `event` with a table `fill` sets (and `move`, `extra`), shared by its hooks;
+    /// the table as they left it, or `None` when no hook ran.
+    fn offer(
+        &mut self,
+        event: &str,
+        fill: impl Fn(&Table) -> silvermere_script::mlua::Result<()>,
+    ) -> Option<Table> {
+        let table: std::cell::RefCell<Option<Table>> = std::cell::RefCell::new(None);
+        let (a, d) = self.sides;
+        let (mv, extra) = (self.mv, self.extra);
+        fire(self.world, event, Tier::Blow, |h, lua| {
+            let mut cell = table.borrow_mut();
+            if cell.is_none() {
+                let t = lua.create_table()?;
+                t.set("move", move_name(mv))?;
+                t.set("extra", extra)?;
+                fill(&t)?;
+                *cell = Some(t);
+            }
+            let t = cell.clone().expect("just set");
+            (a.handle(h)?, d.handle(h)?, t).into_lua_multi(lua)
+        });
+        table.into_inner()
+    }
+}
+
+/// A field a hook set, as `T`; `None` when it's unset or not a `T`.
+fn set<T: silvermere_script::mlua::FromLua>(t: &Table, key: &str) -> Option<T> {
+    t.get::<Option<T>>(key).ok().flatten()
+}
+
+impl silvermere_rules::combat::Rolls for Hooked<'_> {
+    fn hit(&mut self, roll: i32, chance: &mut i32, hit: &mut Option<bool>) {
+        if !self.hooks.hit {
+            return;
+        }
+        let c = *chance;
+        let Some(t) = self.offer("hit_roll", |t| {
+            t.set("roll", roll)?;
+            t.set("chance", c)
+        }) else {
+            return;
+        };
+        if let Some(n) = set::<i64>(&t, "chance") {
+            *chance = n.clamp(0, 100) as i32;
+        }
+        if let Some(b) = set::<bool>(&t, "hit") {
+            *hit = Some(b);
+        }
+    }
+
+    fn crit(&mut self, chance: i32, critical: &mut bool) {
+        if !self.hooks.crit {
+            return;
+        }
+        let was = *critical;
+        let Some(t) = self.offer("crit_roll", |t| {
+            t.set("chance", chance)?;
+            t.set("critical", was)
+        }) else {
+            return;
+        };
+        if let Some(b) = set::<bool>(&t, "critical") {
+            *critical = b;
+        }
+    }
+
+    fn damage(&mut self, damage: &mut i32, min: i32, max: i32, critical: bool) {
+        if !self.hooks.damage {
+            return;
+        }
+        let rolled = *damage;
+        let Some(t) = self.offer("damage_roll", |t| {
+            t.set("damage", rolled)?;
+            t.set("min", min)?;
+            t.set("max", max)?;
+            t.set("critical", critical)
+        }) else {
+            return;
+        };
+        if let Some(n) = set::<i64>(&t, "damage") {
+            *damage = n.clamp(0, i64::from(MAX_ROLLED)) as i32;
+        }
+    }
+
+    fn dodge(&mut self, chance: i32, dodged: &mut bool) {
+        if !self.hooks.dodge {
+            return;
+        }
+        let was = *dodged;
+        let Some(t) = self.offer("dodge_roll", |t| {
+            t.set("chance", chance)?;
+            t.set("dodged", was)
+        }) else {
+            return;
+        };
+        if let Some(b) = set::<bool>(&t, "dodged") {
+            *dodged = b;
+        }
+    }
+}
+
+/// The most damage a `damage_roll` hook may set: far past any stock blow's, short of an
+/// overflow when a bash triples it or a smash multiplies it by five.
+pub const MAX_ROLLED: i32 = 100_000;
+
 fn outcome_name(o: &Outcome) -> &'static str {
     match o {
         Outcome::Hit { .. } => "hit",
@@ -235,6 +421,9 @@ pub struct BlowOpts {
     pub damage_pct: i32,
     /// Points added to the critical chance.
     pub crit_add: i32,
+    /// The share of the rolled damage the monster takes, in percent (1-100); 0 is all of
+    /// it.
+    pub dealt_pct: i32,
 }
 
 /// What an extra blow did.
@@ -243,6 +432,8 @@ pub struct BlowDone {
     pub outcome: &'static str,
     pub damage: i32,
     pub killed: bool,
+    /// Whether the blow was a critical hit.
+    pub critical: bool,
 }
 
 /// Knocks `mon` down for at least `rounds` of its own rounds (the game's knock-down: it
@@ -469,7 +660,16 @@ pub fn extra_blow(
         atk.mindmg = scale(atk.mindmg);
         atk.maxdmg = scale(atk.maxdmg).max(atk.mindmg);
     }
-    let res = silvermere_rules::combat::resolve(&mut atk, &def, Move::Attack, &mut world.rng);
+    let res = resolve(
+        world,
+        (Side::Player(id), Side::Monster(mon)),
+        Move::Attack,
+        &mut atk,
+        &def,
+        true,
+        true,
+    );
+    let critical = matches!(res.outcome, Outcome::Hit { critical: true, .. });
     let (outcome, damage) = match res.outcome {
         Outcome::Hit { damage, .. } => ("hit", damage),
         Outcome::Miss => ("miss", 0),
@@ -478,6 +678,12 @@ pub fn extra_blow(
     };
     let mut killed = false;
     let mut dealt = 0;
+    // the share the monster takes, never below a point of a hit
+    let damage = if opts.dealt_pct > 0 && damage > 0 {
+        (i64::from(damage) * i64::from(opts.dealt_pct.min(100)) / 100).max(1) as i32
+    } else {
+        damage
+    };
     if damage > 0 {
         dealt = damage.min(i32::from(m.hp).max(0));
         if let Some(mm) = world.active_monsters.peek_mut(mon) {
@@ -490,6 +696,7 @@ pub fn extra_blow(
         outcome,
         damage: dealt,
         killed,
+        critical,
     })
 }
 
@@ -502,6 +709,11 @@ pub fn queue_counter(world: &mut World, id: SessionId, mon: ActiveMonsterId, opt
 /// what each did so scripts can tell the room. A counter's kill is finished after its hooks,
 /// as a script's own blow's is.
 pub fn run_counters(world: &mut World) {
+    // a script's counters: RNG_guard's stream, when it's on
+    super::with_script_rng(world, run_counters_now);
+}
+
+fn run_counters_now(world: &mut World) {
     let queued = std::mem::take(&mut world.script_counters);
     for (id, mon, opts) in queued {
         world.script_depth += 1;

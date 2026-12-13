@@ -44,18 +44,23 @@ also stops the server's start, naming the file.
 - **Sandbox:**
   - The libraries are `table`, `string`, `math` and `utf8`. There is no `io`, `os` or `debug`, and no coroutines.
   - `math.random` draws from the game's own seeded generator, so a seeded test replays exactly.
+- **RNG_guard:** by default scripts share the game's random stream, so a script that draws takes numbers the stock game would have used, and a seeded run (`game.rng_seed`) comes out differently with the script installed. With RNG_guard on, everything a script does draws from a stream of its own: its `math.random`, and every roll the game makes for it (an extra blow, a walk's checks, the kill it deals). The game's stream then sees only the stock game's draws, so two servers on the same seed, one with the mods and one without, give the stock game the same numbers. A script can't tell which stream it has.
+  - A pack switches it on at load with `sm.rng_guard()` (a seed from the OS) or `sm.rng_guard{ seed = n }` (a seed of its own, for repeatable runs). It answers `true`, or `false` on a server built without it (and `nil` while the definitions are collected, the first of the two runs, so test for `false`). Called anywhere but a file's top level, it's an error. The RNG_guard pack in silvermere-modules does this and nothing else: installing it turns the guard on, and removing it turns it off.
+  - The server binary builds it in by default (its `rng_guard` feature; `crates/silvermere_rng_guard`). Built with `--no-default-features`, the call answers `false` and scripts share the game's stream.
 - **Budgets:** every call into a script has an instruction budget for the kind of hook. It is counted every 100 instructions, and a call a script makes inside another spends the outer budget too. `pcall` can't catch a budget stop.
 
   The budgets below are the defaults. A sysop can raise or lower each in `[scripts.budgets]` ([config.md](config.md)).
 
   | Tier | Budget | Used by |
   |---|---|---|
-  | Blow | 10,000 | `fighter`, `blow`, `monster_choice` |
+  | Blow | 10,000 | `fighter`, `blow`, `hit_roll`, `crit_roll`, `damage_roll`, `dodge_roll`, `monster_choice` |
   | Action | 100,000 | commands, `can_use`, `learns_power`, `round_order`, `monster_may_attack`, `counter`, `cast`, `swing` |
   | Event | 1,000,000 | `round_tick`, `login`, `logout`, `equip_changed`, `monster_loot`, `pet_left_behind`, `pet_died`, `owner_died`, `level_changed`, `rested`, `lua` clauses |
   | Load | 10,000,000 | loading a file |
 
   Some operations need at least a given tier: reading and telling work everywhere, but dealing damage, giving items or saving a value can't happen inside a Blow hook (see [The game API](#the-game-api)).
+  - `sm.tier()` says which tier the script is running at: `'blow'`, `'action'`, `'event'` or `'load'`.
+  - `sm.after_blow(fn)`, in a Blow hook, hands `fn` over to run at the Action tier once the attack, or the script's extra blow, is over: so a `blow` hook can throw the foe out of the room after the hit lands. Anywhere else it's an error (do the thing at once). An error in `fn` is logged as `after a blow`.
 - **Errors:** a hook that errors or runs out of budget is logged and skipped. The game goes on as if the hook weren't there. After 3 budget stops in a row, the script's file is switched off. Sysops see each script's hook counts with `/scripts` and switch a file back on with `/scripts on FILE`.
 
 ## Definitions
@@ -199,6 +204,10 @@ silvermere scripts remove armsman
 | `can_use` | player, item number, `"wear"` or `"wield"` | `false` refuses with the stock line; a string refuses with that line |
 | `fighter` | attacker, defender, `a`, `d`, move | change `a` and `d` in place (below) |
 | `blow` | attacker, defender, `b`, move | set `b.damage` to change a hit's damage. A hit brought to 0 becomes one the armour stopped |
+| `hit_roll` | attacker, defender, `r` | change `r` in place: the hit roll ([roll hooks](#roll-hooks)) |
+| `crit_roll` | attacker, defender, `r` | change `r` in place: whether a hit is a critical |
+| `damage_roll` | attacker, defender, `r` | change `r` in place: the damage rolled |
+| `dodge_roll` | attacker, defender, `r` | change `r` in place: whether the defender dodged |
 | `struck` | player, monster, `b`, move | — (a blow of the player's round landed, was told and left the monster alive; Action tier, so `m:damage` may follow it with a line of its own) |
 | `monster_choice` | monster, player | a number added to the odds of the monster attacking that player. Players with a positive number are rolled first (highest first), so a taunt isn't lost to another player's earlier roll; the rest keep the shuffled order |
 | `counter` | player, monster, outcome, damage, killed | — (a counter queued with `p:counter{}` was made) |
@@ -220,9 +229,28 @@ silvermere scripts remove armsman
 | `learns_power` | player, spell number | `false` keeps that Kai power out of the player's book. Asked as TRAIN gives a Kai class the powers of its level, once for each power of the level or below that isn't in the book yet, so a power kept out is asked about again at the next TRAIN. Without it every Kai class learns every Kai power: a pack with a Kai class of its own answers it to keep its powers to its class, and other classes' powers from it |
 
 - **The attacker and defender** are player or monster handles. `move` is the blow's kind in lower case (`"attack"`, `"backstab"`, `"kick"`, ...).
-- **`fighter`'s `a` and `d`** hold the numbers the blow is rolled from: `av`, `dv`, `defalign`, `dr`, `energy`, `mindmg`, `maxdmg`, `dodge`, `crit`, `defmod`, `hit_pct` (added to the hit chance, which stays within 10–99) and `fast_bonus`.
+- **`fighter`'s `a` and `d`** hold the numbers the blow is rolled from: `av`, `dv`, `defalign`, `dr`, `energy`, `mindmg`, `maxdmg`, `dodge`, `crit`, `defmod`, `hit_pct` (added to the hit chance, which stays within 10–99) and `fast_bonus`. Lucky crits (a critical's damage rolled again, the best kept) are the commons pack's `commons.combat.lucky_crits`, on the [roll hooks](#roll-hooks).
 - **`struck`'s `b`** has the hit's `damage` and `critical`. Damage that kills the monster ends the round as the blow's own kill would.
 - **`blow`'s `b`** has `outcome` (`"hit"`, `"miss"`, `"dodged"`, `"nodamage"`), `damage` and `critical`.
+
+### Roll hooks
+
+`hit_roll`, `crit_roll`, `damage_roll` and `dodge_roll` see a blow's rolls one at a time, as the game makes them, and may change each before it takes effect. They fire for every blow: a player's, a monster's (on a player or a monster), a player's on a player, and a script's extra blow.
+
+- **The numbers are the game's.** Each hook runs after its roll is drawn, never in its place, so hooks that change nothing leave a fight roll for roll as the stock game's. A hook that changes a result changes what follows in that blow as the game would have it: a miss made a hit goes on to the crit, damage and dodge rolls, and those draw numbers a miss wouldn't have.
+- **`r`** has `move` (the blow's kind in lower case) and `extra` (`true` for a script's extra blow, so a hook can leave those alone), and:
+
+  | Hook | Reads | May set |
+  |---|---|---|
+  | `hit_roll` | `roll` (1–99), `chance` (it hits under it) | `chance` (0–100), or `hit = true / false` whatever the roll |
+  | `crit_roll` | `chance` (percent), `critical` | `critical`. A critical's damage runs from twice to four times the weapon's most |
+  | `damage_roll` | `damage` (in `min`–`max`, the critical's range for one), `min`, `max`, `critical` | `damage` (0–100,000), before the defender's damage resistance comes off |
+  | `dodge_roll` | `chance` (0 for a defender who can't dodge), `dodged` | `dodged` |
+
+- **A missed blow** is offered only its `hit_roll`, and a blow that hits the `crit_roll`, `damage_roll` and `dodge_roll` in that order.
+- **A blow that isn't made** is offered to nobody: a round ends on a blow the attacker's energy can't pay for, which is rolled as the game rolls it and then dropped.
+- **A hook drawing numbers** (`math.random`, to roll again) takes them from the game's stream, unless the RNG_guard pack is on ([how scripts run](#how-scripts-run)).
+- Blow tier: they may read and change the roll, nothing more.
 
 ### Changing a round: `cast` and `swing`
 
@@ -308,13 +336,19 @@ A clause that returns `false` stops the line, as a failed check does.
     - `p:pets()`: handles for the monsters the player owns ([below](#owned-monsters)).
     - `p:has_spell(n)`: the rounds lasting spell `n` has left on the player, or nil.
     - `p:add_mana(n)`: mana back, never above the most. Returns what was given. An Action-tier call.
-    - `p:show_powers(what)`: the player's book as POWERS shows it (for a Kai class: the Kai column) or SPELLS does (for any other: the Mana column), with no refusal for the wrong class. `what` (1-20 characters) names the list in place of "powers" or "spells", for a pack command of its own: `p:show_powers('jutsu')` heads it "You have the following jutsu:". An Action-tier call.
+    - `p:walk(dir)`: the player walks through an exit (`'north'`, `'ne'`, `'up'`, ...) as a typed move does, with every check, line and room hook a typed move has, but made at once rather than after the move's delay. A member of a party who walks off leaves it, as a typed move does; a leader's party steps after them, every follower at once. Returns `true` and the way, or `false` and why not, the player having been told the stock line: `'held'`, `'no_exit'`, `'heavy'`, `'closed'`, `'locked'`, `'refused'` (anything else that stopped the move: an exit's rule, a room hook) or `'gone'`. An Action-tier call, and an error in a Blow hook (hand it to `sm.after_blow`) and in a `before_enter` or `before_exit` hook. The commons pack's `commons.walk` adds `on_done` and makes the hand-over itself.
+    - `p:heal(n)`: hit points back, never above the most. A player at 0 hit points or below is dying or dead, and isn't healed. Returns the hit points healed. An Action-tier call.
+    - `p:book()`: the player's spellbook as SPELLS and POWERS list it, sorted by level then name, a spell gone from the game left out: a list of `{ spell, level, cost, short, name }`, and whether the class is Kai. It only reads: the stock lists still write their order back to the book. The commons pack's `commons.powers.show(p, what)` lays it out as the stock list, under the pack's own name for it (`'jutsu'`).
     - `p:set_mod(name, value)` and `p:mod(name)`: standing changes, such as `'resist'`, the player's resistance to spell damage.
 - **Players in combat:**
-  - `p:extra_blow{ target, weapon, hit_pct, damage_pct, crit_add }`: one blow outside the round. Returns `{ outcome, damage, killed }`.
+  - `p:extra_blow{ target, weapon, hit_pct, damage_pct, crit_add, dealt_pct }`: one blow outside the round. Returns `{ outcome, damage, killed, critical }`.
+    - `hit_pct` changes the hit chance by that percent of it, `damage_pct` the damage range, and `crit_add` adds to the critical chance (1000 makes every hit a crit).
+    - A sure blow (a flat chance to land, and no dodge) is the commons pack's `commons.combat.extra_blow(p, { hit_chance = 95, ... })`, on the [roll hooks](#roll-hooks); `hit_chance` here is an error that says so.
+    - `dealt_pct` (0-100) is the share of the damage the monster takes, at least a point of a hit: `dealt_pct = 25` deals a quarter. 0 deals all of it.
+    - `damage` is what the monster took, held to the hit points it had left; `critical` says whether the blow was a critical hit.
   - `p:counter{ ... }`: the same blow, made after the monster's attack ends.
 - **Monsters:** `sm.monster(id)`.
-  - **Fields:** `name`, `kind_name`, `number`, `level`, `hp`, `maxhp`, `ac`, `dr`, `map`, `room`, `down`, `pinned`, `hpregen` (hit points it heals every 30 seconds), `charm_level` (the level a player needs to charm its kind; 999 and above is never). A dead monster reads `nil`. `name` is the name it's shown by, `kind_name` its kind's.
+  - **Fields:** `name`, `kind_name`, `number`, `level`, `hp`, `maxhp`, `ac`, `dr`, `map`, `room`, `down`, `pinned`, `hpregen` (hit points it heals every 30 seconds), `regenhrs` (the hours its kind waits to come back after a kill, 0 for none: a pack can treat a monster with a long wait as a boss), `charm_level` (the level a player needs to charm its kind; 999 and above is never). A dead monster reads `nil`. `name` is the name it's shown by, `kind_name` its kind's.
   - `m:knock_down(rounds)` and `m:stun(rounds)`: a stunned monster loses its rounds.
   - `m:damage{ amount, element, by }`:
     - `element` is one of `cold`, `fire`, `stone`, `poison`, `water` or `lightning`, cut by the monster's resistance.
@@ -328,6 +362,12 @@ A clause that returns `false` stops the line, as a failed check does.
   - `m:add_spell(n, rounds, value)`: puts lasting spell `n` on the monster for `rounds` of its rounds, as a cast would (a stock confusion, 63, makes it lose actions). `value` is the spell's strength, its maximum value when nil. A spell already on it is renewed. Returns false when its five slots are full. An Action-tier call.
   - `m:resist(element)`: its resistance to the element in percent, as `m:damage` cuts it. 100 and above lets none through.
   - `m:heal(amount)`: heals the monster, never above its maximum. Returns the hit points healed. An Action-tier call.
+  - `m:walk(dir, opts)`: the monster walks through an exit, as it would on its own: the same rules, the lines in the rooms it leaves and enters, and a group leader's group after it. `dir` is a direction (`'north'`, `'ne'`, `'up'`, ...) or a list of them, tried in order until one works. Returns `true` and the way it went, or `false` and why not (for a list, the last one's): `'no_exit'`, `'closed'`, `'locked'`, `'special'` (an exit no monster takes: a map change, a hidden, spell, item, toll or remote exit), `'refused'` (the room past it is another area's), `'full'`, `'held'`, `'slowed'`, `'down'`, `'waiting'` (for its group leader), `'stationary'` or `'gone'`. Options:
+    - `forced = true` makes it a push: held, slowed, knocked down or waiting for a leader, it goes anyway (knocked down, it stays down), and its group stays behind. What belongs to the exit and the room still holds, and a stationary monster never moves.
+    - `quiet = true` leaves out the stock lines, so the script prints its own (`sm.room.tell` reaches the room it went into).
+    - `followers = true` or `false` says whether a leader's group follows, in place of the default: they follow a walk, not a push.
+    - An Action-tier call, and an error in a Blow hook: hand it to [`sm.after_blow`](#how-scripts-run). Monster moves don't run room hooks yet (no monster move does).
+    - The commons pack's `commons.walk` adds `'random'` (every exit, in a random order), `on_done` and the hand-over from a Blow hook.
   - `m:anger(p)`: a wild monster in the player's room turns on them, as one they attacked would: it follows them, unfriendly, and attacks them in the monsters' rounds. False for an owned monster or one in another room. An Action-tier call.
   - `m:set_display_name(name)`: the name a monster is shown by, in the room line, arrivals and departures and combat lines, and matched by `attack`, `cast` and the other targeting commands: `m:set_display_name('Fang')`. `nil` gives back its kind's name. Control characters are dropped, and the name is cut to 29 characters. Returns false for an empty name. The kind's record is unchanged, and any monster can be named, owned or not. An owned monster's name isn't saved: a pack that brings a pet back names it again.
   - `m:set_bonus{ ... }` and `m:bonus()`: a monster's [stat bonus](#stat-bonuses).
@@ -338,6 +378,9 @@ A clause that returns `false` stops the line, as a failed check does.
   - `sm.room.spawn(map, room, { group = n, minlevel = n, maxlevel = n })` spawns a wild monster from the area type `group` (left out: any) and the level band, as a room's own spawn does; `{ monster = n }` names one kind instead. It goes through the game's generator, so the room's `maxmonsters`, its controlling room's area limit and the kind's alive limit still apply, and so does the room's regeneration delay unless `no_delay = true` (as an Arena room spawns). Returns the monster's handle, or nil when nothing was made. A spec with neither `monster` nor a `maxlevel` above 0 is an error. An Action-tier call.
   - `sm.room.cast(map, room, spell, target)`: the room casts spell `spell` on a player or monster in it, as a stock room spell does: the target's resistance, items that negate the spell, the strength rolled between the spell's minimum and maximum, the messages and the effects. Returns false when the target isn't in that room or there's no such spell or room. An Action-tier call.
   - `sm.room.move(map, room, p)` moves the player there as a teleport does: the one they drag is let go, their followers stop following, and they see the room. Returns false when the room or player isn't there, or the move was stopped (a sysop's jail). An Action-tier call, and an error in a `before_enter` or `before_exit` hook: refuse the move there, or move the player from `after_enter`.
+  - `sm.room.exits(map, room)`: the room's exits as they are now, by direction name (`north` ... `southwest`, `up`, `down`; `sm.room.directions` lists them in that order). Each is `{ map, room, kind, open, locked }`: where it leads, the exit type's name in lower case with `_` for spaces (`normal`, `door`, `map_change`, `hidden`, ...), whether it's open (false for a shut or locked door, gate or keyed exit) and whether it's locked. A direction with no exit is left out. Exits needn't go both ways.
+  - The way back from one room to another, over `sm.room.exits`, is the commons pack's `commons.walk.way_back(from, to)`.
+  - `sm.room.tell(map, room, text, colour, { except = p })`: one line to everyone in a room, as `p:say_room` sends it, for a room the script's player isn't in. `colour` is `p:tell`'s; `except` leaves out a player, or a list of up to two.
   - `sm.room.on(event, filter, fn)` registers a [room hook](#room-hooks).
   - A room the world doesn't have has nobody in it, and nothing spawns, casts or moves there.
 - **Records:**
@@ -363,8 +406,8 @@ A clause that returns `false` stops the line, as a failed check does.
 | reading fields, `tell`, `say_room`, `carries`, `wearing`, `monsters_here`, `mod`, `knock_down`, `stun`, `counter` | Blow |
 | `give`, `drop`, `damage`, `extra_blow`, `set_mod`, writing `sm.saved` | Action |
 | `owner`, `pets`, `level_value`, `target`, `bonus` | Blow |
-| `set_owner`, `despawn`, `sm.spawn`, `pin`, `unpin`, `attack`, `stop`, `anger`, `heal`, `set_display_name`, `set_bonus` | Action |
-| `sm.room.players`, `sm.room.monsters` | Blow |
+| `set_owner`, `despawn`, `sm.spawn`, `pin`, `unpin`, `attack`, `stop`, `anger`, `walk`, `heal` (a monster's or a player's), `set_display_name`, `set_bonus` | Action |
+| `sm.room.players`, `sm.room.monsters`, `sm.room.exits`, `sm.room.tell`, `sm.tier`, `sm.after_blow` | Blow |
 | `sm.room.spawn`, `sm.room.cast`, `sm.room.move` | Action |
 
 ### Owned monsters

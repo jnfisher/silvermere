@@ -2499,6 +2499,7 @@ dependencies = [
  "silvermere-script",
  "silvermere-text",
  "silvermere-types",
+ "silvermere_rng_guard",
  "slotmap",
  "thiserror",
  "tracing",
@@ -2643,6 +2644,14 @@ dependencies = [
  "tokio",
  "tower",
  "tracing",
+]
+
+[[package]]
+name = "silvermere_rng_guard"
+version = "1.2.0"
+dependencies = [
+ "rand 0.10.3",
+ "silvermere-rules",
 ]
 
 [[package]]

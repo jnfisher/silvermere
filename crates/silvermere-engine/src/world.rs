@@ -306,6 +306,13 @@ pub struct World {
     pub script_stuns: BTreeMap<ActiveMonsterId, i16>,
     /// Counters queued by scripts during a monster's attack, made when it ends.
     pub script_counters: Vec<(SessionId, ActiveMonsterId, crate::lua::combat::BlowOpts)>,
+    /// How many functions a blow's hooks handed to `sm.after_blow`, run after it
+    /// ([`crate::lua::run_after_blow`]).
+    pub script_after_blow: u32,
+    /// RNG_guard: scripts' own random stream, when a pack switched it on (`sm.rng_guard`);
+    /// [`crate::lua::with_script_rng`] puts it in `rng`'s place while a script runs.
+    #[cfg(feature = "rng_guard")]
+    pub rng_guard: Option<silvermere_rng_guard::Guard>,
     /// How many script calls are running (nested hooks count each). While any is, a kill a
     /// script deals (`p:extra_blow`, `m:damage`) waits in `script_kills`.
     pub script_depth: u32,
@@ -456,6 +463,9 @@ impl World {
             monster_bonuses: BTreeMap::new(),
             script_stuns: BTreeMap::new(),
             script_counters: Vec::new(),
+            script_after_blow: 0,
+            #[cfg(feature = "rng_guard")]
+            rng_guard: None,
             script_depth: 0,
             script_kills: Vec::new(),
             script_round: false,

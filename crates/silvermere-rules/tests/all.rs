@@ -6,4 +6,5 @@ mod combat_distributions;
 mod economy;
 mod progression;
 mod rng;
+mod rolls;
 mod smoke;

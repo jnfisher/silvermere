@@ -30,6 +30,25 @@ pub fn sort_spell_list(book: &mut [SpellNo], spell: impl Fn(SpellNo) -> Option<(
     }
 }
 
+/// The book of the character on `shown`, its slots in the order SPELLS and POWERS list
+/// them: sorted ([`sort_spell_list`]), a spell gone from WCCSPELS emptied (forgotten). The
+/// lists write it back to the book; `p:book()` only reads it.
+pub fn sorted_book(world: &World, shown: SessionId) -> Option<Vec<SpellNo>> {
+    let plr = world.session(shown).and_then(|s| s.player())?;
+    let slots = usize::from(plr.nspellslots).min(plr.spellbook.len());
+    let mut book: Vec<SpellNo> = plr.spellbook[..slots].to_vec();
+    let spells = &world.spells;
+    sort_spell_list(&mut book, |n| {
+        spells.get(&n).map(|s: &Spell| (s.level, s.name.clone()))
+    });
+    for slot in &mut book {
+        if slot.0 != 0 && !spells.contains_key(slot) {
+            *slot = SpellNo(0);
+        }
+    }
+    Some(book)
+}
+
 /// The SPELLS or POWERS list for the character on `shown`, sent to `to`: Kai classes must
 /// use POWERS and the others SPELLS; the book is sorted, a vanished spell taken out of it,
 /// and each spell listed with its level, cost, short and full name under the heading, or
@@ -54,38 +73,13 @@ pub fn display_users_spells(world: &mut World, shown: SessionId, to: SessionId, 
         }
         return;
     }
-    display_book(world, shown, to, powers, None);
-}
-
-/// The spellbook of the player on `shown`, to the player on `to`, as SPELLS (`powers`
-/// false: the Mana column) or POWERS (the Kai column) lists it, without the class check.
-/// `what` names the list in its heading and in the none line in place of "spells" or
-/// "powers": a pack's `jutsu` command shows the book as jutsu (`p:show_powers`).
-pub fn display_book(
-    world: &mut World,
-    shown: SessionId,
-    to: SessionId,
-    powers: bool,
-    what: Option<&str>,
-) {
-    let Some(plr) = world.session(shown).and_then(|s| s.player()) else {
+    let Some(book) = sorted_book(world, shown) else {
         return;
     };
-    let slots = usize::from(plr.nspellslots).min(plr.spellbook.len());
-    let mut book: Vec<SpellNo> = plr.spellbook[..slots].to_vec();
-    let spells = &world.spells;
-    sort_spell_list(&mut book, |n| {
-        spells.get(&n).map(|s: &Spell| (s.level, s.name.clone()))
-    });
-    let what = what.unwrap_or(if powers { "powers" } else { "spells" });
+    let what = if powers { "powers" } else { "spells" };
     let mut msgs = Vec::new();
-    for slot in book.iter_mut() {
-        if slot.0 == 0 {
-            continue;
-        }
-        // A spell gone from WCCSPELS is forgotten
+    for slot in &book {
         let Some(spl) = world.spells.get(slot) else {
-            *slot = SpellNo(0);
             continue;
         };
         if msgs.is_empty() {
@@ -107,7 +101,7 @@ pub fn display_book(
         Msg::SpellsEnd
     });
     if let Some(p) = world.session_mut(shown).and_then(|s| s.character.as_mut()) {
-        p.spellbook[..slots].copy_from_slice(&book);
+        p.spellbook[..book.len()].copy_from_slice(&book);
     }
     if let Some(s) = world.session_mut(to) {
         for m in msgs {

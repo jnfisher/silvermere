@@ -539,7 +539,11 @@ pub fn install(lua: &Lua, lock: IdLock, stock: StockNames) -> mlua::Result<Colle
              sm.command = sm.command or nothing
              sm.clause = sm.clause or nothing
              sm.loot = sm.loot or { table = nothing }
-             sm.room = sm.room or { on = nothing }",
+             sm.room = sm.room or { on = nothing }
+             -- RNG_guard is asked for when the scripts run (the engine's prelude): nil
+             -- here, so a pack doesn't take it for a server without it (false)
+             sm.rng_guard = sm.rng_guard or nothing
+             sm.tier = sm.tier or function() return 'load' end",
     )
     .set_name("=silvermere.define_stubs")
     .call::<()>(sm.clone())?;

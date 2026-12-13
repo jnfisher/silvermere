@@ -24,8 +24,8 @@ mod fighter;
 mod tests;
 
 pub use attack::{
-    AttackResult, MoveMods, Outcome, dodge_chance, effective_crit, hit_chance, move_mods, resolve,
-    scaled_hit_chance,
+    AttackResult, MoveMods, Outcome, Rolls, Stock, dodge_chance, effective_crit, hit_chance,
+    move_mods, resolve, resolve_with, scaled_hit_chance,
 };
 pub use energy::{
     EnergyRound, MAX_BLOWS, MAXENERGY, MIN_ENERGY, TICK_ENERGY, compute_energy_used, energy_round,

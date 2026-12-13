@@ -777,3 +777,131 @@ fn a_monsters_resistance_can_be_read() {
     );
     lua::stop();
 }
+
+#[test]
+fn a_player_is_healed_up_to_their_most_and_not_from_death() {
+    let mut w = world();
+    scripted(
+        &mut w,
+        "healed = {}
+         sm.command{ word = 'mend', min = 4, run = function(p, words, rest)
+           healed[#healed + 1] = p:heal(tonumber(rest))
+         end }",
+    );
+    let k = kang(&mut w, "Kasimir", MessageLevel::High);
+    let plr = |w: &mut World| {
+        w.session_mut(k)
+            .and_then(|s| s.character.as_mut())
+            .map(|c| (c.hp, c.maxhp))
+            .unwrap()
+    };
+    let max = plr(&mut w).1;
+    w.session_mut(k).unwrap().character.as_mut().unwrap().hp = 10;
+    for line in ["mend 5", "mend 1000", "mend 3"] {
+        silvermere_engine::commands::input::execute_input(&mut w, k, line, false);
+    }
+    assert_eq!(plr(&mut w).0, max);
+    w.session_mut(k).unwrap().character.as_mut().unwrap().hp = 0;
+    silvermere_engine::commands::input::execute_input(&mut w, k, "mend 10", false);
+    assert_eq!(plr(&mut w).0, 0);
+    let healed: Vec<i64> = lua::host().unwrap().global("healed").unwrap();
+    assert_eq!(healed, vec![5, i64::from(max) - 15, 0, 0]);
+    lua::stop();
+}
+
+/// `n` extra blows by Kasimir at a rat that can't die, with `spec` (a Lua table's
+/// fields): each one's outcome, damage and critical.
+fn blows(spec: &str, n: usize) -> Vec<(String, i64, bool)> {
+    let mut w = world();
+    w.rng = silvermere_engine::SeededRng::new(17);
+    scripted(
+        &mut w,
+        &format!(
+            "sm.on('strike', function(p, m)
+               local r = p:extra_blow{{ target = m, {spec} }}
+               return {{ r.outcome, r.damage, r.critical }}
+             end)"
+        ),
+    );
+    let k = kang(&mut w, "Kasimir", MessageLevel::High);
+    let rat = spawn(&mut w, RAT, ARENA, 1);
+    let mut out = Vec::new();
+    for _ in 0..n {
+        if let Some(m) = w.active_monsters.peek_mut(rat) {
+            (m.hp, m.maxhp) = (30_000, 30_000);
+        }
+        let r = fire_with(&mut w, "strike", Tier::Action, k, rat);
+        let Value::Table(t) = &r[0] else {
+            panic!("{r:?}")
+        };
+        out.push((t.get(1).unwrap(), t.get(2).unwrap(), t.get(3).unwrap()));
+    }
+    lua::stop();
+    out
+}
+
+#[test]
+fn an_extra_blow_reports_a_critical_and_deals_its_share() {
+    let full = blows("hit_pct = 1000, crit_add = 1000, damage_pct = 100", 60);
+    let quarter = blows(
+        "hit_pct = 1000, crit_add = 1000, damage_pct = 100, dealt_pct = 25",
+        60,
+    );
+    let hits = full.iter().filter(|(o, ..)| o == "hit").count();
+    assert!(hits > 30, "{full:?}");
+    // the same rolls, the monster taking a quarter of each hit (at least a point)
+    for (f, q) in full.iter().zip(&quarter) {
+        assert_eq!(f.0, q.0);
+        if f.0 == "hit" {
+            assert!(f.2 && q.2, "every hit a critical: {f:?}");
+            assert_eq!(q.1, (f.1 / 4).max(1), "{f:?} {q:?}");
+        }
+    }
+}
+
+#[test]
+fn extra_blow_options_out_of_range_are_errors() {
+    let mut w = world();
+    scripted(
+        &mut w,
+        "sm.on('bad', function(p, m)
+           -- a sure blow is commons.combat's now
+           local a = pcall(function() p:extra_blow{ target = m, hit_chance = 95 } end)
+           local b = pcall(function() p:extra_blow{ target = m, dealt_pct = -1 } end)
+           local c = pcall(function() p:extra_blow{ target = m, dealt_pct = 2.5 } end)
+           return { a, b, c }
+         end)",
+    );
+    let k = kang(&mut w, "Kasimir", MessageLevel::High);
+    let rat = spawn(&mut w, RAT, ARENA, 1);
+    let r = fire_with(&mut w, "bad", Tier::Action, k, rat);
+    let Value::Table(t) = &r[0] else {
+        panic!("{r:?}")
+    };
+    for i in 1..=3 {
+        assert!(!t.get::<bool>(i).unwrap(), "option {i} was let through");
+    }
+    lua::stop();
+}
+
+#[test]
+fn a_monsters_respawn_wait_can_be_read() {
+    let mut w = world();
+    scripted(
+        &mut w,
+        "sm.on('wait', function(p, m) return { m.regenhrs } end)",
+    );
+    let k = kang(&mut w, "Kasimir", MessageLevel::High);
+    let rat = spawn(&mut w, RAT, ARENA, 1);
+    let read = |w: &mut World| -> i64 {
+        let r = fire_with(w, "wait", Tier::Blow, k, rat);
+        let Value::Table(t) = &r[0] else {
+            panic!("{r:?}")
+        };
+        t.get(1).unwrap()
+    };
+    assert_eq!(read(&mut w), 0);
+    w.monsters.get_mut(&RAT).unwrap().regenhrs = 24;
+    assert_eq!(read(&mut w), 24);
+    lua::stop();
+}

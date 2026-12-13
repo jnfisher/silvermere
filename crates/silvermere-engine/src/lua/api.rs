@@ -70,11 +70,49 @@ function Player.has_spell(p, n)
   if math.type(n) ~= 'integer' then error('p:has_spell(spell number)', 2) end
   return op('spell_rounds', rawget(p, 'id'), n)
 end
-function Player.show_powers(p, what)
-  if what ~= nil and (type(what) ~= 'string' or #what == 0 or #what > 20) then
-    error('p:show_powers(the list\'s name, 1-20 characters, or nil)', 2)
+-- the spellbook as SPELLS and POWERS list it: { spell, level, cost, short, name } each,
+-- and whether the class is Kai
+function Player.book(p)
+  local rows, kai = op('book', rawget(p, 'id'))
+  return rows, kai
+end
+function Player.heal(p, amount)
+  if math.type(amount) ~= 'integer' or amount < 0 then error('p:heal(whole number, 0 or more)', 2) end
+  return op('player_heal', rawget(p, 'id'), amount)
+end
+-- the tier the script runs at: 'blow', 'action', 'event' or 'load'
+function sm.tier() return op('script_tier') end
+-- functions a blow's hooks hand over, run at the Action tier once the blow is over
+-- (sm.__after_blow)
+local after_blow = {}
+function sm.after_blow(fn)
+  if type(fn) ~= 'function' then error('sm.after_blow(function)', 2) end
+  if op('script_tier') ~= 'blow' then
+    error("sm.after_blow: only in a blow's hooks (sm.tier() == 'blow'); elsewhere, do it now", 2)
   end
-  return op('show_powers', rawget(p, 'id'), what)
+  after_blow[#after_blow + 1] = fn
+  op('after_blow')
+end
+local function run_after_blow()
+  local q = after_blow
+  after_blow = {}
+  local first
+  for _, fn in ipairs(q) do
+    local fine, err = pcall(fn)
+    if not fine and first == nil then first = err end
+  end
+  if first ~= nil then error(first, 0) end
+end
+local function not_in_a_blow(what)
+  if op('script_tier') == 'blow' then
+    error(what .. ": not in a blow's hooks: hand it to sm.after_blow (commons.walk does)", 3)
+  end
+end
+-- a walk through an exit, as a typed move but made at once: ok and the way, or false and why
+function Player.walk(p, dir)
+  if type(dir) ~= 'string' then error('p:walk(direction)', 2) end
+  not_in_a_blow('p:walk')
+  return op('player_walk', rawget(p, 'id'), dir)
 end
 function Player.add_mana(p, amount)
   if math.type(amount) ~= 'integer' or amount < 0 then error('p:add_mana(whole number, 0 or more)', 2) end
@@ -90,6 +128,26 @@ function Monster.add_spell(m, spell, rounds, value)
 end
 function Monster.resist(m, element) return op('monster_resist', rawget(m, 'id'), element) end
 
+-- a walk through an exit, or the first of a list that works: ok and the way it went, or
+-- false and why not (the last exit's refusal)
+local walk_usage = "m:walk(direction or { direction, ... }, { forced = true, quiet = true, followers = false } or nil)"
+function Monster.walk(m, dir, opts)
+  local dirs = dir
+  if type(dir) == 'string' then dirs = { dir } end
+  if type(dirs) ~= 'table' then error(walk_usage, 2) end
+  local list = {}
+  for i, d in ipairs(dirs) do
+    if type(d) ~= 'string' then error(walk_usage, 2) end
+    list[i] = d
+  end
+  if opts ~= nil and type(opts) ~= 'table' then error(walk_usage, 2) end
+  opts = opts or {}
+  local followers = opts.followers
+  if followers ~= nil and type(followers) ~= 'boolean' then error(walk_usage, 2) end
+  not_in_a_blow('m:walk')
+  return op('monster_walk', rawget(m, 'id'), table.concat(list, ' '),
+    opts.forced and true or false, opts.quiet and true or false, followers)
+end
 function Monster.heal(m, amount)
   if math.type(amount) ~= 'integer' or amount < 0 then error('m:heal(whole number, 0 or more)', 2) end
   return op('monster_heal', rawget(m, 'id'), amount)
@@ -99,11 +157,19 @@ local function blow_opts(spec)
   spec = spec or {}
   local t = spec.target
   if type(t) == 'table' then t = rawget(t, 'id') end
-  return t, spec.weapon, spec.hit_pct or 0, spec.damage_pct or 0, spec.crit_add or 0
+  if spec.hit_chance ~= nil then
+    error('hit_chance: a sure blow is commons.combat.extra_blow (the commons pack)', 3)
+  end
+  local v = spec.dealt_pct
+  if v ~= nil and (math.type(v) ~= 'integer' or v < 0 or v > 100) then
+    error('dealt_pct: a whole number from 0 to 100', 3)
+  end
+  return t, spec.weapon, spec.hit_pct or 0, spec.damage_pct or 0, spec.crit_add or 0,
+    spec.dealt_pct or 0
 end
 function Player.extra_blow(p, spec)
-  local outcome, damage, killed = op('extra_blow', rawget(p, 'id'), blow_opts(spec))
-  return { outcome = outcome, damage = damage, killed = killed }
+  local outcome, damage, killed, critical = op('extra_blow', rawget(p, 'id'), blow_opts(spec))
+  return { outcome = outcome, damage = damage, killed = killed, critical = critical }
 end
 function Player.counter(p, spec) op('queue_counter', rawget(p, 'id'), blow_opts(spec)) end
 
@@ -418,6 +484,32 @@ function sm.room.cast(map, room, spell, target)
   return op('room_cast', map, room, spell, kind, rawget(target, 'id'))
 end
 
+-- the room's exits as they are now, by direction name
+function sm.room.exits(map, room)
+  room_key(map, room, 'sm.room.exits(map, room)')
+  return op('room_exits', map, room)
+end
+sm.room.directions = { 'north', 'south', 'east', 'west', 'northeast', 'northwest',
+                       'southeast', 'southwest', 'up', 'down' }
+-- a line to everyone in a room, but those left out (`except`: a player, or a list of two)
+function sm.room.tell(map, room, text, colour, opts)
+  local usage = 'sm.room.tell(map, room, text, colour or nil, { except = player or { player, player } } or nil)'
+  room_key(map, room, usage)
+  if text == nil then error(usage, 2) end
+  local except = opts and opts.except
+  local a, b
+  if type(except) == 'table' and getmetatable(except) == player_mt then
+    a = rawget(except, 'id')
+  elseif type(except) == 'table' then
+    if #except > 2 then error('sm.room.tell: except leaves out at most two players', 2) end
+    a = except[1] and rawget(except[1], 'id')
+    b = except[2] and rawget(except[2], 'id')
+  elseif except ~= nil then
+    error(usage, 2)
+  end
+  op('room_tell', map, room, tostring(text), colour, a, b)
+end
+
 -- a player to the room, as a teleport takes him: true when he went
 function sm.room.move(map, room, p)
   local usage = 'sm.room.move(map, room, player)'
@@ -505,9 +597,30 @@ function sm.session(p)
 end
 local function forget(id) sessions[id] = nil end
 
+-- RNG_guard: a pack asks, at load, for scripts' own random stream (design/script-library.md)
+local guard = { loading = true, built = false, asked = nil }
+function sm.rng_guard(opts)
+  local usage = 'sm.rng_guard({ seed = n } or nil), at load'
+  if not guard.loading then error('sm.rng_guard: only while the scripts load', 2) end
+  if opts ~= nil and type(opts) ~= 'table' then error(usage, 2) end
+  local seed = opts and opts.seed
+  if seed ~= nil and math.type(seed) ~= 'integer' then error(usage, 2) end
+  if not guard.built then return false end
+  guard.asked = { seed = seed }
+  return true
+end
+-- the engine's side: before loading, whether the server has RNG_guard built in; after,
+-- what was asked for (nil, or { seed = n or nil })
+local function guard_built(b) guard.built = b end
+local function guard_asked()
+  guard.loading = false
+  return guard.asked
+end
+
 return { hooks = hooks, player = player, monster = monster, forget = forget, commands = commands,
          run_command = run_command, clauses = clauses, room_hooks = room_hooks,
-         room_types = room_types }
+         room_types = room_types, run_after_blow = run_after_blow,
+         guard_built = guard_built, guard_asked = guard_asked }
 "#;
 
 /// The world lent to one hook call, and the tier the hook runs at.
@@ -579,6 +692,7 @@ fn room_op(
         match op {
             "room_players" | "room_wild_monsters" => Vec::<i64>::new().into_lua_multi(lua),
             "room_cast" | "room_move" => false.into_lua_multi(lua),
+            "room_exits" => lua.create_table()?.into_lua_multi(lua),
             _ => ().into_lua_multi(lua),
         }
     };
@@ -686,6 +800,29 @@ fn room_op(
             }
             true.into_lua_multi(lua)
         }
+        "room_exits" => room_exits(w, lua, key)?.into_lua_multi(lua),
+        "room_tell" => {
+            let text: String = arg(lua, args, 2, op)?;
+            let colour: Option<String> = arg(lua, args, 3, op)?;
+            let msg = coloured_text(colour.as_deref(), text)
+                .map_err(silvermere_script::mlua::Error::runtime)?;
+            let except = |i: usize| -> silvermere_script::mlua::Result<Option<SessionId>> {
+                let id: Option<i64> = arg(lua, args, i, op)?;
+                Ok(id.and_then(|n| u16::try_from(n).ok()).map(SessionId))
+            };
+            let leave_out = [except(4)?, except(5)?];
+            tell_room(
+                w,
+                key,
+                leave_out,
+                Noise::Always,
+                TellBlind::All,
+                false,
+                None,
+                &msg,
+            );
+            ().into_lua_multi(lua)
+        }
         "room_move" => {
             if w.room_hooks.before > 0 {
                 return Err(silvermere_script::mlua::Error::runtime(
@@ -715,6 +852,89 @@ fn room_op(
     }
 }
 
+/// The exits of the room `key` as they are now, for `sm.room.exits`: a table by direction
+/// name of `{ map, room, kind, open, locked }`. A direction with no exit is left out. `kind`
+/// is the exit type's name in lower case, words joined by `_` (`door`, `map_change`); `open`
+/// is false for a shut or locked door, gate or keyed exit, `locked` true for a locked one.
+fn room_exits(
+    w: &World,
+    lua: &Lua,
+    key: silvermere_types::ids::RoomKey,
+) -> silvermere_script::mlua::Result<silvermere_script::mlua::Table> {
+    use silvermere_types::enums::Direction;
+    use silvermere_types::records::{ExitParams, Lock};
+    let t = lua.create_table()?;
+    let Some(exits) = crate::movement::exits::live_exits(w, key) else {
+        return Ok(t);
+    };
+    for dir in Direction::COMPASS {
+        let exit = exits[usize::from(dir.code())];
+        if exit.target.0 == 0 {
+            continue;
+        }
+        let params = exit.params();
+        let map = match params {
+            ExitParams::MapChange { map } => map,
+            _ => key.map,
+        };
+        let lock = match params {
+            ExitParams::Door(d) | ExitParams::Gate(d) => Some(d.lock),
+            ExitParams::Key(k) => Some(k.lock),
+            _ => None,
+        };
+        let kind = exit
+            .kind
+            .name()
+            .unwrap_or("unknown")
+            .to_ascii_lowercase()
+            .replace(' ', "_");
+        let e = lua.create_table()?;
+        e.set("map", i64::from(map.0))?;
+        e.set("room", i64::from(exit.target.0))?;
+        e.set("kind", kind)?;
+        e.set("open", lock.is_none_or(|l| l == Lock::Open))?;
+        e.set("locked", lock == Some(Lock::Locked))?;
+        t.set(direction_name(dir), e)?;
+    }
+    Ok(t)
+}
+
+/// The direction a walk names: `north`, `n`, ..., `up`, `down`. `None`: no such direction.
+fn direction(name: &str) -> Option<silvermere_types::enums::Direction> {
+    use silvermere_types::enums::Direction;
+    Some(match name.to_ascii_lowercase().as_str() {
+        "north" | "n" => Direction::North,
+        "south" | "s" => Direction::South,
+        "east" | "e" => Direction::East,
+        "west" | "w" => Direction::West,
+        "northeast" | "ne" => Direction::NorthEast,
+        "northwest" | "nw" => Direction::NorthWest,
+        "southeast" | "se" => Direction::SouthEast,
+        "southwest" | "sw" => Direction::SouthWest,
+        "up" | "u" => Direction::Up,
+        "down" | "d" => Direction::Down,
+        _ => return None,
+    })
+}
+
+/// A direction's name as scripts spell it: `north` ... `southwest`, `up`, `down`.
+pub(crate) fn direction_name(dir: silvermere_types::enums::Direction) -> &'static str {
+    use silvermere_types::enums::Direction;
+    match dir {
+        Direction::North => "north",
+        Direction::South => "south",
+        Direction::East => "east",
+        Direction::West => "west",
+        Direction::NorthEast => "northeast",
+        Direction::NorthWest => "northwest",
+        Direction::SouthEast => "southeast",
+        Direction::SouthWest => "southwest",
+        Direction::Up => "up",
+        Direction::Down => "down",
+        _ => "none",
+    }
+}
+
 /// The lowest tier an operation may run at: reading and telling are allowed in any hook.
 /// A script's line in `colour` (`p:tell(text, colour)`, `p:say_room(text, colour)`): none, or red, yellow, green, cyan
 /// or white. Any other name is an error, so a misspelt colour is found at once.
@@ -740,12 +960,12 @@ fn tier_needed(op: &str) -> Tier {
         | "saved_world_get" | "saved_world_keys" | "wearing" | "carried"
         | "item_get" | "item_has_tag" | "monster_get" | "get_mod" | "room_monsters"
         | "monster_owner" | "player_pets" | "monster_target" | "monster_bonus"
-        | "room_players" | "room_wild_monsters"
+        | "room_players" | "room_wild_monsters" | "room_exits" | "room_tell"
         // short effects a blow may leave
-        | "knock_down" | "stun" | "queue_counter" => Tier::Blow,
-        "spell_get" | "item_available" | "spell_rounds" | "monster_resist" => Tier::Blow,
+        | "knock_down" | "stun" | "queue_counter" | "script_tier" | "after_blow" => Tier::Blow,
+        "spell_get" | "item_available" | "spell_rounds" | "monster_resist" | "book" => Tier::Blow,
         "give_item" | "drop_item" => Tier::Action,
-        "monster_heal" | "add_mana" | "monster_add_spell" | "show_powers" => Tier::Action,
+        "monster_heal" | "monster_walk" | "player_walk" | "player_heal" | "add_mana" | "monster_add_spell" => Tier::Action,
         "damage" | "extra_blow" => Tier::Action,
         "set_mod" => Tier::Action,
         // owned monsters come and go
@@ -904,19 +1124,46 @@ impl Host for EngineHost<'_> {
                 });
                 rounds.into_lua_multi(lua)
             }
-            "show_powers" => {
+            "book" => {
                 let id = session_arg(lua, &args, op)?;
-                let what: Option<String> = arg(lua, &args, 1, op)?;
-                let what = what.map(|w| w.chars().filter(|c| !c.is_control()).collect::<String>());
-                let Some(class) = crate::combat::player(w, id).map(|p| p.class) else {
-                    return false.into_lua_multi(lua);
+                let rows = lua.create_table()?;
+                let Some(book) = crate::display::spells::sorted_book(w, id) else {
+                    return (rows, false).into_lua_multi(lua);
                 };
-                let kai = w
-                    .classes
-                    .get(&class)
+                for n in book {
+                    let Some(spl) = w.spells.get(&n) else {
+                        continue;
+                    };
+                    let row = lua.create_table()?;
+                    row.set("spell", i64::from(n.0))?;
+                    row.set("level", i64::from(spl.level))?;
+                    row.set("cost", i64::from(spl.mana))?;
+                    row.set("short", spl.shortnm.as_str())?;
+                    row.set("name", spl.name.as_str())?;
+                    rows.push(row)?;
+                }
+                let kai = crate::combat::player(w, id)
+                    .and_then(|p| w.classes.get(&p.class))
                     .is_some_and(|c| c.magery == silvermere_types::enums::Magery::Kai);
-                crate::display::spells::display_book(w, id, id, kai, what.as_deref());
-                true.into_lua_multi(lua)
+                (rows, kai).into_lua_multi(lua)
+            }
+            "player_heal" => {
+                let id = session_arg(lua, &args, op)?;
+                let amount: i64 = arg(lua, &args, 1, op)?;
+                let amount = amount.clamp(0, i64::from(i16::MAX)) as i16;
+                let Some(p) = crate::combat::player_mut(w, id) else {
+                    return 0.into_lua_multi(lua);
+                };
+                // a player at 0 hit points or below is dying or dead: no script brings
+                // them back
+                if p.hp <= 0 {
+                    return 0.into_lua_multi(lua);
+                }
+                let before = p.hp;
+                if p.hp < p.maxhp {
+                    p.hp = p.hp.saturating_add(amount).min(p.maxhp);
+                }
+                i64::from(p.hp - before).into_lua_multi(lua)
             }
             "add_mana" => {
                 let id = session_arg(lua, &args, op)?;
@@ -969,6 +1216,58 @@ impl Host for EngineHost<'_> {
                 super::combat::monster_resist(w, n, &element)
                     .map_err(silvermere_script::mlua::Error::runtime)?
                     .into_lua_multi(lua)
+            }
+            "script_tier" => match self.tier {
+                Tier::Blow => "blow",
+                Tier::Action => "action",
+                Tier::Event => "event",
+                Tier::Load => "load",
+            }
+            .into_lua_multi(lua),
+            "after_blow" => {
+                w.script_after_blow += 1;
+                ().into_lua_multi(lua)
+            }
+            "player_walk" => {
+                let id = session_arg(lua, &args, op)?;
+                let dir: String = arg(lua, &args, 1, op)?;
+                if w.room_hooks.before > 0 {
+                    return Err(silvermere_script::mlua::Error::runtime(
+                        "p:walk: not in a before_enter or before_exit hook: refuse the move there, or walk the player from after_enter",
+                    ));
+                }
+                let Some(one) = direction(&dir) else {
+                    return Err(silvermere_script::mlua::Error::runtime(format!(
+                        "p:walk: no direction `{dir}`"
+                    )));
+                };
+                match crate::commands::movement::script_walk(w, id, one) {
+                    Ok(d) => (true, direction_name(d)).into_lua_multi(lua),
+                    Err(why) => (false, why).into_lua_multi(lua),
+                }
+            }
+            "monster_walk" => {
+                let n = monster_arg(lua, &args, op)?;
+                let dir: String = arg(lua, &args, 1, op)?;
+                let opts = crate::monsters::move_monster::WalkOpts {
+                    forced: arg(lua, &args, 2, op)?,
+                    quiet: arg(lua, &args, 3, op)?,
+                    followers: arg(lua, &args, 4, op)?,
+                };
+                // the directions, space-separated, tried in order
+                let mut dirs = vec![];
+                for name in dir.split_whitespace() {
+                    let Some(d) = direction(name) else {
+                        return Err(silvermere_script::mlua::Error::runtime(format!(
+                            "m:walk: no direction `{name}`"
+                        )));
+                    };
+                    dirs.push(d);
+                }
+                match crate::monsters::move_monster::walk_monster(w, n, &dirs, opts) {
+                    Ok(d) => (true, direction_name(d)).into_lua_multi(lua),
+                    Err(why) => (false, why.word()).into_lua_multi(lua),
+                }
             }
             "monster_heal" => {
                 let n = monster_arg(lua, &args, op)?;
@@ -1028,14 +1327,18 @@ impl Host for EngineHost<'_> {
                     hit_pct: num(3)?,
                     damage_pct: num(4)?,
                     crit_add: num(5)?,
+                    dealt_pct: num(6)?.clamp(0, 100),
                 };
                 if op == "queue_counter" {
                     super::combat::queue_counter(w, id, mon, opts);
                     return ().into_lua_multi(lua);
                 }
-                match super::combat::extra_blow(w, id, mon, opts) {
-                    Some(d) => (d.outcome, d.damage, d.killed).into_lua_multi(lua),
-                    None => ("none", 0, false).into_lua_multi(lua),
+                let done = super::combat::extra_blow(w, id, mon, opts);
+                // what the blow's hooks handed to sm.after_blow runs before the script goes on
+                super::run_after_blow(w);
+                match done {
+                    Some(d) => (d.outcome, d.damage, d.killed, d.critical).into_lua_multi(lua),
+                    None => ("none", 0, false, false).into_lua_multi(lua),
                 }
             }
             "item_available" => {
@@ -1116,7 +1419,8 @@ impl Host for EngineHost<'_> {
                     .unwrap_or_default();
                 ids.into_lua_multi(lua)
             }
-            "room_players" | "room_wild_monsters" | "room_spawn" | "room_cast" | "room_move" => {
+            "room_players" | "room_wild_monsters" | "room_spawn" | "room_cast" | "room_move"
+            | "room_exits" | "room_tell" => {
                 let key = room_arg(lua, &args, op)?;
                 room_op(w, lua, op, key, &args)
             }
@@ -1722,6 +2026,12 @@ fn monster_field(
         "map" => int(i64::from(m.map.0)),
         "room" => int(i64::from(m.room.0)),
         "pinned" => w.active_monsters.is_pinned(m.number).into_lua(lua),
+        // the hours its kind waits to come back after a kill (0: no wait), for packs that
+        // treat a boss apart
+        "regenhrs" => int(w
+            .monsters
+            .get(&m.knownnum)
+            .map_or(0, |k| i64::from(k.regenhrs))),
         // the kind's stock experience value, for packs that rank monsters
         "level_value" => int(w.monsters.get(&m.knownnum).map_or(0, |k| i64::from(k.exp))),
         // the level a player needs to charm its kind; 999 and above: never
