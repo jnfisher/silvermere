@@ -23,7 +23,9 @@ use silvermere_types::enums::{
 };
 use silvermere_types::flags::{GangFlags, PlayerFlags, PlayerSettings, PlayerStatus, RoomFlags};
 use silvermere_types::ids::{AccountId, ClassNo, ItemNo, MapId, RaceNo, RoomId, RoomKey, ShopNo};
-use silvermere_types::records::{BankBook, Character, Gang, Item, RoomItem};
+use silvermere_types::records::{
+    BankBook, Character, EvilRecord, Gang, Item, PermanentRecord, RoomItem,
+};
 
 // The fixture world: map 1, rooms 1..=6 numbered without gaps so that
 // `room_walk` (50 missing numbers end a map) reaches them all.
@@ -335,6 +337,11 @@ impl Harness {
                     sex: b'M',
                 },
                 character: Some(Box::new(character)),
+                profile: None,
+                evil_points: None,
+                description: None,
+                registry: None,
+                registry_loaded: true,
                 may_gossip: true,
                 may_auction: true,
                 sysop_keys: silvermere_engine::commands::sysop::Keys::empty(),
@@ -1133,6 +1140,34 @@ mod account_delete {
         })
     }
 
+    /// A kept profile the deletion should drop with the account.
+    fn a_profile() -> PermanentRecord {
+        PermanentRecord {
+            userid: "Lars".into(),
+            deathdate: 0,
+            palette: 0,
+            msglevel: MessageLevel::High,
+            settings: PlayerSettings::empty(),
+            pagemax: 0,
+            hairlen: 0,
+            haircol: 0,
+            eyecol: 0,
+            statline: StatlineMode::Full,
+            fasttalk: 0,
+            verbose: 0,
+            exp: 0,
+            firstname: "Lars".into(),
+            lastname: String::new(),
+            flags: PlayerFlags::empty(),
+            statfmt: String::new(),
+            gossmax: 0,
+            auctmax: 0,
+            daybyte: 0,
+            expbil: 0,
+            exprem: 0,
+        }
+    }
+
     fn ask(h: &mut Harness, account: AccountId) -> Receiver<AccountDeletion> {
         let (reply, rx) = channel();
         h.handle(EngineInput::Admin(AdminRequest::DeleteAccount {
@@ -1278,6 +1313,11 @@ mod account_delete {
                     sex: b'M',
                 },
                 character: Some(Box::new(stale)),
+                profile: None,
+                evil_points: None,
+                description: None,
+                registry: None,
+                registry_loaded: true,
                 may_gossip: true,
                 may_auction: true,
                 sysop_keys: silvermere_engine::commands::sysop::Keys::empty(),
@@ -1314,6 +1354,28 @@ mod account_delete {
             )),
             "nothing saves the deleted account's character"
         );
+    }
+
+    // T-021/T-072: the copies loaded at login go with the account, like the evil points.
+    #[test]
+    fn an_account_deletion_drops_the_kept_records() {
+        let mut h = limited();
+        h.engine.world.profiles.insert(LARS, a_profile());
+        h.engine.world.evil_points.insert(
+            LARS,
+            EvilRecord {
+                userid: "Lars".into(),
+                evil: 12,
+            },
+        );
+        let rx = ask(&mut h, LARS);
+        answer(&mut h, LARS, AccountScan::Found(None));
+        assert_eq!(
+            rx.try_recv().unwrap(),
+            AccountDeletion::Queued { character: None }
+        );
+        assert!(!h.engine.world.profiles.contains_key(&LARS));
+        assert!(!h.engine.world.evil_points.contains_key(&LARS));
     }
 
     #[test]
@@ -1755,19 +1817,34 @@ mod untimed_restock {
     }
 
     #[test]
-    fn gang_shops_and_shops_from_200_are_untouched() {
-        let mut h = with_shops(vec![
-            shop(GANG_STORE, ShopType::GangShop, &[slot(0, 5, 0, 3, 100)]),
-            shop(HIGH_STORE, ShopType::General, &[slot(0, 5, 0, 3, 100)]),
-        ]);
+    fn gang_shops_are_untouched() {
+        let mut h = with_shops(vec![shop(
+            GANG_STORE,
+            ShopType::GangShop,
+            &[slot(0, 5, 0, 3, 100)],
+        )]);
         h.w().shops.get_mut(&GANG_STORE).unwrap().stock[1] = slot(9, 5, 0, 3, 100);
-        h.w().shops.get_mut(&HIGH_STORE).unwrap().stock[1] = slot(9, 5, 0, 3, 100);
         let mark = h.log.len();
         let report = h.run_cleanup();
         assert_eq!(qty(&mut h, GANG_STORE)[..2], [0, 9]);
-        assert_eq!(qty(&mut h, HIGH_STORE)[..2], [0, 9]);
         assert_eq!(report.shop_slots_restocked, 0);
         assert!(stock_saves_since(&h, mark).is_empty());
+    }
+
+    // Issue #80: the original's 200-shop table was a size, not a rule; shop 200 gets the roll
+    #[test]
+    fn shops_from_200_are_topped_up_too() {
+        let mut h = with_shops(vec![shop(
+            HIGH_STORE,
+            ShopType::General,
+            &[slot(0, 5, 0, 3, 100)],
+        )]);
+        h.w().shops.get_mut(&HIGH_STORE).unwrap().stock[1] = slot(9, 5, 0, 3, 100);
+        let mark = h.log.len();
+        let report = h.run_cleanup();
+        assert_eq!(qty(&mut h, HIGH_STORE)[..2], [3, 5]);
+        assert_eq!(report.shop_slots_restocked, 1);
+        assert_eq!(stock_saves_since(&h, mark), [HIGH_STORE]);
     }
 
     // The cleanup's untimed rolls are start-up's, drawn in the same order

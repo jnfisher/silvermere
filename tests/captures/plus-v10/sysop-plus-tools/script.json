@@ -1,0 +1,140 @@
+{
+ "scenario": "sysop-plus-tools",
+ "port": null,
+ "naws": null,
+ "description": "the sysop menu: `V` with and without a record, `A` with and without a name, and the empty listing",
+ "character": {
+  "user": "sysop",
+  "name": null,
+  "race": null,
+  "class": null,
+  "level": null,
+  "start": null
+ },
+ "behaviours": [
+  "a sysop's Plus menu has `[S] . View/Delete Character Descriptions`",
+  "`A` answers `Done.`",
+  "an empty answer to `A` re-prompts with a leading space",
+  "the empty description listing"
+ ],
+ "mask": [],
+ "notes": [
+  "MBBS v10 R34 board, MajorMUD 1.11p-WG3NT, MajorMUD Plus 1.0e-WG3NT",
+  "source recording: MBBS v10 R34 board, sysop-plus-tools.raw",
+  "board WCCMMPLS.MSG sha256 e4014146; the stock package copy is 7b722b64",
+  "the BBS login and TOP menu are stripped; the capture starts at the MajorMUD banner",
+  "the board had DESCCHRG 0, DESCCOPP 0, BUYLIFE 0, COPPLIFE 0, DESCLEN 10, NEEDAPPR NO"
+ ],
+ "steps": [
+  {
+   "op": "connect",
+   "until": "\\[MAJORMUD\\]:",
+   "note": "the MUD banner and menu; the BBS login and TOP menu are stripped",
+   "result": {
+    "offset": 0,
+    "waited": 0.0,
+    "matched": true
+   }
+  },
+  {
+   "send": "*",
+   "result": {
+    "offset": 656,
+    "sent": "*"
+   }
+  },
+  {
+   "send": "S",
+   "result": {
+    "offset": 1166,
+    "sent": "S"
+   }
+  },
+  {
+   "send": "V",
+   "result": {
+    "offset": 1598,
+    "sent": "V"
+   }
+  },
+  {
+   "send": "Test",
+   "result": {
+    "offset": 1633,
+    "sent": "Test"
+   }
+  },
+  {
+   "send": "V",
+   "result": {
+    "offset": 1745,
+    "sent": "V"
+   }
+  },
+  {
+   "send": "NoSuchUser",
+   "result": {
+    "offset": 1780,
+    "sent": "NoSuchUser"
+   }
+  },
+  {
+   "send": "A",
+   "result": {
+    "offset": 1852,
+    "sent": "A"
+   }
+  },
+  {
+   "send": "Test",
+   "result": {
+    "offset": 1887,
+    "sent": "Test"
+   }
+  },
+  {
+   "send": "A",
+   "result": {
+    "offset": 1940,
+    "sent": "A"
+   }
+  },
+  {
+   "send": "",
+   "result": {
+    "offset": 1975,
+    "sent": ""
+   }
+  },
+  {
+   "send": "Test",
+   "result": {
+    "offset": 2011,
+    "sent": "Test"
+   }
+  },
+  {
+   "send": "L",
+   "result": {
+    "offset": 2057,
+    "sent": "L"
+   }
+  },
+  {
+   "send": "X",
+   "result": {
+    "offset": 2158,
+    "sent": "X"
+   }
+  },
+  {
+   "send": "X",
+   "result": {
+    "offset": 2656,
+    "sent": "X"
+   }
+  }
+ ],
+ "captured": "2026-12-06",
+ "dll_sha256": "not-applicable-mbbs-v10"
+}

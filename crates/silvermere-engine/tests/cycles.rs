@@ -81,7 +81,7 @@ impl Run {
         self.out(id)
             .into_iter()
             .filter_map(|i| match i {
-                Item::Msg { msg, .. } => Some(msg),
+                Item::Msg { msg, .. } => Some(*msg),
                 _ => None,
             })
             .collect()
@@ -247,9 +247,9 @@ fn meditate_command_needs_the_ability_and_room_to_gain() {
         run.out(other),
         [
             Item::Msg {
-                msg: Msg::MeditateOther {
+                msg: Box::new(Msg::MeditateOther {
                     who: "Gandi".into()
-                },
+                }),
                 colour: None
             },
             Item::Prompt(None)
@@ -348,12 +348,12 @@ fn poison_ticks_feel_ill_and_knocks_out() {
     assert_eq!(
         out[0],
         Item::Msg {
-            msg: Msg::PoisonTick,
+            msg: Box::new(Msg::PoisonTick),
             colour: None
         }
     );
     assert!(out.contains(&Item::Msg {
-        msg: Msg::DropsUnconscious { who: "Kang".into() },
+        msg: Box::new(Msg::DropsUnconscious { who: "Kang".into() }),
         colour: None
     }));
     assert_eq!(run.plr(id).hp, 3 - 5 - 1);
@@ -544,7 +544,7 @@ fn stun_rise_after_the_timer() {
         run.out(other),
         [
             Item::Msg {
-                msg: Msg::StunRiseOther { who: "Kang".into() },
+                msg: Box::new(Msg::StunRiseOther { who: "Kang".into() }),
                 colour: None
             },
             Item::Prompt(None)
@@ -734,9 +734,9 @@ fn random_event_text_goes_to_the_room() {
         run.out(id),
         [
             Item::Msg {
-                msg: Msg::RandomEvent {
+                msg: Box::new(Msg::RandomEvent {
                     text: "The orc grunts.".into()
-                },
+                }),
                 colour: None
             },
             Item::Prompt(None)

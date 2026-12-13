@@ -150,7 +150,8 @@ pub fn complete_text_assets(data_dir: &Path, download: bool) {
     }
 }
 
-/// The text file of `assets` (as named in `TEXT_ASSETS`) that stops the text loading, and why.
+/// The text file of `assets` (one of the game's required files, or the optional Plus file)
+/// that stops the text loading, and why.
 fn unparsed_text_file(assets: &Path) -> Option<(String, String)> {
     use silvermere_text::package as p;
     let read = |n: &str| existing_path(assets, n).and_then(|path| std::fs::read(path).ok());
@@ -162,7 +163,8 @@ fn unparsed_text_file(assets: &Path) -> Option<(String, String)> {
     ) else {
         return None;
     };
-    match p::PackageText::from_files(&h, &m, &t, &d) {
+    let plus = read(p::PLUS_TEXT_FILE);
+    match p::PackageText::from_files(&h, &m, &t, &d, plus.as_deref()) {
         Ok(_) => None,
         Err(e) => Some((e.file, e.problem)),
     }
@@ -178,10 +180,20 @@ fn existing_path(dir: &Path, name: &str) -> Option<PathBuf> {
 }
 
 /// Installs the game's long text from `<data_dir>/assets/` for this process (the first
-/// install wins); logs a warning when it cannot be read.
+/// install wins); logs a warning when it cannot be read. A Plus file that does not parse does
+/// not stop the game's own text: it is left out, and the Plus screens say the add-on's text
+/// is not installed.
 pub fn install_text(data_dir: &Path) {
     let assets = data_dir.join("assets");
-    if let Err(e) = silvermere_text::package::load_and_install(&assets) {
-        tracing::warn!("the game's text is not installed: {e}");
+    match silvermere_text::package::load_and_install(&assets) {
+        Ok(_) => {}
+        // the add-on is optional, so a bad Plus file is not the game's own text's fault
+        Err(e) if e.file == silvermere_text::package::PLUS_TEXT_FILE => {
+            tracing::warn!("{e}");
+            if let Err(e) = silvermere_text::package::load_and_install_without_plus(&assets) {
+                tracing::warn!("the game's text is not installed: {e}");
+            }
+        }
+        Err(e) => tracing::warn!("the game's text is not installed: {e}"),
     }
 }

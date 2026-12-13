@@ -14,6 +14,26 @@ pub const SCRIPT: &str = include_str!("app.js");
 /// The console, served as `/assets/console.js`.
 pub const CONSOLE_SCRIPT: &str = include_str!("console.js");
 
+/// A short hash of the style sheet and the scripts, put on their URLs (`?v=...`). The
+/// browser keeps them for an hour; a server upgraded within that hour serves pages whose
+/// URLs it has not seen, so the page never runs with the last version's script (1.1.0's
+/// console ran 1.0.8's, whose Mods form did nothing but reload the page).
+pub fn asset_version() -> &'static str {
+    static V: std::sync::LazyLock<String> = std::sync::LazyLock::new(|| {
+        // FNV-1a, 64 bits: a cache key, not a checksum
+        let mut h: u64 = 0xcbf2_9ce4_8422_2325;
+        for b in [STYLE, SCRIPT, CONSOLE_SCRIPT]
+            .iter()
+            .flat_map(|s| s.bytes())
+        {
+            h ^= u64::from(b);
+            h = h.wrapping_mul(0x0100_0000_01b3);
+        }
+        format!("{:012x}", h & 0xffff_ffff_ffff)
+    });
+    &V
+}
+
 /// Which entry of the top navigation is the current one.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Nav {
@@ -61,7 +81,7 @@ pub fn layout(c: &Chrome<'_>, title: &str, nav: Nav, body: &str) -> String {
         "<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n\
          <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n\
          <title>{title} · Silvermere</title>\n\
-         <link rel=\"stylesheet\" href=\"{base}/assets/style.css\">\n\
+         <link rel=\"stylesheet\" href=\"{base}/assets/style.css?v={v}\">\n\
          <link rel=\"icon\" href=\"{base}/assets/images/silvermere-logo.png\">\n\
          </head>\n<body>\n<header>\n\
          <a class=\"brand\" href=\"{base}/\"><img src=\"{base}/assets/images/silvermere-logo.png\" \
@@ -70,7 +90,7 @@ pub fn layout(c: &Chrome<'_>, title: &str, nav: Nav, body: &str) -> String {
          <footer>Silvermere {} · these pages were built with the server and describe this version · \
          <a href=\"{base}/docs/web\">about these pages</a> · \
          <a href=\"https://github.com/jnfisher/silvermere\">source</a></footer>\n\
-         <script src=\"{base}/assets/app.js\"></script>\n</body>\n</html>\n",
+         <script src=\"{base}/assets/app.js?v={v}\"></script>\n</body>\n</html>\n",
         link("/", "Home", nav == Nav::Home),
         link("/docs", "Documentation", nav == Nav::Docs),
         link("/faq", "FAQ", nav == Nav::Faq),
@@ -82,6 +102,7 @@ pub fn layout(c: &Chrome<'_>, title: &str, nav: Nav, body: &str) -> String {
         },
         escape(c.version),
         title = escape(title),
+        v = asset_version(),
     )
 }
 
@@ -134,6 +155,34 @@ pub fn console(c: &Chrome<'_>, csrf: &str, notices: &[String]) -> String {
         <label><input type="checkbox" value="connected"> connections</label>
       </div>
       <ul class="feed" id="feed"></ul>
+    </section>
+    <section class="panel" id="mods-panel">
+      <h2>Mods <span class="count" id="mods-count"></span></h2>
+      <p class="meta">A Nightmare Redux mod: the <code>.mdb</code>, or the <code>.zip</code> it was posted as. It is previewed first; applying it backs the database up, writes it and reloads the game, and puts it all back if the reload fails.</p>
+      <form class="inline mod-form" id="mod-form">
+        <input type="file" id="mod-file" accept=".mdb,.zip" required>
+        <label>Records it already has <select id="mod-existing"><option value="update" selected>replace them</option><option value="skip">keep ours</option></select></label>
+        <label>Only <input id="mod-only" placeholder="all tables, or spells,items" autocomplete="off" size="18"></label>
+        <button type="submit">Preview</button>
+      </form>
+      <div class="mod-report" id="mod-report" hidden>
+        <h3 id="mod-title"></h3>
+        <p class="meta" id="mod-meta"></p>
+        <p class="banner warn" id="mod-error" hidden></p>
+        <div id="mod-packs"></div>
+        <ul class="list" id="mod-steps"></ul>
+        <div class="table"><table id="mod-counts"><thead><tr><th>Table</th><th>Added</th><th>Updated</th><th>Unchanged</th><th>Skipped</th></tr></thead><tbody></tbody></table></div>
+        <ul class="list warnings" id="mod-warnings"></ul>
+        <details id="mod-changes-box"><summary>Every change <span class="count" id="mod-nchanges"></span></summary><ul class="changes" id="mod-changes"></ul></details>
+        <details id="mod-readme-box" hidden><summary>Readme</summary><pre class="readme" id="mod-readme"></pre></details>
+        <div class="buttons">
+          <button type="button" class="danger" id="mod-apply" hidden>Apply…</button>
+          <button type="button" id="mod-undo" hidden>Undo…</button>
+          <button type="button" class="link" id="mod-close">Close</button>
+        </div>
+      </div>
+      <ul class="list" id="mods"></ul>
+      <p class="hint" id="no-mods">No mod has been applied.</p>
     </section>
   </div>
   <div class="col side">
@@ -188,9 +237,10 @@ pub fn console(c: &Chrome<'_>, csrf: &str, notices: &[String]) -> String {
     <div class="buttons"><button type="submit" value="ok">Go on</button> <button type="button" id="password-cancel" class="link">Cancel</button></div>
   </form>
 </dialog>
-<script src="{base}/assets/console.js"></script>
+<script src="{base}/assets/console.js?v={v}"></script>
 </main>"#,
         csrf = escape(csrf),
+        v = asset_version(),
     );
     layout(c, "Console", Nav::Console, &body)
 }

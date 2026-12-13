@@ -19,5 +19,5 @@ default-filter = '''
 package(silvermere-db)
 | (package(silvermere-auth) & binary(all) & test(/^(lockout|cli)::/))
 | (package(silvermere) & binary(all) & test(/^(single_writer|account_delete|cli|name_check_latency|shutdown_barrier)::/))
-| (package(silvermere-import) & binary(all) & test(/^(invariants|post_update_equivalence|import_latency)::/))
+| (package(silvermere-import) & binary(all) & test(/^(invariants|post_update_equivalence|import_latency|modpack)::/))
 '''

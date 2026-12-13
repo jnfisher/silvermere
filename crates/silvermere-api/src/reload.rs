@@ -79,6 +79,26 @@ pub(crate) async fn reload(state: &ApiState) -> Result<(Value, u64), Box<Respons
     Ok((counts, started.elapsed().as_millis() as u64))
 }
 
+/// [`reload`], with why it failed as text (a mod pack's report shows it).
+pub(crate) async fn reload_reason(state: &ApiState) -> Result<(Value, u64), String> {
+    let started = Instant::now();
+    let snapshot = state.world.load().await.map_err(|e| {
+        tracing::error!(%e, "reload-world failed; the previous tables stay in place");
+        format!("reading the world: {e}")
+    })?;
+    let counts = counts(&snapshot);
+    let (reply, rx) = std::sync::mpsc::channel();
+    let req = AdminRequest::ReloadContent { snapshot, reply };
+    match ask(state, req, rx).await {
+        Ok(Ok(())) => Ok((counts, started.elapsed().as_millis() as u64)),
+        Ok(Err(e)) => {
+            tracing::error!(%e, "reload-world failed; the previous tables stay in place");
+            Err(format!("the game refused the new world: {e}"))
+        }
+        Err(e) => Err(format!("the game did not answer: {}", e.1)),
+    }
+}
+
 /// The answer to a reload: `{"reloaded": counts, "ms": t}`, audited with both.
 pub(crate) fn answer(done: Result<(Value, u64), Box<Response>>) -> Response {
     match done {

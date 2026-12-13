@@ -56,6 +56,8 @@ pub struct ApiState {
     pub shutdown: Arc<dyn crate::shutdown::ShutdownPlan>,
     /// Kicks, bans, jail, mutes and the closed realm for the moderation routes.
     pub moderation: Arc<dyn crate::moderation::Moderator>,
+    /// Nightmare Redux mod packs for `/v1/mods`.
+    pub mods: Arc<dyn crate::mods::ModInstaller>,
     /// The web console's token: made at start, held in memory only, never configured. A
     /// call with it names the signed-in sysop in [`ACTING_FOR`] and is audited as
     /// `web:<name>`; without that header it is refused.
@@ -125,6 +127,9 @@ fn message_of(code: &str) -> &'static str {
         "hold_timeout" => "the game's queued writes were not written in time; nothing is held",
         "no_such_hold" => "no hold has that id: it was ended, or ran out",
         "server_full" => "every session slot is taken",
+        "no_file" => "the body must be the mod pack: an .mdb, or a .zip of them",
+        "bad_existing" => "existing must be update or skip",
+        "no_such_mod" => "no mod has that id",
         "not_found" => "no such route",
         "internal" => "internal error",
         _ => "error",
@@ -210,6 +215,11 @@ pub fn routes() -> Vec<RouteSpec> {
         r("GET", "/v1/players/{name}/screen", Some(Scope::Admin), true),
         r("POST", "/v1/players/{name}/input", Some(Scope::Admin), true),
         r("POST", "/v1/sysop", Some(Scope::Admin), true),
+        r("GET", "/v1/mods", Some(Scope::Read), true),
+        r("POST", "/v1/mods/preview", Some(Scope::Write), true),
+        r("POST", "/v1/mods/apply", Some(Scope::Admin), true),
+        r("GET", "/v1/mods/{id}", Some(Scope::Read), true),
+        r("POST", "/v1/mods/{id}/undo", Some(Scope::Admin), true),
     ];
     for table in reserved::RESOURCES {
         for (method, suffix) in [
@@ -299,7 +309,22 @@ pub fn router(state: ApiState) -> Router {
         .route("/v1/realm/open", post(crate::moderation::open_realm))
         .route("/v1/players/{name}/screen", get(crate::spectate::screen))
         .route("/v1/players/{name}/input", post(crate::spectate::input))
-        .route("/v1/sysop", post(crate::spectate::sysop_line));
+        .route("/v1/sysop", post(crate::spectate::sysop_line))
+        .route("/v1/mods", get(crate::mods::list))
+        .route(
+            "/v1/mods/preview",
+            post(crate::mods::preview).layer(axum::extract::DefaultBodyLimit::max(
+                crate::mods::MAX_UPLOAD,
+            )),
+        )
+        .route(
+            "/v1/mods/apply",
+            post(crate::mods::apply).layer(axum::extract::DefaultBodyLimit::max(
+                crate::mods::MAX_UPLOAD,
+            )),
+        )
+        .route("/v1/mods/{id}", get(crate::mods::get))
+        .route("/v1/mods/{id}/undo", post(crate::mods::undo));
     let v1 = reserved::register(v1).layer(middleware::from_fn_with_state(state.clone(), guard));
     Router::new()
         .route("/healthz", get(health::healthz))

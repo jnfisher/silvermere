@@ -1,0 +1,67 @@
+{
+ "scenario": "plus-registry-search-empty",
+ "port": null,
+ "naws": null,
+ "description": "a registry search at `Z` answers `No registry entries found!` twice",
+ "character": {
+  "user": "Test",
+  "name": "Test Probe",
+  "race": "Human",
+  "class": "Warrior",
+  "level": 1,
+  "start": null
+ },
+ "behaviours": [
+  "the stock's empty-listing double answer"
+ ],
+ "mask": [],
+ "notes": [
+  "MBBS v10 R34 board, MajorMUD 1.11p-WG3NT, MajorMUD Plus 1.0e-WG3NT",
+  "source recording: MBBS v10 R34 board, test-plus-registry-search-empty.raw",
+  "board WCCMMPLS.MSG sha256 e4014146; the stock package copy is 7b722b64",
+  "the BBS login and TOP menu are stripped; the capture starts at the MajorMUD banner",
+  "the board had DESCCHRG 0, DESCCOPP 0, BUYLIFE 0, COPPLIFE 0, DESCLEN 10, NEEDAPPR NO"
+ ],
+ "steps": [
+  {
+   "op": "connect",
+   "until": "\\[MAJORMUD\\]:",
+   "note": "the MUD banner and menu; the BBS login and TOP menu are stripped",
+   "result": {
+    "offset": 0,
+    "waited": 0.0,
+    "matched": true
+   }
+  },
+  {
+   "send": "*",
+   "result": {
+    "offset": 607,
+    "sent": "*"
+   }
+  },
+  {
+   "send": "R",
+   "result": {
+    "offset": 1050,
+    "sent": "R"
+   }
+  },
+  {
+   "send": "S",
+   "result": {
+    "offset": 1471,
+    "sent": "S"
+   }
+  },
+  {
+   "send": "Z",
+   "result": {
+    "offset": 1505,
+    "sent": "Z"
+   }
+  }
+ ],
+ "captured": "2026-12-06",
+ "dll_sha256": "not-applicable-mbbs-v10"
+}

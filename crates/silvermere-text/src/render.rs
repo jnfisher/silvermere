@@ -47,23 +47,10 @@ pub fn render_into(out: &mut Vec<u8>, msg: &Msg, palette: Palette) {
 /// and wrapping are [`finish`]'s. A moved entry ([`crate::package::MOVED_KEYS`]) takes its
 /// template from the installed package text.
 pub fn prf(msg: &Msg, palette: Palette) -> Vec<u8> {
-    let mut out = Vec::new();
     if let Some(pieces) = moved_pieces(msg) {
-        for piece in pieces {
-            match piece {
-                TemplatePiece::Text(t) => cp437::encode_into(&mut out, t),
-                TemplatePiece::Ansi(name) => {
-                    out.extend_from_slice(ansi::by_name(name).unwrap_or_default())
-                }
-                TemplatePiece::Colour(row) => {
-                    out.extend_from_slice(Colour::new(*row, palette).prefix())
-                }
-                // the package's templates take no argument (checked when loaded)
-                TemplatePiece::Arg(_) => {}
-            }
-        }
-        return out;
+        return moved_prf(msg, pieces, palette);
     }
+    let mut out = Vec::new();
     let mut arg = String::new();
     for piece in msg.pieces() {
         match piece {
@@ -83,6 +70,43 @@ pub fn prf(msg: &Msg, palette: Palette) -> Vec<u8> {
 /// The installed package text's pieces for a moved entry.
 pub(crate) fn moved_pieces(msg: &Msg) -> Option<&'static [TemplatePiece]> {
     crate::package::installed()?.catalogue_pieces(msg.key())
+}
+
+/// The argument indices of `msg`, in the order its package template's `%s`/`%c` take them.
+pub(crate) fn moved_arg_indices(msg: &Msg) -> Vec<usize> {
+    msg.pieces()
+        .iter()
+        .filter_map(|piece| match piece {
+            Piece::Arg(index) => Some(*index),
+            _ => None,
+        })
+        .collect()
+}
+
+/// A moved entry's text with its package template and `msg`'s arguments.
+fn moved_prf(msg: &Msg, pieces: &[TemplatePiece], palette: Palette) -> Vec<u8> {
+    let mut out = Vec::new();
+    let mut args = moved_arg_indices(msg).into_iter();
+    let mut arg = String::new();
+    for piece in pieces {
+        match piece {
+            TemplatePiece::Text(t) => cp437::encode_into(&mut out, t),
+            TemplatePiece::Ansi(name) => {
+                out.extend_from_slice(ansi::by_name(name).unwrap_or_default())
+            }
+            TemplatePiece::Colour(row) => {
+                out.extend_from_slice(Colour::new(*row, palette).prefix())
+            }
+            TemplatePiece::Arg(_) => {
+                if let Some(index) = args.next() {
+                    arg.clear();
+                    msg.write_arg(index, &mut arg);
+                    cp437::encode_into(&mut out, &arg);
+                }
+            }
+        }
+    }
+    out
 }
 
 /// The host's part for the module's text: if-ANSI strings resolved to their ANSI half, word
@@ -179,5 +203,20 @@ mod tests {
     fn finish_resolves_raw_if_ansi() {
         let raw = b"\x1B[[\x1B[1;31m| \x08 \x08 \x08 \x08]Hi\r";
         assert_eq!(finish(raw, None), b"\x1B[1;31mHi\r\n");
+    }
+
+    // a package screen takes the arguments its catalogue entry keeps
+    #[test]
+    fn moved_templates_take_their_arguments() {
+        let pieces =
+            crate::catalogue::parse_template("plus_main_menu", "Synthetic Plus v{version}\r")
+                .unwrap();
+        let msg = Msg::PlusMainMenu {
+            version: "1.0e-WG3NT (Feb 17 2005 11:12:51)".to_string(),
+        };
+        assert_eq!(
+            moved_prf(&msg, &pieces, Palette::default()),
+            b"Synthetic Plus v1.0e-WG3NT (Feb 17 2005 11:12:51)\r"
+        );
     }
 }

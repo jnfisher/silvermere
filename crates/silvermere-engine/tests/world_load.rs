@@ -180,3 +180,83 @@ fn reload_content_keeps_what_play_changed_in_the_content_records() {
         (150, ItemNo(2), 42)
     );
 }
+
+/// A shop slot keeps its live stock across a reload only while it sells the same item: an
+/// item a sysop adds to a running shop takes the database's quantity (it would otherwise show
+/// as out of stock), and a timed slot new to the content is queued to restock, since restocks
+/// are queued only at start-up.
+#[test]
+fn reload_content_stocks_an_item_added_to_a_shop() {
+    use silvermere_types::enums::ShopType;
+    use silvermere_types::ids::{ItemNo, ShopNo};
+    use silvermere_types::records::{Shop, ShopSlot};
+    let empty = ShopSlot {
+        item: ItemNo(0),
+        maxqty: 0,
+        qty: 0,
+        regentime: 0,
+        regennum: 0,
+        regenpct: 0,
+    };
+    let mut s = common::tiny_snapshot();
+    let mut stock = [empty; silvermere_types::sizes::NSHOPITEMS];
+    stock[0] = ShopSlot {
+        item: ItemNo(1),
+        maxqty: 5,
+        qty: 5,
+        ..empty
+    };
+    s.shops.push(Shop {
+        number: ShopNo(8),
+        name: "General store".into(),
+        desc: Default::default(),
+        shop_type: ShopType::General,
+        minlevel: 0,
+        maxlevel: 0,
+        markup: 0,
+        ownable: 0,
+        expandable: 0,
+        trainclass: silvermere_types::ids::ClassNo(0),
+        stock,
+    });
+    let mut world = World::load(GameConfig::default(), 4, s.clone()).unwrap();
+    // play sold three
+    world.shops.get_mut(&ShopNo(8)).unwrap().stock[0].qty = 2;
+    let queued = |w: &World, slot: usize| {
+        w.restock
+            .iter()
+            .any(|n| n.shop == ShopNo(8) && n.slot == slot)
+    };
+    assert!(!queued(&world, 1));
+
+    // the editor adds a second item, four in stock, restocking every ten minutes
+    let mut edited = s;
+    edited.shops.last_mut().unwrap().stock[1] = ShopSlot {
+        item: ItemNo(2),
+        maxqty: 4,
+        qty: 4,
+        regentime: 10,
+        regennum: 1,
+        regenpct: 50,
+    };
+    world.reload_content(&edited).unwrap();
+
+    let shop = &world.shops[&ShopNo(8)];
+    assert_eq!(
+        shop.stock[0].qty, 2,
+        "the slot that sells the same item keeps its stock"
+    );
+    assert_eq!(shop.stock[1].item, ItemNo(2));
+    assert_eq!(shop.stock[1].qty, 4, "the added item comes in stock");
+    assert!(
+        queued(&world, 1),
+        "the added timed slot is queued to restock"
+    );
+    let before = world.restock.len();
+    world.reload_content(&edited).unwrap();
+    assert_eq!(
+        world.restock.len(),
+        before,
+        "a queued slot is not queued twice"
+    );
+}

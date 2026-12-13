@@ -404,6 +404,7 @@
     api("v1/moderation", true).then(renderModeration).catch(function () {});
     api("v1/backup", true).then(renderBackups).catch(function () {});
     api("v1/shutdown", true).then(renderPlan).catch(function () {});
+    loadMods(true);
     api("healthz", true).then(function (h) {
       $("st-health").textContent = h.status === "ok" ? "running" : "unhealthy (" + h.engine + ", " + h.persist + ")";
       $("st-health").className = h.status === "ok" ? "ok" : "warn";
@@ -769,6 +770,271 @@
     $("conn").hidden = true;
     print("The server is back.", "ok");
     refresh();
+  }
+
+  // ---- mods ------------------------------------------------------------------------------
+
+  // A pack goes up as the request body itself, with what to do with it in the query; the
+  // answer is the mod's record (or, on a failure, the record with error_code).
+  var mod = { file: null, files: null, record: null };
+
+  function upload(path, file, query) {
+    return fetch(base + "/console/api/v1/mods/" + path + "?" + query, {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/octet-stream", "X-CSRF-Token": csrf },
+      body: file
+    }).then(answer);
+  }
+
+  function postApi(path) {
+    return fetch(base + "/console/api/" + path, {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "X-CSRF-Token": csrf }
+    }).then(answer);
+  }
+
+  function answer(r) {
+    return r.json().catch(function () { return {}; }).then(function (j) { return { status: r.status, body: j }; });
+  }
+
+  // runs `call` again once the password is given, when the server asks for it
+  function withPassword(call) {
+    return call().then(function (r) {
+      if (r.status === 401 && r.body.error === "password") {
+        return askPassword().then(function (ok) {
+          if (!ok) return { status: 0, body: { message: "Not done: the password was not given." } };
+          return call();
+        });
+      }
+      if (r.status === 401) { signedOut(); throw new Error("signed out"); }
+      return r;
+    });
+  }
+
+  function modQuery() {
+    var parts = ["name=" + encodeURIComponent(mod.file.name),
+      "existing=" + encodeURIComponent($("mod-existing").value)];
+    var only = $("mod-only").value.trim();
+    if (only) parts.push("only=" + encodeURIComponent(only));
+    (mod.files || []).forEach(function (f) { parts.push("file=" + encodeURIComponent(f)); });
+    return parts.join("&");
+  }
+
+  var STATUS = {
+    preview: "would change",
+    unchanged: "changes nothing: the world has it already",
+    applied: "applied",
+    failed: "FAILED: nothing was changed",
+    rolled_back: "FAILED and rolled back: the world is as it was",
+    undone: "undone"
+  };
+
+  function failure(r) {
+    var b = r.body || {};
+    if (b.status) return b; // a record with its error
+    return { error: b.message || b.error || ("Failed (" + r.status + ")."), status: "failed" };
+  }
+
+  function showMod(rec, previewing) {
+    mod.record = rec;
+    $("mod-report").hidden = false;
+    $("mod-title").textContent = (rec.source || mod.file && mod.file.name || "mod") + ": " + (STATUS[rec.status] || rec.status);
+    var meta = [];
+    if (rec.id) meta.push(rec.id);
+    if (rec.at && rec.status !== "preview") meta.push(new Date(rec.at).toLocaleString());
+    if (rec.by) meta.push("by " + rec.by);
+    if (rec.existing === "skip") meta.push("records it already had were kept");
+    if (rec.only && rec.only.length) meta.push("only " + rec.only.join(", "));
+    if (rec.backup) meta.push("backup " + rec.backup);
+    if (rec.undone) meta.push("undone " + new Date(rec.undone.at).toLocaleString() + " by " + rec.undone.by);
+    $("mod-meta").textContent = meta.join(" · ");
+    $("mod-error").hidden = !rec.error;
+    $("mod-error").textContent = rec.error || "";
+
+    // the packs: with a zip of several, pick which go in
+    var packs = $("mod-packs");
+    packs.textContent = "";
+    var all = (rec.packs || []).map(function (p) { return { name: p.file, on: true, info: p.info }; })
+      .concat((rec.left_out || []).map(function (n) { return { name: n, on: false }; }));
+    if (all.length > 1 && previewing) {
+      var box = el("fieldset", null, "packs");
+      box.appendChild(el("legend", "Files in it, applied in this order (undo files are left out unless ticked)"));
+      all.forEach(function (p) {
+        var l = el("label");
+        var c = el("input");
+        c.type = "checkbox";
+        c.value = p.name;
+        c.checked = p.on;
+        l.appendChild(c);
+        l.appendChild(document.createTextNode(" " + p.name));
+        box.appendChild(l);
+      });
+      box.appendChild(button("Preview these", function () {
+        var picked = [];
+        box.querySelectorAll("input:checked").forEach(function (c) { picked.push(c.value); });
+        if (!picked.length) return;
+        mod.files = picked;
+        preview();
+      }));
+      packs.appendChild(box);
+    } else if (all.length) {
+      var p = el("p", null, "meta");
+      p.textContent = "Files: " + (rec.packs || []).map(function (x) {
+        return x.file + (x.info && x.info.nmr_version ? " (NMR " + x.info.nmr_version + ")" : "");
+      }).join(", ") + ((rec.left_out || []).length ? "; left out: " + rec.left_out.join(", ") : "");
+      packs.appendChild(p);
+    }
+
+    var steps = $("mod-steps");
+    steps.textContent = "";
+    (rec.steps || []).forEach(function (s) {
+      steps.appendChild(el("li", (s.ok ? "✓ " : "✗ ") + s.step + (s.detail ? ": " + s.detail : ""), s.ok ? "" : "warn"));
+    });
+
+    var body = $("mod-counts").tBodies[0];
+    body.textContent = "";
+    Object.keys(rec.counts || {}).forEach(function (t) {
+      var c = rec.counts[t];
+      var tr = el("tr");
+      [t, c.added, c.updated, c.unchanged, c.skipped].forEach(function (v) { tr.appendChild(el("td", String(v))); });
+      body.appendChild(tr);
+    });
+    $("mod-counts").hidden = !body.rows.length;
+
+    var warn = $("mod-warnings");
+    warn.textContent = "";
+    (rec.warnings || []).forEach(function (w) { warn.appendChild(el("li", w, "warn")); });
+
+    renderChanges(rec.changes || []);
+
+    var readme = (rec.readmes || [])[0];
+    $("mod-readme-box").hidden = !readme;
+    $("mod-readme").textContent = readme ? (rec.readmes.length > 1 ? readme[0] + "\n\n" : "") + readme[1] : "";
+
+    var changing = (rec.changes || []).some(function (c) { return c.kind === "added" || c.kind === "updated"; });
+    $("mod-apply").hidden = !(previewing && rec.status === "preview" && changing);
+    $("mod-undo").hidden = !(rec.id && rec.status === "applied");
+  }
+
+  // the first few hundred changes; the CLI's `silvermere mod report ID --fields` has all
+  var SHOWN = 400;
+  function renderChanges(changes) {
+    var list = $("mod-changes");
+    list.textContent = "";
+    var moving = changes.filter(function (c) { return c.kind !== "unchanged"; });
+    $("mod-nchanges").textContent = "(" + moving.length + (changes.length > moving.length ? ", and " + (changes.length - moving.length) + " unchanged" : "") + ")";
+    moving.slice(0, SHOWN).forEach(function (c) {
+      var li = el("li", null, c.kind);
+      li.appendChild(el("b", c.kind + " "));
+      li.appendChild(document.createTextNode(c.table + " " + c.key + (c.name ? " " + c.name : "")));
+      if (c.fields && c.fields.length) {
+        var ul = el("ul");
+        c.fields.forEach(function (f) {
+          ul.appendChild(el("li", f.field + ": " + JSON.stringify(f.before) + " → " + JSON.stringify(f.after)));
+        });
+        li.appendChild(ul);
+      }
+      list.appendChild(li);
+    });
+    if (moving.length > SHOWN) list.appendChild(el("li", "… and " + (moving.length - SHOWN) + " more: silvermere mod report shows them all.", "hint"));
+  }
+
+  function preview() {
+    if (!mod.file) return;
+    $("mod-title").textContent = "Reading " + mod.file.name + "…";
+    $("mod-report").hidden = false;
+    upload("preview", mod.file, modQuery()).then(function (r) {
+      if (r.status === 401) { signedOut(); return; }
+      if (r.status !== 200) { showMod(failure(r), false); return; }
+      showMod(r.body, true);
+    }).catch(function (e) { showMod({ status: "failed", error: String(e) }, false); });
+  }
+
+  $("mod-form").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var f = $("mod-file").files[0];
+    if (!f) return;
+    mod.file = f;
+    mod.files = null;
+    preview();
+  });
+
+  $("mod-apply").addEventListener("click", function () {
+    var rec = mod.record;
+    if (!rec || !mod.file) return;
+    var n = (rec.changes || []).filter(function (c) { return c.kind === "added" || c.kind === "updated"; }).length;
+    if (!window.confirm("Apply " + mod.file.name + "? It changes " + n + " records. The database is backed up first and the game reloads; players stay connected.")) return;
+    $("mod-apply").disabled = true;
+    print("sysop> (console) apply mod " + mod.file.name, "cmd");
+    withPassword(function () { return upload("apply", mod.file, modQuery()); }).then(function (r) {
+      var rec2 = r.status === 200 ? r.body : failure(r);
+      showMod(rec2, false);
+      print(mod.file.name + ": " + (STATUS[rec2.status] || rec2.status) + (rec2.error ? ": " + rec2.error : ""), r.status === 200 ? "ok" : "err");
+      loadMods();
+    }).catch(function () {}).then(function () { $("mod-apply").disabled = false; });
+  });
+
+  $("mod-undo").addEventListener("click", function () {
+    var rec = mod.record;
+    if (!rec || !rec.id) return;
+    if (!window.confirm("Undo " + rec.source + "? Its records are put back as they were before it, after a backup, and the game reloads.")) return;
+    var go = function (force) {
+      return withPassword(function () {
+        return postApi("v1/mods/" + encodeURIComponent(rec.id) + "/undo" + (force ? "?force=true" : ""));
+      });
+    };
+    print("sysop> (console) undo mod " + rec.id, "cmd");
+    go(false).then(function (r) {
+      if (r.status === 409 && r.body.error_code === "later_mods" &&
+          window.confirm((r.body.error || "A later mod changed some of the same records.") + "\n\nUndo it anyway? Those records go back to how they were before " + rec.source + ".")) {
+        return go(true);
+      }
+      return r;
+    }).then(function (r) {
+      var rec2 = r.status === 200 ? r.body : failure(r);
+      if (r.status !== 200) {
+        print(rec.id + ": " + (rec2.error || "not undone"), "err");
+        $("mod-error").hidden = false;
+        $("mod-error").textContent = rec2.error || "Not undone.";
+        return;
+      }
+      showMod(rec2, false);
+      print(rec.id + ": undone", "ok");
+      loadMods();
+    }).catch(function () {});
+  });
+
+  $("mod-close").addEventListener("click", function () {
+    $("mod-report").hidden = true;
+    mod.record = null;
+  });
+
+  function loadMods(poll) {
+    return api("v1/mods", poll).then(function (m) {
+      var list = $("mods");
+      list.textContent = "";
+      var mods = m.mods || [];
+      $("no-mods").hidden = mods.length > 0;
+      $("mods-count").textContent = mods.length ? "(" + mods.length + ")" : "";
+      mods.slice(0, 20).forEach(function (r) {
+        var li = el("li");
+        var a = el("a", r.source);
+        a.href = "#";
+        a.addEventListener("click", function (e) {
+          e.preventDefault();
+          api("v1/mods/" + encodeURIComponent(r.id)).then(function (full) { showMod(full, false); });
+        });
+        li.appendChild(a);
+        var n = 0;
+        Object.keys(r.counts || {}).forEach(function (t) { n += r.counts[t].added + r.counts[t].updated; });
+        li.appendChild(document.createTextNode(" · " + (STATUS[r.status] || r.status) + " · " + n + " records · " +
+          new Date(r.at).toLocaleString() + " · " + r.by));
+        if (r.status === "failed" || r.status === "rolled_back") li.className = "warn";
+        list.appendChild(li);
+      });
+    }).catch(function () {});
   }
 
   // who stands where changes without an event: the player list is read every 3 seconds

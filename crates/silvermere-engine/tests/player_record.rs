@@ -186,7 +186,7 @@ fn notices(w: &World, id: SessionId) -> Vec<Msg> {
         .items()
         .iter()
         .filter_map(|i| match i {
-            silvermere_engine::output::Item::Msg { msg, .. } => Some(msg.clone()),
+            silvermere_engine::output::Item::Msg { msg, .. } => Some((**msg).clone()),
             _ => None,
         })
         .collect()

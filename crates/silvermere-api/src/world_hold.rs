@@ -70,6 +70,11 @@ impl Holds {
         self.lock().take().is_some()
     }
 
+    /// Whether an editor's hold is held now (a mod pack is not applied meanwhile).
+    pub fn is_held(&self) -> bool {
+        self.busy()
+    }
+
     /// Whether a hold is held now: one past its time is ended here.
     fn busy(&self) -> bool {
         let mut cur = self.lock();

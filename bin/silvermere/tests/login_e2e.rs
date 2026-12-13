@@ -19,18 +19,28 @@ use silvermere_types::ids::{ClassNo, MapId, RaceNo, RoomId};
 const WAIT: Duration = Duration::from_secs(30);
 
 async fn server(url: String) -> silvermere::Running {
+    server_with(url, |_| {}).await
+}
+
+async fn server_with(url: String, f: impl FnOnce(&mut Config)) -> silvermere::Running {
     let mut cfg = Config::default();
     cfg.server.telnet_bind = "127.0.0.1:0".into();
     cfg.server.admin_bind = "127.0.0.1:0".into();
     cfg.database.url = url;
+    f(&mut cfg);
     silvermere::serve_in_process(cfg, SystemClock, SeededRng::new(7))
         .await
         .expect("starts")
 }
 
 /// The account Aldric (password `aldric1`) with a level 1 character in the first
-/// special room, 35 hit points.
+/// special room, 35 hit points and an empty purse.
 async fn seed_aldric(url: &str) {
+    seed_aldric_with(url, 0).await
+}
+
+/// [`seed_aldric`] with `copper` in the character's purse.
+async fn seed_aldric_with(url: &str, copper: u32) {
     {
         let db = Db::connect_and_migrate(url).await.unwrap();
         let account = create_with_cost(&db, "Aldric", "aldric1", &[Role::Player], Cost::Low)
@@ -54,6 +64,7 @@ async fn seed_aldric(url: &str) {
         (c.str, c.intel, c.wil, c.agi, c.hea, c.cha) = (50, 50, 50, 50, 50, 50);
         (c.basstr, c.basint, c.baswil, c.basagi, c.bashea, c.bascha) = (50, 50, 50, 50, 50, 50);
         c.hpbonus = 10;
+        c.coins.copper = copper;
         c.settings |= silvermere_types::flags::PlayerSettings::VALIDATED;
         db.characters().insert(account.id, &c).await.unwrap();
         db.close().await;
@@ -108,6 +119,61 @@ async fn new_account_reaches_the_module_menu() {
         client.until(next, WAIT).await.unwrap();
     }
     r.stop().await.unwrap();
+}
+
+// The life purchase end to end: the plus-life-purchase capture shows the menu line, the price
+// prompt and the success line, and the copper-only price is the port's difference
+// (docs/differences.md). With `Y` the save reaches the stored character with the copper
+// deducted and one more life.
+#[tokio::test]
+async fn plus_menu_buys_a_life_over_a_socket() {
+    let (_t, url) = common::seeded(&[]).await;
+    seed_aldric_with(&url, 50_000).await;
+    let r = server_with(url.clone(), |cfg| cfg.game.plus.buy_life = true).await;
+    let mut client = TelnetClient::connect(r.telnet_addr).await.unwrap();
+    client.until("Username:", WAIT).await.unwrap();
+    client.send_line("Aldric").await.unwrap();
+    client.until("Password:", WAIT).await.unwrap();
+    client.send_line("aldric1").await.unwrap();
+    client
+        .until(r"Make your selection \(X to exit\):", WAIT)
+        .await
+        .unwrap();
+    client.send_line("M").await.unwrap();
+    client.until(r"\[MAJORMUD\]:", WAIT).await.unwrap();
+
+    client.send_line("*").await.unwrap();
+    let plus = client.until(r"\[MUDENT\]:", WAIT).await.unwrap();
+    assert!(plus.plain.contains("MajorMUD Plus"));
+    assert!(plus.plain.contains("Purchase an additional Life"));
+
+    client.send_line("L").await.unwrap();
+    let price = client
+        .until("Are you sure that you wish to continue?", WAIT)
+        .await
+        .unwrap();
+    assert!(price.plain.contains("This will cost you"));
+    assert!(price.plain.contains("10000"));
+
+    client.send_line("Y").await.unwrap();
+    let bought = client.until(r"\[MUDENT\]:", WAIT).await.unwrap();
+    assert!(
+        bought
+            .plain
+            .contains("You have purchased an additional life for your character.")
+    );
+    r.stop().await.unwrap();
+
+    let db = Db::connect_and_migrate(&url).await.unwrap();
+    let row = db
+        .characters()
+        .by_first_name("Aldric")
+        .await
+        .unwrap()
+        .expect("the stored character");
+    assert_eq!(row.character.lives, 1);
+    assert_eq!(row.character.coins.copper, 40_000);
+    db.close().await;
 }
 
 // No character yet: a socket signup creates one, the name check is answered from the

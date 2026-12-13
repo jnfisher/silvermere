@@ -1,0 +1,486 @@
+{
+ "scenario": "plus-describe-approval-charge",
+ "description": "re-editing an unapproved description under NEEDAPPR YES and a copper charge: the first save charges and is unapproved, the re-edit is free with no price prompt, an approved edit charges again, and an aborted edit is free",
+ "character": {
+  "user": "sysop",
+  "name": "Posys Sysop",
+  "race": null,
+  "class": null,
+  "level": null,
+  "start": null
+ },
+ "behaviours": [
+  "an approved description change prompts `This will cost you 0 credits, 500 copper, and 0 days off your membership.` then charges 500 on save",
+  "the saved text is unapproved and the description menu says `This description has not been approved yet.`",
+  "re-editing an unapproved text opens the editor directly: there is no price prompt and no second charge",
+  "after a sysop approval, the next change prompts and charges again",
+  "opening the editor for an approved change and aborting with Ctrl-O/Y leaves the copper unchanged: the charge is taken at save, not at the prompt"
+ ],
+ "notes": [
+  "MBBS v10 R34 board, MajorMUD 1.11p-WG3NT, MajorMUD Plus 1.0e-WG3NT (Feb 17 2005 11:12:51)",
+  "board options in force: DESCCHRG 0, DESCCOPP 500, BUYLIFE 0, COPPLIFE 0, DESCLEN 10, NEEDAPPR YES",
+  "board WCCMMPLS.MSG sha256 e4014146; the stock package copy is 7b722b64; for this run the board copy was edited to the options above and its sha256 is 0c78a396; WCCMMPLS.MCV was edited to 1e2e629b and loaded",
+  "subject: sysop account, character Posys Sysop; baseline copper C0 = 3000 with an approved description",
+  "the BBS login and TOP menu are stripped; the capture starts at the MajorMUD banner",
+  "source recording: MBBS v10 R34 board, c1.raw",
+  "the trailing realm round trip after the abort was sent from the Plus menu (E and WEALTH answered Invalid Entry); the post-abort copper (2000, unchanged) was read on a second connection, kept as sysop.raw.bin"
+ ],
+ "captured": "2026-12-09",
+ "steps": [
+  {
+   "op": "connect",
+   "until": "\\[MAJORMUD\\]:",
+   "note": "the MUD banner and menu; the BBS login and TOP menu are stripped",
+   "result": {
+    "offset": 0,
+    "waited": 0.0,
+    "matched": true
+   }
+  },
+  {
+   "send": "E\r",
+   "result": {
+    "offset": 700,
+    "sent": "E\r"
+   }
+  },
+  {
+   "send": "WEALTH\r",
+   "result": {
+    "offset": 1346,
+    "sent": "WEALTH\r"
+   }
+  },
+  {
+   "send": "X\r",
+   "result": {
+    "offset": 1488,
+    "sent": "X\r"
+   }
+  },
+  {
+   "send": "*\r",
+   "result": {
+    "offset": 1731,
+    "sent": "*\r"
+   }
+  },
+  {
+   "send": "D\r",
+   "result": {
+    "offset": 2229,
+    "sent": "D\r"
+   }
+  },
+  {
+   "send": "D\r",
+   "result": {
+    "offset": 2720,
+    "sent": "D\r"
+   }
+  },
+  {
+   "send": "Y\r",
+   "result": {
+    "offset": 2823,
+    "sent": "Y\r"
+   }
+  },
+  {
+   "send": " ",
+   "result": {
+    "offset": 3772,
+    "sent": " "
+   }
+  },
+  {
+   "send": "Alpha",
+   "result": {
+    "offset": 3839,
+    "sent": "Alpha"
+   }
+  },
+  {
+   "send": "\u0007",
+   "result": {
+    "offset": 3844,
+    "sent": "\u0007"
+   }
+  },
+  {
+   "send": "X\r",
+   "result": {
+    "offset": 4665,
+    "sent": "X\r"
+   }
+  },
+  {
+   "send": "X\r",
+   "result": {
+    "offset": 5163,
+    "sent": "X\r"
+   }
+  },
+  {
+   "send": "E\r",
+   "result": {
+    "offset": 5856,
+    "sent": "E\r"
+   }
+  },
+  {
+   "send": "WEALTH\r",
+   "result": {
+    "offset": 6502,
+    "sent": "WEALTH\r"
+   }
+  },
+  {
+   "send": "X\r",
+   "result": {
+    "offset": 6644,
+    "sent": "X\r"
+   }
+  },
+  {
+   "send": "*\r",
+   "result": {
+    "offset": 6887,
+    "sent": "*\r"
+   }
+  },
+  {
+   "send": "D\r",
+   "result": {
+    "offset": 7385,
+    "sent": "D\r"
+   }
+  },
+  {
+   "send": "D\r",
+   "result": {
+    "offset": 7932,
+    "sent": "D\r"
+   }
+  },
+  {
+   "send": "Bravo",
+   "result": {
+    "offset": 8580,
+    "sent": "Bravo"
+   }
+  },
+  {
+   "send": "\u0007",
+   "result": {
+    "offset": 8585,
+    "sent": "\u0007"
+   }
+  },
+  {
+   "send": "X\r",
+   "result": {
+    "offset": 9406,
+    "sent": "X\r"
+   }
+  },
+  {
+   "send": "X\r",
+   "result": {
+    "offset": 9904,
+    "sent": "X\r"
+   }
+  },
+  {
+   "send": "E\r",
+   "result": {
+    "offset": 10597,
+    "sent": "E\r"
+   }
+  },
+  {
+   "send": "WEALTH\r",
+   "result": {
+    "offset": 11243,
+    "sent": "WEALTH\r"
+   }
+  },
+  {
+   "send": "X\r",
+   "result": {
+    "offset": 11385,
+    "sent": "X\r"
+   }
+  },
+  {
+   "send": "*\r",
+   "result": {
+    "offset": 11628,
+    "sent": "*\r"
+   }
+  },
+  {
+   "send": "D\r",
+   "result": {
+    "offset": 12126,
+    "sent": "D\r"
+   }
+  },
+  {
+   "send": "X\r",
+   "result": {
+    "offset": 12673,
+    "sent": "X\r"
+   }
+  },
+  {
+   "send": "S\r",
+   "result": {
+    "offset": 13171,
+    "sent": "S\r"
+   }
+  },
+  {
+   "send": "A\r",
+   "result": {
+    "offset": 13603,
+    "sent": "A\r"
+   }
+  },
+  {
+   "send": "sysop\r",
+   "result": {
+    "offset": 13640,
+    "sent": "sysop\r"
+   }
+  },
+  {
+   "send": "X\r",
+   "result": {
+    "offset": 13692,
+    "sent": "X\r"
+   }
+  },
+  {
+   "send": "D\r",
+   "result": {
+    "offset": 14190,
+    "sent": "D\r"
+   }
+  },
+  {
+   "send": "D\r",
+   "result": {
+    "offset": 14681,
+    "sent": "D\r"
+   }
+  },
+  {
+   "send": "Y\r",
+   "result": {
+    "offset": 14784,
+    "sent": "Y\r"
+   }
+  },
+  {
+   "send": "Gamma",
+   "result": {
+    "offset": 15432,
+    "sent": "Gamma"
+   }
+  },
+  {
+   "send": "\u0007",
+   "result": {
+    "offset": 15437,
+    "sent": "\u0007"
+   }
+  },
+  {
+   "send": "X\r",
+   "result": {
+    "offset": 16258,
+    "sent": "X\r"
+   }
+  },
+  {
+   "send": "X\r",
+   "result": {
+    "offset": 16756,
+    "sent": "X\r"
+   }
+  },
+  {
+   "send": "E\r",
+   "result": {
+    "offset": 17449,
+    "sent": "E\r"
+   }
+  },
+  {
+   "send": "WEALTH\r",
+   "result": {
+    "offset": 18095,
+    "sent": "WEALTH\r"
+   }
+  },
+  {
+   "send": "X\r",
+   "result": {
+    "offset": 18237,
+    "sent": "X\r"
+   }
+  },
+  {
+   "send": "*\r",
+   "result": {
+    "offset": 18480,
+    "sent": "*\r"
+   }
+  },
+  {
+   "send": "D\r",
+   "result": {
+    "offset": 18978,
+    "sent": "D\r"
+   }
+  },
+  {
+   "send": "X\r",
+   "result": {
+    "offset": 19525,
+    "sent": "X\r"
+   }
+  },
+  {
+   "send": "S\r",
+   "result": {
+    "offset": 20023,
+    "sent": "S\r"
+   }
+  },
+  {
+   "send": "A\r",
+   "result": {
+    "offset": 20455,
+    "sent": "A\r"
+   }
+  },
+  {
+   "send": "sysop\r",
+   "result": {
+    "offset": 20492,
+    "sent": "sysop\r"
+   }
+  },
+  {
+   "send": "X\r",
+   "result": {
+    "offset": 20544,
+    "sent": "X\r"
+   }
+  },
+  {
+   "send": "D\r",
+   "result": {
+    "offset": 21042,
+    "sent": "D\r"
+   }
+  },
+  {
+   "send": "D\r",
+   "result": {
+    "offset": 21533,
+    "sent": "D\r"
+   }
+  },
+  {
+   "send": "Y\r",
+   "result": {
+    "offset": 21636,
+    "sent": "Y\r"
+   }
+  },
+  {
+   "send": "\u000f",
+   "result": {
+    "offset": 22284,
+    "sent": "\u000f"
+   }
+  },
+  {
+   "send": "Y",
+   "result": {
+    "offset": 22474,
+    "sent": "Y"
+   }
+  },
+  {
+   "send": "X\r",
+   "result": {
+    "offset": 22475,
+    "sent": "X\r"
+   }
+  },
+  {
+   "send": "X\r",
+   "result": {
+    "offset": 22991,
+    "sent": "X\r"
+   }
+  },
+  {
+   "send": "E\r",
+   "result": {
+    "offset": 23489,
+    "sent": "E\r"
+   }
+  },
+  {
+   "send": "WEALTH\r",
+   "result": {
+    "offset": 23552,
+    "sent": "WEALTH\r"
+   }
+  },
+  {
+   "send": "X\r",
+   "result": {
+    "offset": 23620,
+    "sent": "X\r"
+   }
+  },
+  {
+   "send": "*\r",
+   "result": {
+    "offset": 24313,
+    "sent": "*\r"
+   }
+  },
+  {
+   "send": "D\r",
+   "result": {
+    "offset": 24811,
+    "sent": "D\r"
+   }
+  },
+  {
+   "send": "X\r",
+   "result": {
+    "offset": 25302,
+    "sent": "X\r"
+   }
+  },
+  {
+   "send": "X\r",
+   "result": {
+    "offset": 25800,
+    "sent": "X\r"
+   }
+  }
+ ],
+ "port": null,
+ "naws": null,
+ "mask": [],
+ "dll_sha256": "not-applicable-mbbs-v10"
+}

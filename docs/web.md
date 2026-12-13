@@ -51,8 +51,11 @@ caches at startup:
 
 `game.inactive_secs`, `game.rng_seed`, `game.open_signup`,
 `game.addons`, `game.sec_create`, `game.sec_oth`, `game.sec_slow`, `game.sec_med`,
-`game.sec_fast`, `game.sec_energy`, `game.cleanup.at`, `game.cleanup.tz` and
-`game.buffers.monsbuf`.
+`game.sec_fast`, `game.sec_energy`, `game.cleanup.at`, `game.cleanup.tz`,
+`game.buffers.monsbuf`, `game.plus.desclen`, `game.plus.need_approval`,
+`game.plus.desc_copper`, `game.plus.buy_life`, `game.plus.life_copper`,
+`game.plus.min_year`, `game.plus.start_age`, `game.plus.registry_colour`,
+`game.plus.registry_labels` and `game.plus.registry_prompts`.
 
 **Apply now** leaves them as they were. Each loaded change is logged on the `audit` target
 with the sysop's name.
@@ -80,6 +83,9 @@ with the sysop's name.
 - **Activity**: logins, logoffs, deaths, levels, sign-ins and every staff action as they
   happen, with filters.
 - **Backups**: the schedule and the latest backups.
+- **Mods**: a [Nightmare Redux mod pack](mods.md) (`.mdb` or `.zip`) previewed record by
+  record, then applied: a backup, the write, the game reloads, and a rollback if it refuses.
+  The mods applied, each with its report and an **Undo…**.
 - **The command line** at the bottom: the commands of `silvermere sysop`
   ([cli.md](cli.md#silvermere-sysop)), typed as they are there (`jail Lars --for 1h "fighting
   in town"`; `help` lists them, `help jail` explains one). Every button runs one of these
@@ -103,7 +109,8 @@ then reconnects by itself, still signed in.
 
 Actions that cannot be undone ask for your password again unless you gave it in the last 10
 minutes: a ban, an IP ban, deleting an account, closing the realm, a planned shutdown or
-restart, a line typed as a player, and the game's `SYSOP` commands.
+restart, a line typed as a player, the game's `SYSOP` commands, and applying or undoing a
+mod.
 
 ## Signing in
 

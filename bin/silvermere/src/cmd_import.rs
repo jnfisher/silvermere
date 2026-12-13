@@ -9,7 +9,7 @@
 //! downloaded once into `<data_dir>/cache/` and checked ([`crate::stock`]); `--download`
 //! fetches it again. A Nightmare Redux database (`FILE.mdb`) is applied over the stock world
 //! ([`silvermere_import::nmr`]). `--live` reads a running realm's `.DAT` set. The runtime text files go
-//! into `<data_dir>/assets/`.
+//! into `<data_dir>/assets/`; `--plus DIR|ZIP` adds MajorMUD Plus's optional message file.
 
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -47,6 +47,10 @@ pub struct ImportCmd {
     /// Replace the files already in <data_dir>/assets/ (by default they are kept).
     #[arg(long)]
     pub overwrite_assets: bool,
+    /// Copy MajorMUD Plus's WCCMMPLS.MSG from this directory or zip into
+    /// <data_dir>/assets/. The add-on and its text are optional.
+    #[arg(long, value_name = "DIR|ZIP")]
+    pub plus: Option<PathBuf>,
     /// Decode and count only; write nothing.
     #[arg(long)]
     pub dry_run: bool,
@@ -256,6 +260,20 @@ pub fn run(cfg: &Config, cmd: &ImportCmd) -> anyhow::Result<ExitCode> {
                     "read and decoded in {:.1?}, written in {:.1?}",
                     report.read_time, report.write_time
                 );
+                if !cmd.dry_run
+                    && let Some(plus) = &cmd.plus
+                {
+                    match silvermere_import::assets::copy_plus_text(
+                        plus,
+                        &cfg.data_dir.join("assets"),
+                    ) {
+                        Ok(path) => eprintln!("MajorMUD Plus text written to {}", path.display()),
+                        Err(e) => {
+                            eprintln!("import failed: {e}");
+                            return Ok(ExitCode::from(1));
+                        }
+                    }
+                }
                 // T-138: the text files whole (a realm's DLL or .MSG may not give them),
                 // from the cached package, without downloading
                 if !cmd.dry_run {

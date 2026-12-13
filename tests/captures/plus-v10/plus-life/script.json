@@ -1,0 +1,90 @@
+{
+ "scenario": "plus-life",
+ "port": null,
+ "naws": null,
+ "description": "the life price prompt, a decline, and the nine-life cap",
+ "character": {
+  "user": "Test",
+  "name": "Test Probe",
+  "race": "Human",
+  "class": "Warrior",
+  "level": 1,
+  "start": null
+ },
+ "behaviours": [
+  "the life prompt's wording and `Are you sure that you wish to continue?`",
+  "`N` declines and repaints the menu",
+  "at nine lives the purchase is refused"
+ ],
+ "mask": [],
+ "notes": [
+  "MBBS v10 R34 board, MajorMUD 1.11p-WG3NT, MajorMUD Plus 1.0e-WG3NT",
+  "source recording: MBBS v10 R34 board, test-plus-life.raw",
+  "board WCCMMPLS.MSG sha256 e4014146; the stock package copy is 7b722b64",
+  "the BBS login and TOP menu are stripped; the capture starts at the MajorMUD banner",
+  "the board had DESCCHRG 0, DESCCOPP 0, BUYLIFE 0, COPPLIFE 0, DESCLEN 10, NEEDAPPR NO"
+ ],
+ "steps": [
+  {
+   "op": "connect",
+   "until": "\\[MAJORMUD\\]:",
+   "note": "the MUD banner and menu; the BBS login and TOP menu are stripped",
+   "result": {
+    "offset": 0,
+    "waited": 0.0,
+    "matched": true
+   }
+  },
+  {
+   "send": "*",
+   "result": {
+    "offset": 607,
+    "sent": "*"
+   }
+  },
+  {
+   "send": "L",
+   "result": {
+    "offset": 1050,
+    "sent": "L"
+   }
+  },
+  {
+   "send": "N",
+   "result": {
+    "offset": 1198,
+    "sent": "N"
+   }
+  },
+  {
+   "send": "L",
+   "result": {
+    "offset": 1642,
+    "sent": "L"
+   }
+  },
+  {
+   "send": "Y",
+   "result": {
+    "offset": 1790,
+    "sent": "Y"
+   }
+  },
+  {
+   "send": "X",
+   "result": {
+    "offset": 1888,
+    "sent": "X"
+   }
+  },
+  {
+   "send": "X",
+   "result": {
+    "offset": 2520,
+    "sent": "X"
+   }
+  }
+ ],
+ "captured": "2026-12-06",
+ "dll_sha256": "not-applicable-mbbs-v10"
+}

@@ -86,3 +86,21 @@ text = "\u001B[0m\u001B[2J\r\u001B[1;33mMajorMUD - ROL\r\r\u001B[0m\u001B[1;30m=
 
 [texts.login_greeting]
 text = "\r\u001B[1mFantasy awaits you in \u001B[33mMajorMUD v{version}!\r\r"
+
+# --- MajorMUD Plus, the official add-on ------------------------------------------------------
+
+[texts.plus_menu_item]
+text = "\u001B[1;30m[\u001B[37m*\u001B[30m] . \u001B[0mMajorMUD Plus Extensions\r\r"
+note = "The line the add-on adds to the [MAJORMUD]: menu after the race-change offer."
+
+[texts.plus_life_option]
+text = "\u001B[0;1;30m[\u001B[37mL\u001B[30m] . \u001B[0mPurchase an additional Life\r\r"
+
+[texts.plus_sysop_option]
+text = "\u001B[0;1;30m[\u001B[37mS\u001B[30m] . \u001B[0mView/Delete Character Descriptions\r\r"
+
+[texts.plus_registry_sysop_option]
+text = "\u001B[0;1;30m[\u001B[37mR\u001B[30m] . \u001B[0mRemove a Registry entry\r"
+
+[texts.plus_menu_prompt]
+text = "\u001B[0m\r\u001B[1;30m[\u001B[0mMUDENT\u001B[1;30m]\u001B[0m: "

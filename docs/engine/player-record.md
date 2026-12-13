@@ -21,7 +21,11 @@ The engine never touches the database. A save is an `EngineOutput::Persist` requ
 persistence channel; `bin` (`bin/silvermere/src/store.rs`, fed in order by the bridge)
 maps it to `silvermere-db`'s `Write` and the persistence worker, whose status the admin
 health probe watches. The same task answers `EngineOutput::NameCheck` from
-`characters.by_first_name` through `EngineInput::Custom`:
+`characters.by_first_name` through `EngineInput::Custom`. A read that fails is answered
+too: the waiting state gets the error and its prompt back, so a store failure never
+leaves a player or a sysop waiting for an answer that will not come.
+
+The persistence requests and their rows:
 
 | Request | When | Row |
 |---|---|---|
@@ -32,6 +36,13 @@ health probe watches. The same task answers `EngineOutput::NameCheck` from
 
 All four are keyed by account: an account has one character. If that ever changes, the
 profile key (account or character slot) needs a decision from John.
+
+The gate reads the profile and evil-point rows at login (`gate::login_for`), and
+`logged_in` inserts each only when the map does not already hold the account: a save in
+this run put its record there first and is newer than the gate's read. `WorldSnapshot`
+leaves both lists empty on purpose, so this read is what keeps a kept record across a
+restart. A sysop clear (`CP`/`C`) that runs while a login's read is in flight can still
+be undone by that login: the read started before the row was deleted and arrives after it.
 
 The flush after a logoff sends the logoff's save in the same event (`Engine::flush`).
 

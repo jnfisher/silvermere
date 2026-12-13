@@ -1,0 +1,111 @@
+{
+ "scenario": "plus-registry-invalid-entry",
+ "port": null,
+ "naws": null,
+ "description": "an out-of-range registry field number is refused only on the next line",
+ "character": {
+  "user": "Test",
+  "name": "Test Probe",
+  "race": "Human",
+  "class": "Warrior",
+  "level": 1,
+  "start": null
+ },
+ "behaviours": [
+  "`99` is echoed and the editor waits",
+  "an empty line redraws the settings and reprompts `Choice:` with no error text",
+  "the same for `12`"
+ ],
+ "mask": [],
+ "notes": [
+  "MBBS v10 R34 board, MajorMUD 1.11p-WG3NT, MajorMUD Plus 1.0e-WG3NT (Feb 17 2005 11:12:51)",
+  "board options in force: DESCCHRG 0, DESCCOPP 0, BUYLIFE 0, COPPLIFE 0, DESCLEN 10, NEEDAPPR NO",
+  "board WCCMMPLS.MSG sha256 e4014146; the stock package copy is 7b722b64; the board copy was loaded",
+  "the BBS login and TOP menu are stripped; the capture starts at the MajorMUD banner",
+  "source recording: MBBS v10 R34 board, a2.raw"
+ ],
+ "steps": [
+  {
+   "op": "connect",
+   "until": "\\[MAJORMUD\\]:",
+   "note": "the MUD banner and menu; the BBS login and TOP menu are stripped",
+   "result": {
+    "offset": 0,
+    "waited": 0.0,
+    "matched": true
+   }
+  },
+  {
+   "send": "*",
+   "result": {
+    "offset": 607,
+    "sent": "*"
+   }
+  },
+  {
+   "send": "R",
+   "result": {
+    "offset": 1050,
+    "sent": "R"
+   }
+  },
+  {
+   "send": "E",
+   "result": {
+    "offset": 1471,
+    "sent": "E"
+   }
+  },
+  {
+   "send": "99",
+   "result": {
+    "offset": 2333,
+    "sent": "99"
+   }
+  },
+  {
+   "send": "",
+   "result": {
+    "offset": 2349,
+    "sent": ""
+   }
+  },
+  {
+   "send": "12",
+   "result": {
+    "offset": 3151,
+    "sent": "12"
+   }
+  },
+  {
+   "send": "",
+   "result": {
+    "offset": 3167,
+    "sent": ""
+   }
+  },
+  {
+   "send": "X",
+   "result": {
+    "offset": 3969,
+    "sent": "X"
+   }
+  },
+  {
+   "send": "X",
+   "result": {
+    "offset": 4370,
+    "sent": "X"
+   }
+  },
+  {
+   "send": "X",
+   "result": {
+    "offset": 4800,
+    "sent": "X"
+   }
+  }
+ ],
+ "captured": "2026-12-08",
+ "dll_sha256": "not-applicable-mbbs-v10"
+}

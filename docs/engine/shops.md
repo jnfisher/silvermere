@@ -78,16 +78,24 @@ shelf (`userid` = `items::limited::SHELF_MARK`), so a copy dropped on the shop's
 
 ## Restocking
 
-- At start-up, shops 0-199 (`shops::NRESTOCK`) are initiated: a slot with no
+- At start-up, every shop is initiated, in number order: a slot with no
   interval (`regentime` 0) is topped up once (by `regennum` when a 1-99 roll, `genrdn(1, 100)`, is below
   `regenpct`, never past `maxqty`) or cut back to `maxqty`; a timed slot is cut back to
   `maxqty` and queued, its first restock due `genrdn(1, max(2, regentime))` minutes away: 1 to `regentime` − 1, or exactly 1
   when `regentime` is under 2.
 - Every 21st slow cycle (`scheduler::RESTOCK_SLOW` 20, slow cycle 30 s: every 630 s)
-  `restock_items` looks at the first 1000 queued entries from the head (the most recently
-  queued first, sic): each one due, below its ceiling, adds `regennum` copies when a 1-99
+  `restock_items` looks at every queued entry from the head (the most recently queued
+  first): each one due, below its ceiling, adds `regennum` copies when a 1-99
   roll is below `regenpct` (capped at `maxqty`), and is rescheduled one full `regentime`
   later whether or not it restocked.
+- The original stopped at shop 199 (`NRESTOCK` 200) and at the 1000 entries nearest the
+  head (`MAXRESTOCK`), so a bigger world's later shops never restocked and, past 1000
+  entries, the older ones were never visited again. Those were its table sizes, not rules:
+  silvermere has no limit on either (issue #80). The stock world (shops 2-182, 882 timed
+  slots) is under both, so its order and rolls are the original's. The daily cleanup's
+  untimed roll and a content reload's new timed slots reach every shop the same way.
+- `SYSOP LIST RESTOCK [shop]` filters by shop first, then shows at most 2000 lines;
+  `Total I2R` counts every pending entry of the shop (or the queue), listed or not.
 - Gang shops are never initiated or restocked. Times are fast ticks (one a second) where
   the original used the wall clock to the minute.
 - A change of stock is saved through `PersistRequest::ShopStock` (the `shop_stock` table);

@@ -9,6 +9,7 @@ use silvermere_text::{Msg, ansi};
 use silvermere_types::enums::{NewCharStep, SessionState};
 use silvermere_types::flags::{PlayerFlags, PlayerSettings};
 use silvermere_types::ids::SessionId;
+use silvermere_types::names::{EYE_COLOURS, HAIR_COLOURS, HAIR_LENGTHS};
 use silvermere_types::records::Character;
 
 use super::status::{left, right};
@@ -156,12 +157,36 @@ pub fn max_name_len(world: &World) -> usize {
 
 /// The reputation word: `Lawful` for a forced-lawful character while ENABLAWF, else the
 /// legal level's name.
-fn reputation(world: &World, plr: &Character) -> &'static str {
+pub fn reputation(world: &World, plr: &Character) -> &'static str {
     if plr.lawful == FORCEDLAWFUL && world.config.enable_lawful {
         "Lawful"
     } else {
         LEGAL_NAMES[legal_level(plr.evil)]
     }
+}
+
+/// The hair colour's name, indexed by the character's hair colour.
+pub fn hair_colour_name(index: u8) -> &'static str {
+    HAIR_COLOURS
+        .get(usize::from(index))
+        .copied()
+        .unwrap_or("black")
+}
+
+/// The hair length's name, indexed by the character's hair length.
+pub fn hair_length_name(index: u8) -> &'static str {
+    HAIR_LENGTHS
+        .get(usize::from(index))
+        .copied()
+        .unwrap_or("none")
+}
+
+/// The eye colour's name, indexed by the character's eye colour.
+pub fn eye_colour_name(index: u8) -> &'static str {
+    EYE_COLOURS
+        .get(usize::from(index))
+        .copied()
+        .unwrap_or("black")
 }
 
 /// One player's line, `None` for a missing record (the original printed `ERROR in users!`

@@ -7,8 +7,9 @@
 //! `stock` module, which this module includes rather than copies. [`dir`] is the package
 //! unpacked once beside it: its files flat, as `silvermere import FILE.zip` unpacks them,
 //! `assets/` holding what the import writes into `<data_dir>/assets/` (the long text too:
-//! the three message files and the DLL's screens), and `vir/` holding the
-//! sixteen `.VIR` files alone ([`vir_dir`]), from which an import applies no patches.
+//! the three message files, the DLL's screens and MajorMUD Plus's `WCCMMPLS.MSG`), and
+//! `vir/` holding the sixteen `.VIR` files alone ([`vir_dir`]), from which an import
+//! applies no patches.
 //!
 //! With no cached copy and no network, a test fails here with a message saying what to fetch;
 //! it never skips.
@@ -77,9 +78,9 @@ pub fn dir() -> PathBuf {
     DIR.get_or_init(|| {
         let zip = zip();
         let root = cache_dir();
-        // the layout's version (4: the long text in assets/), then the package's: a change to what
-        // is unpacked starts afresh
-        let dir = root.join(format!("unpacked-4-{}", &SHA256[..12]));
+        // the layout's version (5: the long text in assets/, MajorMUD Plus's included), then
+        // the package's: a change to what is unpacked starts afresh
+        let dir = root.join(format!("unpacked-5-{}", &SHA256[..12]));
         let done = dir.join(".complete");
         if done.exists() {
             return dir;
@@ -103,7 +104,8 @@ pub fn dir() -> PathBuf {
     .clone()
 }
 
-/// `dir()/assets`: the files the import writes into `<data_dir>/assets/`.
+/// `dir()/assets`: the files the import writes into `<data_dir>/assets/`, MajorMUD Plus's
+/// `WCCMMPLS.MSG` among them.
 pub fn assets_dir() -> PathBuf {
     dir().join("assets")
 }
@@ -146,6 +148,7 @@ fn unpack(zip: &Path, dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
     std::fs::create_dir_all(&assets)?;
     let vir = dir.join("vir");
     std::fs::create_dir_all(&vir)?;
+    // of the add-on's `WCCMMPLS.*` files only its message file is text the import writes
     for e in archive.entries().iter().filter(|e| !e.is_dir()) {
         let name = e.file_name().to_ascii_uppercase();
         let ext = name.rsplit_once('.').map_or("", |(_, x)| x);
@@ -157,6 +160,7 @@ fn unpack(zip: &Path, dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
                 .or_else(|_| std::fs::copy(dir.join(e.file_name()), vir.join(&name)).map(drop))?;
         } else if LOOSE_ASSETS.contains(&ext) && !name.starts_with("WCCMMPLS.")
             || TEXT_FILES.contains(&name.as_str())
+            || name == "WCCMMPLS.MSG"
         {
             std::fs::write(assets.join(&name), archive.read(e)?)?;
         } else if name == dll_text::DLL_NAME {
