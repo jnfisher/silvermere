@@ -54,13 +54,30 @@ pub fn display_users_spells(world: &mut World, shown: SessionId, to: SessionId, 
         }
         return;
     }
+    display_book(world, shown, to, powers, None);
+}
+
+/// The spellbook of the player on `shown`, to the player on `to`, as SPELLS (`powers`
+/// false: the Mana column) or POWERS (the Kai column) lists it, without the class check.
+/// `what` names the list in its heading and in the none line in place of "spells" or
+/// "powers": a pack's `jutsu` command shows the book as jutsu (`p:show_powers`).
+pub fn display_book(
+    world: &mut World,
+    shown: SessionId,
+    to: SessionId,
+    powers: bool,
+    what: Option<&str>,
+) {
+    let Some(plr) = world.session(shown).and_then(|s| s.player()) else {
+        return;
+    };
     let slots = usize::from(plr.nspellslots).min(plr.spellbook.len());
     let mut book: Vec<SpellNo> = plr.spellbook[..slots].to_vec();
     let spells = &world.spells;
     sort_spell_list(&mut book, |n| {
         spells.get(&n).map(|s: &Spell| (s.level, s.name.clone()))
     });
-    let what = if powers { "powers" } else { "spells" };
+    let what = what.unwrap_or(if powers { "powers" } else { "spells" });
     let mut msgs = Vec::new();
     for slot in book.iter_mut() {
         if slot.0 == 0 {

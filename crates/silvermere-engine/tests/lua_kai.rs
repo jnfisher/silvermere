@@ -1,7 +1,8 @@
 //! Kai classes and scripts: the `learns_power` hook, asked as TRAIN gives a Kai class the
-//! powers of its level (`update_kai_powers`).
+//! powers of its level (`update_kai_powers`), and `p:show_powers`, the book as a pack's own
+//! command lists it.
 
-use crate::casting::{druid, lines, plr, spell, world};
+use crate::casting::{DRUID, druid, lines, plr, run, spell, world};
 
 use std::sync::Arc;
 
@@ -144,5 +145,84 @@ fn every_power_kept_out_prints_no_heading() {
     update_kai_powers(&mut w, id);
     assert!(!knows(&mut w, id, TIGER));
     assert_eq!(lines(&mut w, id), Vec::<String>::new());
+    lua::stop();
+}
+
+/// A Kai druid (the class's magery made Kai) of level 5 who knows the two level-2 powers.
+fn kai_druid(w: &mut World) -> silvermere_engine::SessionId {
+    w.classes.get_mut(&DRUID).unwrap().magery = Magery::Kai;
+    let id = druid(w, "Kenji", 5);
+    plr(w, id).spellbook = vec![SpellNo(0); 100];
+    update_kai_powers(w, id);
+    lines(w, id);
+    id
+}
+
+#[test]
+fn show_powers_lists_the_book_under_the_packs_word() {
+    let mut w = kai_world();
+    scripted(
+        &mut w,
+        "sm.command{ word = 'jutsu', min = 3, run = function(p) p:show_powers('jutsu') end }",
+    );
+    let id = kai_druid(&mut w);
+    let stock = run(&mut w, id, "powers");
+    let out = run(&mut w, id, "jutsu");
+    assert_eq!(out[0], "You have the following jutsu:");
+    // the rest is POWERS' list, Kai column and all
+    assert_eq!(stock[0], "You have the following powers:");
+    assert_eq!(out[1..], stock[1..]);
+    assert!(out.iter().any(|l| l.contains("Kai")), "{out:?}");
+    assert!(out.iter().any(|l| l.contains("way of the bull")), "{out:?}");
+    lua::stop();
+}
+
+#[test]
+fn show_powers_with_no_name_is_powers_and_an_empty_book_says_so() {
+    let mut w = kai_world();
+    scripted(
+        &mut w,
+        "sm.command{ word = 'forms', min = 3, run = function(p) p:show_powers() end }
+         sm.command{ word = 'arts', min = 3, run = function(p) p:show_powers('arts') end }",
+    );
+    let id = kai_druid(&mut w);
+    assert_eq!(run(&mut w, id, "forms"), run(&mut w, id, "powers"));
+    plr(&mut w, id).spellbook = vec![SpellNo(0); 100];
+    let out = run(&mut w, id, "arts");
+    assert!(out.contains(&"You have no arts.".to_owned()), "{out:?}");
+    lua::stop();
+}
+
+// a class with no Kai sees its book as SPELLS lists it, with the Mana column
+#[test]
+fn show_powers_for_a_spellcaster_is_the_spells_list() {
+    let mut w = kai_world();
+    scripted(
+        &mut w,
+        "sm.command{ word = 'arts', min = 3, run = function(p) p:show_powers('arts') end }",
+    );
+    let id = druid(&mut w, "Thornwyn", 5);
+    let stock = run(&mut w, id, "spells");
+    let out = run(&mut w, id, "arts");
+    assert_eq!(out[0], "You have the following arts:");
+    assert_eq!(out[1..], stock[1..]);
+    assert!(out.iter().any(|l| l.contains("Mana")), "{out:?}");
+    lua::stop();
+}
+
+#[test]
+fn show_powers_refuses_a_bad_name() {
+    let mut w = kai_world();
+    scripted(
+        &mut w,
+        "ok, err = 0, ''
+         sm.command{ word = 'arts', min = 3, run = function(p)
+           ok, err = pcall(function() p:show_powers(string.rep('x', 21)) end)
+         end }",
+    );
+    let id = kai_druid(&mut w);
+    run(&mut w, id, "arts");
+    let err: String = lua::host().unwrap().global("err").unwrap();
+    assert!(err.contains("p:show_powers"), "{err}");
     lua::stop();
 }
