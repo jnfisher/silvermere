@@ -1,5 +1,5 @@
 //! Moving through exits from scripts (design/lua-movement.md): `sm.room.exits`,
-//! `sm.room.way_back` and `sm.room.tell`.
+//! `sm.room.way_back` and `sm.room.tell`; `m:walk`, a monster's walk or push.
 //!
 //! The world is the casting world with a small yard of new rooms on a map of their own:
 //! the courtyard, a stable to the east (and back), a locked door north to a shrine (and
@@ -11,11 +11,14 @@ use silvermere_engine::lua::{self, ScriptSetup};
 use silvermere_engine::{SessionId, World};
 use silvermere_script::IdLock;
 use silvermere_script::Tier;
-use silvermere_script::mlua::{MultiValue, Value};
+use silvermere_script::mlua::{IntoLuaMulti, MultiValue, Value};
 use silvermere_types::enums::ExitType;
 use silvermere_types::ids::RoomKey;
 
-use crate::casting::{druid, lines, world};
+use crate::casting::{KOBOLD, druid, lines, spawn, world};
+use silvermere_types::enums::{GroupRole, MonsterType};
+use silvermere_types::flags::ActiveMonsterFlags;
+use silvermere_types::ids::ActiveMonsterId;
 
 const YARD: &str = "
     local MAP = sm.id.map('yard')
@@ -191,5 +194,242 @@ fn a_line_goes_to_a_room_the_script_isnt_in() {
         panic!("{r:?}")
     };
     assert!(!t.get::<bool>(1).unwrap(), "an unknown colour is an error");
+    lua::stop();
+}
+
+// --- m:walk ------------------------------------------------------------------------------
+
+const WALK: &str = "
+    sm.on('walk', function(n, dir, forced, quiet)
+      local ok, why = sm.monster(n):walk(dir, { forced = forced == 1, quiet = quiet == 1 })
+      return { tostring(ok), tostring(why) }
+    end)
+    sm.on('bad_walk', function(n)
+      return { pcall(function() sm.monster(n):walk('sideways') end),
+               pcall(function() sm.monster(n):walk('north', 5) end) }
+    end)
+";
+
+/// A kobold of the yard's area in `room`.
+pub fn kobold_in(w: &mut World, room: RoomKey, n: i32) -> ActiveMonsterId {
+    let m = spawn(w, KOBOLD, n);
+    let home = RoomKey::new(1, crate::casting::ROOM);
+    let slot = w.room_state.get_mut(&home).unwrap();
+    *slot.monsters.iter_mut().find(|x| **x == m).unwrap() = ActiveMonsterId(0);
+    let group = w.rooms.get(&room).unwrap().mongroup;
+    let mon = w.active_monsters.peek_mut(m).unwrap();
+    (mon.map, mon.room, mon.genroom) = (room.map, room.room, room.room);
+    mon.montype = MonsterType::from_code(group as u16);
+    let rs = w.room_state.get_mut(&room).unwrap();
+    *rs.monsters.iter_mut().find(|x| x.0 == 0).unwrap() = m;
+    m
+}
+
+fn where_is(w: &World, m: ActiveMonsterId) -> RoomKey {
+    let mon = w.active_monsters.peek(m).unwrap();
+    RoomKey {
+        map: mon.map,
+        room: mon.room,
+    }
+}
+
+fn walk(
+    w: &mut World,
+    m: ActiveMonsterId,
+    dir: &str,
+    forced: bool,
+    quiet: bool,
+) -> (String, String) {
+    let r = lua::fire(w, "walk", Tier::Action, |_, lua| {
+        (i64::from(m.0), dir, i64::from(forced), i64::from(quiet)).into_lua_multi(lua)
+    });
+    let Value::Table(t) = &r[0] else {
+        panic!("{r:?}")
+    };
+    (t.get(1).unwrap(), t.get(2).unwrap())
+}
+
+#[test]
+fn a_monster_walks_through_an_exit_with_the_stock_lines() {
+    let (mut w, y) = yard_world(WALK);
+    let here = standing(&mut w, "Ayla", y.court);
+    let there = standing(&mut w, "Bran", y.stable);
+    let k = kobold_in(&mut w, y.court, 40);
+    assert_eq!(
+        walk(&mut w, k, "e", false, false),
+        ("true".into(), "east".into())
+    );
+    assert_eq!(where_is(&w, k), y.stable);
+    assert!(
+        lines(&mut w, here)
+            .iter()
+            .any(|l| l.contains("kobold thief")),
+        "it left"
+    );
+    assert!(
+        lines(&mut w, there)
+            .iter()
+            .any(|l| l.contains("kobold thief")),
+        "it came"
+    );
+    // quiet: the script's own lines, none of the stock ones
+    assert_eq!(
+        walk(&mut w, k, "west", false, true),
+        ("true".into(), "west".into())
+    );
+    assert_eq!(where_is(&w, k), y.court);
+    assert!(lines(&mut w, here).is_empty() && lines(&mut w, there).is_empty());
+    lua::stop();
+}
+
+#[test]
+fn a_walk_is_refused_by_the_exit_and_the_room() {
+    let (mut w, y) = yard_world(WALK);
+    let k = kobold_in(&mut w, y.court, 40);
+    assert_eq!(
+        walk(&mut w, k, "north", false, false),
+        ("false".into(), "locked".into())
+    );
+    assert_eq!(
+        walk(&mut w, k, "north", true, false),
+        ("false".into(), "locked".into())
+    );
+    w.rooms.get_mut(&y.court).unwrap().exits[0].par1 = 1;
+    assert_eq!(
+        walk(&mut w, k, "north", false, false),
+        ("false".into(), "closed".into())
+    );
+    assert_eq!(
+        walk(&mut w, k, "west", false, false),
+        ("false".into(), "no_exit".into())
+    );
+    // the stable is another area's
+    w.rooms.get_mut(&y.stable).unwrap().mongroup += 1;
+    assert_eq!(
+        walk(&mut w, k, "east", true, false),
+        ("false".into(), "refused".into())
+    );
+    assert_eq!(where_is(&w, k), y.court);
+    lua::stop();
+}
+
+#[test]
+fn a_random_walk_tries_every_exit_and_says_where_it_went() {
+    let (mut w, y) = yard_world(WALK);
+    let k = kobold_in(&mut w, y.court, 40);
+    // north is locked: east or up
+    let (ok, dir) = walk(&mut w, k, "random", false, false);
+    assert_eq!(ok, "true");
+    match dir.as_str() {
+        "east" => assert_eq!(where_is(&w, k), y.stable),
+        "up" => assert_eq!(where_is(&w, k), y.loft),
+        other => panic!("went {other}"),
+    }
+    // the loft has no way out
+    let l = kobold_in(&mut w, y.loft, 41);
+    assert_eq!(
+        walk(&mut w, l, "random", true, false),
+        ("false".into(), "no_exit".into())
+    );
+    // only the locked door: its refusal
+    w.rooms.get_mut(&y.court).unwrap().exits[2].target = silvermere_types::ids::RoomId(0);
+    w.rooms.get_mut(&y.court).unwrap().exits[8].target = silvermere_types::ids::RoomId(0);
+    let c = kobold_in(&mut w, y.court, 42);
+    assert_eq!(
+        walk(&mut w, c, "random", false, false),
+        ("false".into(), "locked".into())
+    );
+    lua::stop();
+}
+
+#[test]
+fn a_push_moves_a_monster_down_but_never_a_stationary_one() {
+    let (mut w, y) = yard_world(WALK);
+    let k = kobold_in(&mut w, y.court, 40);
+    {
+        let m = w.active_monsters.peek_mut(k).unwrap();
+        m.flags.insert(ActiveMonsterFlags::DOWN);
+        m.downrounds = 3;
+    }
+    // its own walk: getting up takes the move
+    assert_eq!(
+        walk(&mut w, k, "east", false, false),
+        ("false".into(), "down".into())
+    );
+    assert_eq!(w.active_monsters.peek(k).unwrap().downrounds, 2);
+    // a push: it goes, and stays down
+    assert_eq!(
+        walk(&mut w, k, "east", true, false),
+        ("true".into(), "east".into())
+    );
+    assert_eq!(where_is(&w, k), y.stable);
+    let m = w.active_monsters.peek(k).unwrap();
+    assert!(m.flags.contains(ActiveMonsterFlags::DOWN) && m.downrounds == 2);
+    // up again, but stationary
+    let m = w.active_monsters.peek_mut(k).unwrap();
+    m.flags.remove(ActiveMonsterFlags::DOWN);
+    m.grouprole = GroupRole::Stationary;
+    assert_eq!(
+        walk(&mut w, k, "west", false, false),
+        ("false".into(), "stationary".into())
+    );
+    assert_eq!(
+        walk(&mut w, k, "west", true, false),
+        ("false".into(), "stationary".into())
+    );
+    lua::stop();
+}
+
+#[test]
+fn a_walk_of_a_monster_that_is_gone_or_a_bad_direction() {
+    let (mut w, y) = yard_world(WALK);
+    let k = kobold_in(&mut w, y.court, 40);
+    let r = lua::fire(&mut w, "bad_walk", Tier::Action, |_, lua| {
+        i64::from(k.0).into_lua_multi(lua)
+    });
+    let Value::Table(t) = &r[0] else {
+        panic!("{r:?}")
+    };
+    assert!(!t.get::<bool>(1).unwrap(), "no such direction");
+    assert!(!t.get::<bool>(2).unwrap(), "options are a table");
+    assert_eq!(
+        walk(&mut w, ActiveMonsterId(999), "east", false, false),
+        ("false".into(), "gone".into())
+    );
+    lua::stop();
+}
+
+// a leader's group follows its walk, not a push, unless the script says
+#[test]
+fn a_leaders_group_follows_a_walk_and_not_a_push() {
+    let (mut w, y) = yard_world(
+        "sm.on('lead', function(n, dir, forced, followers)
+           local f = nil
+           if followers == 1 then f = true elseif followers == 0 then f = false end
+           return { tostring(sm.monster(n):walk(dir, { forced = forced == 1, followers = f })) }
+         end)",
+    );
+    w.monsters.get_mut(&KOBOLD).unwrap().maxfollow = 2;
+    let lead = |w: &mut World, m: ActiveMonsterId, dir: &str, forced: i64, followers: i64| {
+        lua::fire(w, "lead", Tier::Action, |_, lua| {
+            (i64::from(m.0), dir, forced, followers).into_lua_multi(lua)
+        });
+    };
+    let leader = kobold_in(&mut w, y.court, 40);
+    let member = kobold_in(&mut w, y.court, 41);
+    w.active_monsters.peek_mut(leader).unwrap().grouprole = GroupRole::Leader;
+    w.active_monsters.peek_mut(member).unwrap().grouprole = GroupRole::Follower;
+    lead(&mut w, leader, "east", 0, -1);
+    assert_eq!(where_is(&w, member), y.stable, "the group follows a walk");
+    lead(&mut w, leader, "west", 1, -1);
+    assert_eq!(where_is(&w, leader), y.court);
+    assert_eq!(where_is(&w, member), y.stable, "not a push");
+    lead(&mut w, leader, "east", 0, 0);
+    lead(&mut w, leader, "west", 1, 1);
+    assert_eq!(
+        where_is(&w, member),
+        y.court,
+        "a push the script lets them follow"
+    );
     lua::stop();
 }

@@ -94,6 +94,19 @@ function Monster.add_spell(m, spell, rounds, value)
 end
 function Monster.resist(m, element) return op('monster_resist', rawget(m, 'id'), element) end
 
+-- a walk through an exit: ok and the way it went, or false and why not
+local walk_usage = "m:walk(direction or 'random', { forced = true, quiet = true, followers = false } or nil)"
+local function walk_args(dir, opts, usage)
+  if type(dir) ~= 'string' then error(usage, 3) end
+  if opts ~= nil and type(opts) ~= 'table' then error(usage, 3) end
+  opts = opts or {}
+  local followers = opts.followers
+  if followers ~= nil and type(followers) ~= 'boolean' then error(usage, 3) end
+  return dir, opts.forced and true or false, opts.quiet and true or false, followers
+end
+function Monster.walk(m, dir, opts)
+  return op('monster_walk', rawget(m, 'id'), walk_args(dir, opts, walk_usage))
+end
 function Monster.heal(m, amount)
   if math.type(amount) ~= 'integer' or amount < 0 then error('m:heal(whole number, 0 or more)', 2) end
   return op('monster_heal', rawget(m, 'id'), amount)
@@ -834,6 +847,43 @@ fn room_exits(
     Ok(t)
 }
 
+/// The directions a walk named `name` tries: one (`north`, `n`, ...), or for `random` every
+/// exit of `room` with somewhere to go, in a random order. `None`: no such direction.
+fn walk_directions(
+    w: &mut World,
+    name: &str,
+    room: Option<silvermere_types::ids::RoomKey>,
+) -> Option<Vec<silvermere_types::enums::Direction>> {
+    use silvermere_types::enums::Direction;
+    let one = match name.to_ascii_lowercase().as_str() {
+        "north" | "n" => Direction::North,
+        "south" | "s" => Direction::South,
+        "east" | "e" => Direction::East,
+        "west" | "w" => Direction::West,
+        "northeast" | "ne" => Direction::NorthEast,
+        "northwest" | "nw" => Direction::NorthWest,
+        "southeast" | "se" => Direction::SouthEast,
+        "southwest" | "sw" => Direction::SouthWest,
+        "up" | "u" => Direction::Up,
+        "down" | "d" => Direction::Down,
+        "random" => {
+            let exits = room.and_then(|r| crate::movement::exits::live_exits(w, r));
+            let mut dirs: Vec<Direction> = Direction::COMPASS
+                .into_iter()
+                .filter(|d| exits.is_some_and(|e| e[usize::from(d.code())].target.0 != 0))
+                .collect();
+            // shuffled with the game's own random numbers
+            for i in (1..dirs.len()).rev() {
+                let j = w.rng.range(0, i as i32 + 1) as usize;
+                dirs.swap(i, j);
+            }
+            return Some(dirs);
+        }
+        _ => return None,
+    };
+    Some(vec![one])
+}
+
 /// A direction's name as scripts spell it: `north` ... `southwest`, `up`, `down`.
 pub(crate) fn direction_name(dir: silvermere_types::enums::Direction) -> &'static str {
     use silvermere_types::enums::Direction;
@@ -882,7 +932,7 @@ fn tier_needed(op: &str) -> Tier {
         | "knock_down" | "stun" | "queue_counter" => Tier::Blow,
         "spell_get" | "item_available" | "spell_rounds" | "monster_resist" => Tier::Blow,
         "give_item" | "drop_item" => Tier::Action,
-        "monster_heal" | "player_heal" | "add_mana" | "monster_add_spell" | "show_powers" => Tier::Action,
+        "monster_heal" | "monster_walk" | "player_heal" | "add_mana" | "monster_add_spell" | "show_powers" => Tier::Action,
         "damage" | "extra_blow" => Tier::Action,
         "set_mod" => Tier::Action,
         // owned monsters come and go
@@ -1124,6 +1174,33 @@ impl Host for EngineHost<'_> {
                 super::combat::monster_resist(w, n, &element)
                     .map_err(silvermere_script::mlua::Error::runtime)?
                     .into_lua_multi(lua)
+            }
+            "monster_walk" => {
+                let n = monster_arg(lua, &args, op)?;
+                let dir: String = arg(lua, &args, 1, op)?;
+                let opts = crate::monsters::move_monster::WalkOpts {
+                    forced: arg(lua, &args, 2, op)?,
+                    quiet: arg(lua, &args, 3, op)?,
+                    followers: arg(lua, &args, 4, op)?,
+                };
+                let Some(dirs) = walk_directions(
+                    w,
+                    &dir,
+                    w.active_monsters
+                        .peek(n)
+                        .map(|m| silvermere_types::ids::RoomKey {
+                            map: m.map,
+                            room: m.room,
+                        }),
+                ) else {
+                    return Err(silvermere_script::mlua::Error::runtime(format!(
+                        "m:walk: no direction `{dir}`"
+                    )));
+                };
+                match crate::monsters::move_monster::walk_monster(w, n, &dirs, opts) {
+                    Ok(d) => (true, direction_name(d)).into_lua_multi(lua),
+                    Err(why) => (false, why.word()).into_lua_multi(lua),
+                }
             }
             "monster_heal" => {
                 let n = monster_arg(lua, &args, op)?;

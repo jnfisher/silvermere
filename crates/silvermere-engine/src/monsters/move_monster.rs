@@ -37,6 +37,75 @@ pub enum Moved {
     NoSuch,
 }
 
+/// Why a monster didn't move ([`walk_monster`]; [`move_monster`] answers [`Moved::No`]
+/// for each but [`Refused::Gone`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Refused {
+    /// No such active monster.
+    Gone,
+    /// Held (Hold Person).
+    Held,
+    /// Slowed, and it lost the roll.
+    Slowed,
+    /// Knocked down: getting up took the move.
+    Down,
+    /// A group member waiting for its leader.
+    Waiting,
+    /// A stationary monster: it never moves.
+    Stationary,
+    /// No exit that way (or none to try).
+    NoExit,
+    /// The room past the exit is another area's.
+    Area,
+    /// A shut door or gate.
+    Closed,
+    /// A locked door, gate or keyed exit.
+    Locked,
+    /// An exit a monster can't take (map change, spell, toll, item, hidden, remote).
+    Special,
+    /// The room past the exit has no room for it.
+    Full,
+}
+
+impl Refused {
+    /// The word scripts are given.
+    pub fn word(self) -> &'static str {
+        match self {
+            Refused::Gone => "gone",
+            Refused::Held => "held",
+            Refused::Slowed => "slowed",
+            Refused::Down => "down",
+            Refused::Waiting => "waiting",
+            Refused::Stationary => "stationary",
+            Refused::NoExit => "no_exit",
+            Refused::Area => "refused",
+            Refused::Closed => "closed",
+            Refused::Locked => "locked",
+            Refused::Special => "special",
+            Refused::Full => "full",
+        }
+    }
+
+    fn moved(self) -> Moved {
+        match self {
+            Refused::Gone => Moved::NoSuch,
+            _ => Moved::No,
+        }
+    }
+}
+
+/// How a script moves a monster ([`walk_monster`]).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct WalkOpts {
+    /// A push: held, slowed, knocked down or waiting for a leader, it goes anyway (a
+    /// stationary monster still never moves), and its group stays.
+    pub forced: bool,
+    /// No departure or arrival lines and no noise next door: the script prints its own.
+    pub quiet: bool,
+    /// Whether a leader's group follows: by default a walk's does and a push's doesn't.
+    pub followers: Option<bool>,
+}
+
 /// The medium pass's wander with no usable exit: the game moves the monster
 /// through exit -1, which reads no real room, so everything before the exit
 /// look-up still happens (the look-up by number, Hold, the Slowness roll,
@@ -44,7 +113,7 @@ pub enum Moved {
 pub fn move_monster_nowhere(world: &mut World, monnum: ActiveMonsterId) -> Moved {
     match before_exit(world, monnum, false) {
         Ok(_) => Moved::No,
-        Err(moved) => moved,
+        Err(why) => why.moved(),
     }
 }
 
@@ -54,19 +123,14 @@ fn before_exit(
     world: &mut World,
     monnum: ActiveMonsterId,
     follow: bool,
-) -> Result<(ActiveMonster, KnownMonster, RoomKey), Moved> {
-    let Some(mon) = world.active_monsters.by_number(monnum).cloned() else {
-        return Err(Moved::NoSuch);
-    };
-    let Some(kmon) = world.monsters.get(&mon.knownnum).cloned() else {
-        return Err(Moved::No);
-    };
+) -> Result<(ActiveMonster, KnownMonster, RoomKey), Refused> {
+    let (mon, kmon, start) = the_monster(world, monnum)?;
     // held: never; slowed: half the time
     if monster_has_ability(world, &mon, Ability::HoldPerson) {
-        return Err(Moved::No);
+        return Err(Refused::Held);
     }
     if monster_has_ability(world, &mon, Ability::Slowness) && world.rng.range(0, 100) < 50 {
-        return Err(Moved::No);
+        return Err(Refused::Slowed);
     }
     // knocked down: getting up takes the turn
     if mon.flags.contains(ActiveMonsterFlags::DOWN) {
@@ -76,18 +140,14 @@ fn before_exit(
                 m.flags.remove(ActiveMonsterFlags::DOWN);
             }
         }
-        return Err(Moved::No);
+        return Err(Refused::Down);
     }
-    let start = RoomKey {
-        map: mon.map,
-        room: mon.room,
-    };
     // a group member on its own waits for a leader of its group here; a
     // leader waits for a higher-level leader of its group
     if !follow && matches!(mon.grouprole, GroupRole::Follower | GroupRole::Leader) {
         let isleader = mon.grouprole == GroupRole::Leader;
         let Some(slots) = world.room_state.get(&start).map(|s| s.monsters) else {
-            return Err(Moved::No);
+            return Err(Refused::Waiting);
         };
         for other in slots.into_iter().take(NROOMMONS) {
             if other.0 == 0 || other == monnum {
@@ -103,19 +163,76 @@ fn before_exit(
                     .get(&o.knownnum)
                     .is_some_and(|k| k.group == kmon.group)
             {
-                return Err(Moved::No);
+                return Err(Refused::Waiting);
             }
         }
         // the loop's look-ups over, the monster is looked up again, as in the game
         if world.active_monsters.by_number(monnum).is_none() {
-            return Err(Moved::No);
+            return Err(Refused::Waiting);
         }
     }
     // stationary monsters never move
     if mon.grouprole == GroupRole::Stationary {
-        return Err(Moved::No);
+        return Err(Refused::Stationary);
     }
     Ok((mon, kmon, start))
+}
+
+/// The monster, its kind and the room it's in.
+fn the_monster(
+    world: &World,
+    monnum: ActiveMonsterId,
+) -> Result<(ActiveMonster, KnownMonster, RoomKey), Refused> {
+    let Some(mon) = world.active_monsters.by_number(monnum).cloned() else {
+        return Err(Refused::Gone);
+    };
+    let Some(kmon) = world.monsters.get(&mon.knownnum).cloned() else {
+        // a monster of a kind the world lacks stays where it is
+        return Err(Refused::NoExit);
+    };
+    let start = RoomKey {
+        map: mon.map,
+        room: mon.room,
+    };
+    Ok((mon, kmon, start))
+}
+
+/// A script moves a monster ([design/lua-movement.md](../../../../design/lua-movement.md)):
+/// through the first of `dirs` it can take, tried in order, answering the way it went or
+/// why it didn't. A walk is [`move_monster`]'s, rules and lines and followers; a push
+/// (`opts.forced`) skips what belongs to the monster (held, slowed, knocked down, waiting
+/// for a leader) but keeps what belongs to the exit and the room, and still never moves a
+/// stationary monster. The monster's own state is looked at once, however many exits are
+/// tried.
+pub fn walk_monster(
+    world: &mut World,
+    monnum: ActiveMonsterId,
+    dirs: &[Direction],
+    opts: WalkOpts,
+) -> Result<Direction, Refused> {
+    let (mon, kmon, start) = if opts.forced {
+        let found = the_monster(world, monnum)?;
+        if found.0.grouprole == GroupRole::Stationary {
+            return Err(Refused::Stationary);
+        }
+        found
+    } else {
+        before_exit(world, monnum, false)?
+    };
+    let followers = opts.followers.unwrap_or(!opts.forced);
+    let mut why = Refused::NoExit;
+    for &dir in dirs {
+        match through_exit(world, monnum, &mon, start, dir, None, opts.quiet) {
+            Ok(()) => {
+                if followers && mon.grouprole == GroupRole::Leader {
+                    take_followers(world, start, dir, None, &kmon);
+                }
+                return Ok(dir);
+            }
+            Err(e) => why = e,
+        }
+    }
+    Err(why)
 }
 
 /// A monster moves through an exit. `usrnum` is the player who caused the move (`None`:
@@ -129,20 +246,41 @@ pub fn move_monster(
 ) -> Moved {
     let (mon, kmon, start) = match before_exit(world, monnum, follow) {
         Ok(m) => m,
-        Err(moved) => return moved,
+        Err(why) => return why.moved(),
     };
+    if let Err(why) = through_exit(world, monnum, &mon, start, dir, usrnum, false) {
+        return why.moved();
+    }
+    // a leader that moved on its own takes its group along
+    if !follow && mon.grouprole == GroupRole::Leader {
+        take_followers(world, start, dir, usrnum, &kmon);
+    }
+    Moved::Yes
+}
+
+/// `move_monster` from the exit on: the exit's kind, the room past it, the move and its
+/// lines (none when `quiet`).
+fn through_exit(
+    world: &mut World,
+    monnum: ActiveMonsterId,
+    mon: &ActiveMonster,
+    start: RoomKey,
+    dir: Direction,
+    usrnum: Option<SessionId>,
+    quiet: bool,
+) -> Result<(), Refused> {
     let Some(exit) = live_exit(world, start, dir) else {
-        return Moved::No;
+        return Err(Refused::NoExit);
     };
     if exit.target.0 == 0 {
-        return Moved::No;
+        return Err(Refused::NoExit);
     }
     let to = RoomKey {
         map: mon.map,
         room: exit.target,
     };
     let Some(torm) = world.room(to).cloned() else {
-        return Moved::No;
+        return Err(Refused::NoExit);
     };
     // monsters keep to rooms of their own group. An Angel may go into another group's
     // room only when it has no flags at all and is no Colliseum (sic, as the original
@@ -160,15 +298,15 @@ pub fn move_monster(
             && torm.room_type != RoomType::Colliseum;
         if !angel_may && mon.montype != MonsterType::Quest {
             if mon.montype != MonsterType::Guard {
-                return Moved::No;
+                return Err(Refused::Area);
             }
             if !torm.flags.contains(RoomFlags::PATROL) {
-                return Moved::No;
+                return Err(Refused::Area);
             }
             // the Block Guard rule: only here, for a guard leaving its group; other
             // monsters take the exit as a plain one
             if exit.kind == ExitType::BlockGuard {
-                return Moved::No;
+                return Err(Refused::Area);
             }
         }
     }
@@ -198,20 +336,20 @@ pub fn move_monster(
             }
         }
         ExitParams::Key(k) if k.lock != Lock::Open && mon.montype != MonsterType::Quest => {
-            return Moved::No;
+            return Err(shut(k.lock));
         }
         ExitParams::Gate(d) | ExitParams::Door(d)
             if d.lock != Lock::Open
                 && !matches!(mon.montype, MonsterType::Guard | MonsterType::Quest) =>
         {
-            return Moved::No;
+            return Err(shut(d.lock));
         }
         ExitParams::Spell
         | ExitParams::Item(_)
         | ExitParams::Toll { .. }
         | ExitParams::Hidden(_)
         | ExitParams::MapChange { .. }
-        | ExitParams::Remote(_) => return Moved::No,
+        | ExitParams::Remote(_) => return Err(Refused::Special),
         _ => {}
     }
     // the move; marked even when it lands back on its saved room and trail
@@ -219,11 +357,13 @@ pub fn move_monster(
         m.lastdir = dir.code() as i16;
         world.active_monsters.mark_dirty(monnum);
     }
-    let mut moved = Moved::No;
+    let mut moved = Err(Refused::Full);
     if take_monster_from_room(world, start, monnum).is_some() {
         if add_monster_to_room(world, to, monnum).is_some() {
-            moved = Moved::Yes;
-            announce(world, &mon.name, start, to, dir, usrnum);
+            moved = Ok(());
+            if !quiet {
+                announce(world, &mon.name, start, to, dir, usrnum);
+            }
             if let Some(m) = world.active_monsters.by_number_mut(monnum) {
                 m.room = to.room;
                 m.trail.copy_within(0..NAMTRAIL - 1, 1);
@@ -235,11 +375,16 @@ pub fn move_monster(
         }
         save_room(world, start);
     }
-    // a leader that moved on its own takes its group along
-    if moved == Moved::Yes && !follow && mon.grouprole == GroupRole::Leader {
-        take_followers(world, start, dir, usrnum, &kmon);
-    }
     moved
+}
+
+/// A shut exit's refusal: locked, or only shut.
+fn shut(lock: Lock) -> Refused {
+    if lock == Lock::Locked {
+        Refused::Locked
+    } else {
+        Refused::Closed
+    }
 }
 
 /// The departure line for the room left and the arrival line for the room entered, then

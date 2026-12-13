@@ -333,6 +333,11 @@ A clause that returns `false` stops the line, as a failed check does.
   - `m:add_spell(n, rounds, value)`: puts lasting spell `n` on the monster for `rounds` of its rounds, as a cast would (a stock confusion, 63, makes it lose actions). `value` is the spell's strength, its maximum value when nil. A spell already on it is renewed. Returns false when its five slots are full. An Action-tier call.
   - `m:resist(element)`: its resistance to the element in percent, as `m:damage` cuts it. 100 and above lets none through.
   - `m:heal(amount)`: heals the monster, never above its maximum. Returns the hit points healed. An Action-tier call.
+  - `m:walk(dir, opts)`: the monster walks through an exit, as it would on its own: the same rules, the lines in the rooms it leaves and enters, and a group leader's group after it. `dir` is a direction (`'north'`, `'ne'`, `'up'`, ...) or `'random'`, which tries every exit of the room in a random order until one works. Returns `true` and the way it went, or `false` and why not: `'no_exit'`, `'closed'`, `'locked'`, `'special'` (an exit no monster takes: a map change, a hidden, spell, item, toll or remote exit), `'refused'` (the room past it is another area's), `'full'`, `'held'`, `'slowed'`, `'down'`, `'waiting'` (for its group leader), `'stationary'` or `'gone'`. Options:
+    - `forced = true` makes it a push: held, slowed, knocked down or waiting for a leader, it goes anyway (knocked down, it stays down), and its group stays behind. What belongs to the exit and the room still holds, and a stationary monster never moves.
+    - `quiet = true` leaves out the stock lines, so the script prints its own (`sm.room.tell` reaches the room it went into).
+    - `followers = true` or `false` says whether a leader's group follows, in place of the default: they follow a walk, not a push.
+    - An Action-tier call. Monster moves don't run room hooks yet (no monster move does).
   - `m:anger(p)`: a wild monster in the player's room turns on them, as one they attacked would: it follows them, unfriendly, and attacks them in the monsters' rounds. False for an owned monster or one in another room. An Action-tier call.
   - `m:set_display_name(name)`: the name a monster is shown by, in the room line, arrivals and departures and combat lines, and matched by `attack`, `cast` and the other targeting commands: `m:set_display_name('Fang')`. `nil` gives back its kind's name. Control characters are dropped, and the name is cut to 29 characters. Returns false for an empty name. The kind's record is unchanged, and any monster can be named, owned or not. An owned monster's name isn't saved: a pack that brings a pet back names it again.
   - `m:set_bonus{ ... }` and `m:bonus()`: a monster's [stat bonus](#stat-bonuses).
@@ -371,7 +376,7 @@ A clause that returns `false` stops the line, as a failed check does.
 | reading fields, `tell`, `say_room`, `carries`, `wearing`, `monsters_here`, `mod`, `knock_down`, `stun`, `counter` | Blow |
 | `give`, `drop`, `damage`, `extra_blow`, `set_mod`, writing `sm.saved` | Action |
 | `owner`, `pets`, `level_value`, `target`, `bonus` | Blow |
-| `set_owner`, `despawn`, `sm.spawn`, `pin`, `unpin`, `attack`, `stop`, `anger`, `heal` (a monster's or a player's), `set_display_name`, `set_bonus` | Action |
+| `set_owner`, `despawn`, `sm.spawn`, `pin`, `unpin`, `attack`, `stop`, `anger`, `walk`, `heal` (a monster's or a player's), `set_display_name`, `set_bonus` | Action |
 | `sm.room.players`, `sm.room.monsters`, `sm.room.exits`, `sm.room.way_back`, `sm.room.tell` | Blow |
 | `sm.room.spawn`, `sm.room.cast`, `sm.room.move` | Action |
 

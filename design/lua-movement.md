@@ -1,6 +1,6 @@
 # Moving players and monsters from Lua
 
-Status: **proposed** (2026-12-12), and being built (2026-12-13): steps 1 and 2 of the [order of work](#order-of-work) are in. One movement API for scripts,
+Status: **proposed** (2026-12-12), and being built (2026-12-13): steps 1 to 4 of the [order of work](#order-of-work) are in. One movement API for scripts,
 shared by everything that needs it: events (patrols, escorts, a current that sweeps players
 away, a monster that chases or flees), scripted monsters, and class abilities in
 silvermere-modules (the Kensei's Striking and Dancing Mongoose Jutsu, the Sohei's Way of the
