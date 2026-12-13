@@ -306,6 +306,9 @@ pub struct World {
     pub script_stuns: BTreeMap<ActiveMonsterId, i16>,
     /// Counters queued by scripts during a monster's attack, made when it ends.
     pub script_counters: Vec<(SessionId, ActiveMonsterId, crate::lua::combat::BlowOpts)>,
+    /// How many walks scripts queued in a blow's hooks, made after it
+    /// ([`crate::lua::run_queued_walks`]).
+    pub script_walks: u32,
     /// How many script calls are running (nested hooks count each). While any is, a kill a
     /// script deals (`p:extra_blow`, `m:damage`) waits in `script_kills`.
     pub script_depth: u32,
@@ -456,6 +459,7 @@ impl World {
             monster_bonuses: BTreeMap::new(),
             script_stuns: BTreeMap::new(),
             script_counters: Vec::new(),
+            script_walks: 0,
             script_depth: 0,
             script_kills: Vec::new(),
             script_round: false,

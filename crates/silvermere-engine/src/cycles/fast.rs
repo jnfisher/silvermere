@@ -15,6 +15,8 @@ use crate::world::World;
 
 /// Runs the per-player fast update for every session in the realm, in id order.
 pub fn fast_update_characters(world: &mut World) {
+    // walks a script queued outside an attack (a `fighter` hook's, say)
+    crate::lua::run_queued_walks(world);
     for id in world.session_ids() {
         if world.is_in_game(id) {
             fast_update_character(world, id);

@@ -80,10 +80,43 @@ function Player.heal(p, amount)
   if math.type(amount) ~= 'integer' or amount < 0 then error('p:heal(whole number, 0 or more)', 2) end
   return op('player_heal', rawget(p, 'id'), amount)
 end
+-- walks asked for in a blow's hooks, made once the blow is over (sm.__run_walks)
+local queued_walks = {}
+local function done_arg(opts, usage)
+  local f = opts and opts.on_done
+  if f ~= nil and type(f) ~= 'function' then error(usage, 3) end
+  return f
+end
+local function queue_walk(walk, h, dir, opts, on_done)
+  queued_walks[#queued_walks + 1] = { walk = walk, h = h, dir = dir, opts = opts, on_done = on_done }
+  op('queue_walk')
+end
+local function run_walks()
+  local q = queued_walks
+  queued_walks = {}
+  local first
+  for _, w in ipairs(q) do
+    local fine, err = pcall(function()
+      local ok, why = w.walk(w.h, w.dir, w.opts)
+      if w.on_done then w.on_done(ok, why) end
+    end)
+    if not fine and first == nil then first = err end
+  end
+  if first ~= nil then error(first, 0) end
+end
 -- a walk through an exit, as a typed move but made at once: ok and the way, or false and why
-function Player.walk(p, dir)
-  if type(dir) ~= 'string' then error('p:walk(direction)', 2) end
-  return op('player_walk', rawget(p, 'id'), dir)
+function Player.walk(p, dir, opts)
+  local usage = 'p:walk(direction, { on_done = function(ok, why) end } or nil)'
+  if type(dir) ~= 'string' then error(usage, 2) end
+  if opts ~= nil and type(opts) ~= 'table' then error(usage, 2) end
+  local on_done = done_arg(opts, usage)
+  if op('script_tier') == 'blow' then
+    queue_walk(Player.walk, p, dir, nil, on_done)
+    return nil
+  end
+  local ok, why = op('player_walk', rawget(p, 'id'), dir)
+  if on_done then on_done(ok, why) end
+  return ok, why
 end
 function Player.add_mana(p, amount)
   if math.type(amount) ~= 'integer' or amount < 0 then error('p:add_mana(whole number, 0 or more)', 2) end
@@ -110,7 +143,16 @@ local function walk_args(dir, opts, usage)
   return dir, opts.forced and true or false, opts.quiet and true or false, followers
 end
 function Monster.walk(m, dir, opts)
-  return op('monster_walk', rawget(m, 'id'), walk_args(dir, opts, walk_usage))
+  local on_done = done_arg(opts, walk_usage)
+  local d, forced, quiet, followers = walk_args(dir, opts, walk_usage)
+  if op('script_tier') == 'blow' then
+    -- a blow's hook: queued, and its answer goes to on_done
+    queue_walk(Monster.walk, m, dir, { forced = forced, quiet = quiet, followers = followers }, on_done)
+    return nil
+  end
+  local ok, why = op('monster_walk', rawget(m, 'id'), d, forced, quiet, followers)
+  if on_done then on_done(ok, why) end
+  return ok, why
 end
 function Monster.heal(m, amount)
   if math.type(amount) ~= 'integer' or amount < 0 then error('m:heal(whole number, 0 or more)', 2) end
@@ -573,7 +615,7 @@ local function forget(id) sessions[id] = nil end
 
 return { hooks = hooks, player = player, monster = monster, forget = forget, commands = commands,
          run_command = run_command, clauses = clauses, room_hooks = room_hooks,
-         room_types = room_types }
+         room_types = room_types, run_walks = run_walks }
 "#;
 
 /// The world lent to one hook call, and the tier the hook runs at.
@@ -934,7 +976,7 @@ fn tier_needed(op: &str) -> Tier {
         | "monster_owner" | "player_pets" | "monster_target" | "monster_bonus"
         | "room_players" | "room_wild_monsters" | "room_exits" | "room_tell"
         // short effects a blow may leave
-        | "knock_down" | "stun" | "queue_counter" => Tier::Blow,
+        | "knock_down" | "stun" | "queue_counter" | "script_tier" | "queue_walk" => Tier::Blow,
         "spell_get" | "item_available" | "spell_rounds" | "monster_resist" => Tier::Blow,
         "give_item" | "drop_item" => Tier::Action,
         "monster_heal" | "monster_walk" | "player_walk" | "player_heal" | "add_mana" | "monster_add_spell" | "show_powers" => Tier::Action,
@@ -1180,6 +1222,17 @@ impl Host for EngineHost<'_> {
                     .map_err(silvermere_script::mlua::Error::runtime)?
                     .into_lua_multi(lua)
             }
+            "script_tier" => match self.tier {
+                Tier::Blow => "blow",
+                Tier::Action => "action",
+                Tier::Event => "event",
+                Tier::Load => "load",
+            }
+            .into_lua_multi(lua),
+            "queue_walk" => {
+                w.script_walks += 1;
+                ().into_lua_multi(lua)
+            }
             "player_walk" => {
                 let id = session_arg(lua, &args, op)?;
                 let dir: String = arg(lua, &args, 1, op)?;
@@ -1293,7 +1346,10 @@ impl Host for EngineHost<'_> {
                     super::combat::queue_counter(w, id, mon, opts);
                     return ().into_lua_multi(lua);
                 }
-                match super::combat::extra_blow(w, id, mon, opts) {
+                let done = super::combat::extra_blow(w, id, mon, opts);
+                // walks the blow's hooks queued are made before the script goes on
+                super::run_queued_walks(w);
+                match done {
                     Some(d) => (d.outcome, d.damage, d.killed, d.critical).into_lua_multi(lua),
                     None => ("none", 0, false, false).into_lua_multi(lua),
                 }

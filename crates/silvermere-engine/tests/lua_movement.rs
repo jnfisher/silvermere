@@ -534,3 +534,58 @@ fn a_leaders_party_follows_and_a_member_who_walks_off_leaves_it() {
     assert_eq!(w.session(c).unwrap().party.leader, Some(a));
     lua::stop();
 }
+
+// --- walks queued from a blow's hooks ------------------------------------------------------
+
+// The Sohei's throw, short: the round's first blow hurls the foe out, and on_done tells.
+const THROW: &str = "
+    local s = {}
+    sm.on('blow', function(a, d, b)
+      if s.answer then return end
+      local r = d:walk('random', { forced = true, quiet = true, on_done = function(ok, why)
+        s.said = tostring(ok) .. ' ' .. tostring(why)
+      end })
+      s.answer = tostring(r)
+    end)
+    sm.on('read', function() return { s.answer, s.said } end)
+    sm.on('fighter_walk', function(n)
+      return { tostring(sm.monster(n):walk('east', { on_done = 5 })) }
+    end)
+";
+
+#[test]
+fn a_walk_from_a_blows_hook_is_made_when_the_blow_is_over() {
+    let (mut w, y) = yard_world(THROW);
+    let a = standing(&mut w, "Ayla", y.court);
+    let k = kobold_in(&mut w, y.court, 40);
+    if let Some(m) = w.active_monsters.peek_mut(k) {
+        (m.hp, m.maxhp) = (30_000, 30_000);
+    }
+    crate::combat_flow::round(&mut w, a, k);
+    let r = lua::fire(&mut w, "read", Tier::Action, |_, lua| {
+        ().into_lua_multi(lua)
+    });
+    let Value::Table(t) = &r[0] else {
+        panic!("{r:?}")
+    };
+    let answer: String = t.get(1).unwrap();
+    let said: String = t.get(2).unwrap();
+    assert_eq!(answer, "nil", "queued: no answer in the hook");
+    // north is locked: east or up
+    assert!(said == "true east" || said == "true up", "{said}");
+    assert_ne!(where_is(&w, k), y.court, "thrown out");
+    assert_eq!(w.script_walks, 0);
+    lua::stop();
+}
+
+#[test]
+fn a_walks_on_done_must_be_a_function() {
+    let (mut w, y) = yard_world(THROW);
+    let k = kobold_in(&mut w, y.court, 40);
+    let r = lua::fire(&mut w, "fighter_walk", Tier::Action, |_, lua| {
+        i64::from(k.0).into_lua_multi(lua)
+    });
+    assert!(r.is_empty(), "the hook failed: {r:?}");
+    assert_eq!(where_is(&w, k), y.court);
+    lua::stop();
+}

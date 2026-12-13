@@ -311,6 +311,21 @@ pub fn attack_user_monster(
     mtype: Move,
     mode: Mode,
 ) -> Option<Outcome> {
+    let out = user_attacks_monster(world, id, monnum, mv, mtype, mode);
+    // walks scripts queued during the blows are made once they're over
+    crate::lua::run_queued_walks(world);
+    out
+}
+
+/// The player's attack itself (`attack_user_monster` without the scripts' queued walks).
+fn user_attacks_monster(
+    world: &mut World,
+    id: SessionId,
+    monnum: ActiveMonsterId,
+    mv: Move,
+    mtype: Move,
+    mode: Mode,
+) -> Option<Outcome> {
     let mut mv = mv;
     world.atkmove = mv;
     let mut monnum = monnum;
@@ -746,10 +761,11 @@ pub fn attack_monster_user(
         return None;
     }
     let out = monster_attacks_user(world, monnum, id);
-    // counters scripts queued during the attack are made once it's over
+    // counters scripts queued during the attack are made once it's over, then walks
     if !world.script_counters.is_empty() {
         crate::lua::combat::run_counters(world);
     }
+    crate::lua::run_queued_walks(world);
     out
 }
 

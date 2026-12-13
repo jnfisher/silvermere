@@ -1,6 +1,6 @@
 # Moving players and monsters from Lua
 
-Status: **proposed** (2026-12-12), and being built (2026-12-13): steps 1 to 4 of the [order of work](#order-of-work) are in. One movement API for scripts,
+Status: **proposed** (2026-12-12), and being built (2026-12-13): steps 1 to 5 and 7 of the [order of work](#order-of-work) are in (2026-12-13); forced player moves (6) wait for a class that needs them. `p:walk` has no `sneak` or `quiet` yet: a sneaking player's walk is a sneak, as a typed one's is. One movement API for scripts,
 shared by everything that needs it: events (patrols, escorts, a current that sweeps players
 away, a monster that chases or flees), scripted monsters, and class abilities in
 silvermere-modules (the Kensei's Striking and Dancing Mongoose Jutsu, the Sohei's Way of the
