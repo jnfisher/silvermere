@@ -1753,6 +1753,12 @@ fn monster_field(
         "map" => int(i64::from(m.map.0)),
         "room" => int(i64::from(m.room.0)),
         "pinned" => w.active_monsters.is_pinned(m.number).into_lua(lua),
+        // the hours its kind waits to come back after a kill (0: no wait), for packs that
+        // treat a boss apart
+        "regenhrs" => int(w
+            .monsters
+            .get(&m.knownnum)
+            .map_or(0, |k| i64::from(k.regenhrs))),
         // the kind's stock experience value, for packs that rank monsters
         "level_value" => int(w.monsters.get(&m.knownnum).map_or(0, |k| i64::from(k.exp))),
         // the level a player needs to charm its kind; 999 and above: never

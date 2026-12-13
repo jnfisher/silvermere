@@ -941,3 +941,25 @@ fn extra_blow_options_out_of_range_are_errors() {
     }
     lua::stop();
 }
+
+#[test]
+fn a_monsters_respawn_wait_can_be_read() {
+    let mut w = world();
+    scripted(
+        &mut w,
+        "sm.on('wait', function(p, m) return { m.regenhrs } end)",
+    );
+    let k = kang(&mut w, "Kasimir", MessageLevel::High);
+    let rat = spawn(&mut w, RAT, ARENA, 1);
+    let read = |w: &mut World| -> i64 {
+        let r = fire_with(w, "wait", Tier::Blow, k, rat);
+        let Value::Table(t) = &r[0] else {
+            panic!("{r:?}")
+        };
+        t.get(1).unwrap()
+    };
+    assert_eq!(read(&mut w), 0);
+    w.monsters.get_mut(&RAT).unwrap().regenhrs = 24;
+    assert_eq!(read(&mut w), 24);
+    lua::stop();
+}
