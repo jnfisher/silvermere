@@ -667,6 +667,125 @@ fn backstabs_strike_first() {
     assert_eq!(autocombat::get_my_attack_type(h.w(), s), Move::Attack);
 }
 
+/// Scripts for the harness's world.
+fn scripted(h: &mut Harness, source: &str) {
+    use silvermere_engine::lua::{self, ScriptSetup};
+    h.w().script_setup = Some(std::sync::Arc::new(ScriptSetup {
+        sources: vec![("order.lua".into(), source.into())],
+        memory: 16 * 1024 * 1024,
+        budgets: Default::default(),
+        lock: silvermere_script::IdLock::default(),
+    }));
+    lua::start(h.w()).expect("scripts start");
+}
+
+/// Kasimir and Shade both fighting one rat, Kasimir first in the ring, Olaf watching.
+fn two_on_a_rat(h: &mut Harness) -> (SessionId, SessionId, SessionId) {
+    let k = h.kang("Kasimir", ARENA);
+    let s = h.kang("Shade", ARENA);
+    let o = h.kang("Olaf", ARENA);
+    let rat = h.rat(ARENA, 1);
+    (h.mon_mut(rat).hp, h.mon_mut(rat).maxhp) = (10_000, 10_000);
+    h.line(k, "a rat");
+    h.line(s, "a rat");
+    assert_eq!(h.w().autocombat.queue(), [k, s]);
+    h.lines(o);
+    (k, s, o)
+}
+
+/// Where each one's first line of the round comes, in what Olaf saw.
+fn first_lines(h: &mut Harness, o: SessionId) -> (Option<usize>, Option<usize>) {
+    let ticks = to_next_round(h, o);
+    let l = ticks.last().unwrap();
+    (
+        l.iter().position(|x| x.starts_with("Kasimir")),
+        l.iter().position(|x| x.starts_with("Shade")),
+    )
+}
+
+// with no number above 0 the ring keeps its order
+#[test]
+fn a_round_order_of_zero_keeps_the_ring() {
+    let mut h = Harness::new();
+    scripted(&mut h, "sm.on('round_order', function(p) return 0 end)");
+    let (_, _, o) = two_on_a_rat(&mut h);
+    let (k, s) = first_lines(&mut h, o);
+    assert!(k.is_some() && s.is_some() && k < s, "{k:?} {s:?}");
+    silvermere_engine::lua::stop();
+}
+
+#[test]
+fn a_round_order_above_zero_puts_a_player_first() {
+    let mut h = Harness::new();
+    scripted(
+        &mut h,
+        "sm.on('round_order', function(p) if p.name == 'Shade' then return 5 end end)",
+    );
+    let (_, _, o) = two_on_a_rat(&mut h);
+    for _ in 0..3 {
+        let (k, s) = first_lines(&mut h, o);
+        assert!(k.is_some() && s.is_some() && s < k, "{k:?} {s:?}");
+    }
+    silvermere_engine::lua::stop();
+}
+
+#[test]
+fn the_highest_round_order_goes_first() {
+    let mut h = Harness::new();
+    scripted(
+        &mut h,
+        "sm.on('round_order', function(p) if p.name == 'Shade' then return 1 end return 2 end)",
+    );
+    let (_, _, o) = two_on_a_rat(&mut h);
+    let (k, s) = first_lines(&mut h, o);
+    assert!(k.is_some() && s.is_some() && k < s, "{k:?} {s:?}");
+    silvermere_engine::lua::stop();
+}
+
+/// Over `rounds` rounds of Kasimir fighting a rat that bites back: who struck first in
+/// each, "player" or "monster".
+fn who_strikes_first(order: &str, rounds: usize) -> Vec<String> {
+    let mut h = Harness::new();
+    scripted(
+        &mut h,
+        &format!(
+            "firsts = {{}}
+             sm.on('blow', function(a, d, b)
+               if not cur then cur = a.kind_name and 'monster' or 'player' end
+             end)
+             sm.on('round_tick', function()
+               if cur then firsts[#firsts + 1] = cur end
+               cur = nil
+             end)
+             sm.on('round_order', function(p) return {order} end)"
+        ),
+    );
+    let k = h.kang("Kasimir", ARENA);
+    (h.plr(k).hp, h.plr(k).maxhp) = (10_000, 10_000);
+    let rat = h.rat(ARENA, 1);
+    (h.mon_mut(rat).hp, h.mon_mut(rat).maxhp) = (10_000, 10_000);
+    h.line(k, "a rat");
+    for _ in 0..rounds {
+        to_next_round(&mut h, k);
+    }
+    let firsts: Vec<String> = silvermere_engine::lua::host()
+        .unwrap()
+        .global("firsts")
+        .unwrap();
+    silvermere_engine::lua::stop();
+    firsts
+}
+
+// the monsters strike first in about 40% of rounds; a player put first, in none
+#[test]
+fn a_player_put_first_strikes_before_the_monsters() {
+    let stock = who_strikes_first("0", 30);
+    assert!(stock.iter().any(|f| f == "monster"), "{stock:?}");
+    let first = who_strikes_first("1", 30);
+    assert!(first.len() >= 25, "{first:?}");
+    assert!(first.iter().all(|f| f == "player"), "{first:?}");
+}
+
 // The players go first in 60% of rounds (a roll of 0..=100 below 60).
 #[test]
 fn players_first_sixty_forty() {

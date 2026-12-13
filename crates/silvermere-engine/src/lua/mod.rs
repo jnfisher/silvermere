@@ -593,6 +593,23 @@ pub fn learns_power(
     .any(|v| matches!(v, Value::Boolean(false)))
 }
 
+/// Where the player on `id` comes in the next combat round: the highest number any
+/// `round_order(player)` hook answers. Above 0 puts them first, before the monsters and
+/// the other players; 0 (no hook, or no number) leaves the stock order.
+pub fn round_order(world: &mut World, id: crate::SessionId) -> i64 {
+    fire(world, "round_order", Tier::Action, |h, lua| {
+        h.player(id)?.into_lua_multi(lua)
+    })
+    .into_iter()
+    .filter_map(|v| match v {
+        Value::Integer(n) => Some(n),
+        Value::Number(n) => Some(n as i64),
+        _ => None,
+    })
+    .max()
+    .unwrap_or(0)
+}
+
 /// The player's worn or wielded items changed: `equip_changed` hooks, with the player.
 pub fn on_equip_changed(world: &mut World, id: crate::SessionId) {
     fire(world, "equip_changed", Tier::Event, |h, lua| {

@@ -51,7 +51,7 @@ also stops the server's start, naming the file.
   | Tier | Budget | Used by |
   |---|---|---|
   | Blow | 10,000 | `fighter`, `blow`, `monster_choice` |
-  | Action | 100,000 | commands, `can_use`, `learns_power`, `monster_may_attack`, `counter`, `cast`, `swing` |
+  | Action | 100,000 | commands, `can_use`, `learns_power`, `round_order`, `monster_may_attack`, `counter`, `cast`, `swing` |
   | Event | 1,000,000 | `round_tick`, `login`, `logout`, `equip_changed`, `monster_loot`, `pet_left_behind`, `pet_died`, `owner_died`, `level_changed`, `rested`, `lua` clauses |
   | Load | 10,000,000 | loading a file |
 
@@ -205,6 +205,7 @@ silvermere scripts remove armsman
 | `cast` | player, target or nil, spell number, `c` | change `c` in place (below); `false` cancels the cast |
 | `cast_done` | player, target or nil, spell number, `r` | — (after the cast went off, below; Action tier) |
 | `swing` | player, monster, blow number (1, 2, ...) | `false` ends the auto-combat round before this blow, with its energy spent |
+| `round_order` | player in auto-combat, before each combat round | a number: above 0 makes the player's round before the monsters' round and every other player's, highest first (ties in the ring's order), after backstabs. 0, nil or no hook leaves the stock order: a 60% roll puts the players before the monsters, in the order they joined the fight. The highest number any hook answers counts |
 | `monster_loot` | monster, killer or nil, pet or nil | — (drop more with `m:drop(item)` or `sm.loot.drop`). A pet's kill names its owner as the killer, and the pet third |
 | `pet_died` | owned monster, killer (a monster, a player) or nil | — |
 | `pet_attacked` | owned monster, attacking monster | — (Action tier: may set the pet on it) |
