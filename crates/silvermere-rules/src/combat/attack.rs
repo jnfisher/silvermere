@@ -134,6 +134,63 @@ pub fn dodge_chance(dodge: i32, av: i32, backstab: bool) -> i32 {
 /// dodge, critical, damage, dodge. The game's random move and random percentage have no
 /// effect and are not rolled.
 pub fn resolve(atk: &mut Fighter, def: &Fighter, mv: Move, rng: &mut impl Rng) -> AttackResult {
+    resolve_with(atk, def, mv, &mut Stock(rng))
+}
+
+/// A blow's rolls as they're made, for something that may change each after it's drawn
+/// (the engine's roll hooks). Every method's default changes nothing, and the numbers are
+/// drawn from the source ([`Rng`]) as the stock game draws them whatever a method does: it
+/// sees a roll after the draw, never in its place.
+pub trait Rolls: Rng {
+    /// The hit roll (`1..100`) against the chance it had to be under: `chance` may change,
+    /// or `hit` may say whether it hits whatever the roll.
+    fn hit(&mut self, roll: i32, chance: &mut i32, hit: &mut Option<bool>) {
+        let _ = (roll, chance, hit);
+    }
+
+    /// Whether a blow that hit is a critical, at a `chance` in percent.
+    fn crit(&mut self, chance: i32, critical: &mut bool) {
+        let _ = (chance, critical);
+    }
+
+    /// The damage rolled in `min..=max` (a critical's range when `critical`), before the
+    /// defender's damage resistance.
+    fn damage(&mut self, damage: &mut i32, min: i32, max: i32, critical: bool) {
+        let _ = (damage, min, max, critical);
+    }
+
+    /// Whether the defender dodged, at a `chance` in percent (0 for one who can't).
+    fn dodge(&mut self, chance: i32, dodged: &mut bool) {
+        let _ = (chance, dodged);
+    }
+}
+
+/// The stock rolls: a source and nothing that changes them ([`resolve`]).
+pub struct Stock<'a, R: Rng>(pub &'a mut R);
+
+impl<R: Rng> Rng for Stock<'_, R> {
+    fn range(&mut self, lo: i32, hi: i32) -> i32 {
+        self.0.range(lo, hi)
+    }
+
+    fn long(&mut self, lo: i64, hi: i64) -> i64 {
+        self.0.long(lo, hi)
+    }
+
+    fn pct(&mut self) -> u8 {
+        self.0.pct()
+    }
+}
+
+impl<R: Rng> Rolls for Stock<'_, R> {}
+
+/// [`resolve`] with each roll offered to `rng` ([`Rolls`]) after it's drawn.
+pub fn resolve_with(
+    atk: &mut Fighter,
+    def: &Fighter,
+    mv: Move,
+    rng: &mut impl Rolls,
+) -> AttackResult {
     let mods = move_mods(mv);
     let backstab = mv == Move::Backstab;
     // the kind of blow; the moves that never critical zero the chance.
@@ -163,7 +220,7 @@ pub fn resolve(atk: &mut Fighter, def: &Fighter, mv: Move, rng: &mut impl Rng) -
     // many percent, caught off guard: then the blow is all but certain (99%).
     // a script's sure blow: its own chance, in place of the game's and the dodge
     let flat = atk.flat_hit > 0;
-    let hitchance = if flat {
+    let mut hitchance = if flat {
         atk.flat_hit.min(100)
     } else if def.dodge < 0 && i32::from(rng.pct()) > def.dodge + 100 {
         99
@@ -179,17 +236,19 @@ pub fn resolve(atk: &mut Fighter, def: &Fighter, mv: Move, rng: &mut impl Rng) -
         atk.crit = (atk.crit - 40) / 3 + 40;
     }
 
-    // the roll decides whether the blow lands at all.
-    if roll >= hitchance {
+    // the roll decides whether the blow lands at all (or a script's say)
+    let mut forced = None;
+    rng.hit(roll, &mut hitchance, &mut forced);
+    if !forced.unwrap_or(roll < hitchance) {
         return result(Outcome::Miss, 0, 0);
     }
 
     // a critical hit makes the damage range run from twice the old maximum to
     // four times the old maximum (bash and smash are checked again here, though their
     // critical chance was already set to 0 above).
-    let mut critical = false;
-    if i32::from(rng.pct()) < atk.crit && !mv.is_bash_or_smash() {
-        critical = true;
+    let mut critical = i32::from(rng.pct()) < atk.crit && !mv.is_bash_or_smash();
+    rng.crit(atk.crit, &mut critical);
+    if critical {
         atk.mindmg = atk.maxdmg * 2;
         atk.maxdmg *= 4;
     }
@@ -210,6 +269,7 @@ pub fn resolve(atk: &mut Fighter, def: &Fighter, mv: Move, rng: &mut impl Rng) -
             damage = damage.max(again);
         }
     }
+    rng.damage(&mut damage, atk.mindmg, atk.maxdmg, critical);
     damage -= def.dr / 10;
 
     // the defender's chance to dodge.
@@ -223,7 +283,9 @@ pub fn resolve(atk: &mut Fighter, def: &Fighter, mv: Move, rng: &mut impl Rng) -
     }
 
     // a dodged blow does no damage at all.
-    if !flat && def.dodge > 0 && i32::from(rng.pct()) < dodgechance {
+    let mut dodged = !flat && def.dodge > 0 && i32::from(rng.pct()) < dodgechance;
+    rng.dodge(if def.dodge > 0 { dodgechance } else { 0 }, &mut dodged);
+    if dodged {
         return result(Outcome::Dodged, 0, 0);
     }
     // a blow the armour absorbs completely does no damage; a real hit copies

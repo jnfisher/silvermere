@@ -70,6 +70,7 @@ mod lua_kai;
 mod lua_loot;
 mod lua_movement;
 mod lua_pets;
+mod lua_rolls;
 mod lua_rooms;
 mod lua_saved;
 mod m2_fight;

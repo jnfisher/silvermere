@@ -8,8 +8,9 @@
 //! struck, or `None` when nothing was fought or the round was cut short.
 
 use crate::lua::combat::Side as LuaSide;
+use crate::lua::combat::resolve;
 use silvermere_rules::Rng;
-use silvermere_rules::combat::{self, AlignGroup, Fighter, MAX_BLOWS, Move, Outcome, resolve};
+use silvermere_rules::combat::{self, AlignGroup, Fighter, MAX_BLOWS, Move, Outcome};
 use silvermere_text::{Msg, ansi};
 use silvermere_types::enums::{Ability, Alignment, MonsterAttackType, MonsterType, RoomType};
 use silvermere_types::flags::{
@@ -558,7 +559,9 @@ fn user_attacks_monster(
             break;
         }
         let mon = monster(world, monnum).cloned()?;
-        let res = resolve(&mut atk, &def, mv, &mut world.rng);
+        // (a blow the player's energy can't pay for is rolled, then not made)
+        let pays = player(world, id).is_some_and(|p| (atk.energy as u16) <= p.energy);
+        let res = resolve(world, sides, mv, &mut atk, &def, false, pays);
         // a backstab is only the first blow
         if mv == Move::Backstab {
             mv = Move::Attack;
@@ -969,7 +972,11 @@ fn monster_attacks_user(
                 down_penalty(&mut atk, penalty);
             }
         }
-        let res = resolve(&mut atk, &def, Move::Attack, &mut world.rng);
+        let pays = world
+            .active_monsters
+            .peek(monnum)
+            .is_some_and(|m| u32::from(atk.energy as u16) <= u32::from(m.energy));
+        let res = resolve(world, sides, Move::Attack, &mut atk, &def, false, pays);
         // not enough energy left: no blow, a miss
         if u32::from(res.energy) > u32::from(world.active_monsters.peek(monnum)?.energy) {
             last = Some(Outcome::Miss);
@@ -1384,7 +1391,8 @@ pub fn attack_user_user(
     while !stop && !killed && rounds < MAX_BLOWS {
         hurt = 0;
         rounds += 1;
-        let res = resolve(&mut atk, &def, mv, &mut world.rng);
+        let sides = (LuaSide::Player(id), LuaSide::Player(target));
+        let res = resolve(world, sides, mv, &mut atk, &def, false, true);
         last = Some(res.outcome);
         // knocked-down fighters count down
         for who in [target, id] {
@@ -1698,7 +1706,9 @@ pub fn attack_monster_monster(
     world.atkmove = Move::Attack;
     let (mut a, _) = monster_side(world, &atkm, 0, Move::Attack, monster_group(&kmon))?;
     let (d, _) = monster_side(world, &tgt, 0, Move::Attack, AlignGroup::Neutral)?;
-    let res = resolve(&mut a, &d, Move::Attack, &mut world.rng);
+    let sides = (LuaSide::Monster(attacker), LuaSide::Monster(target));
+    let pays = u32::from(a.energy as u16) <= u32::from(atkm.energy);
+    let res = resolve(world, sides, Move::Attack, &mut a, &d, false, pays);
     if u32::from(res.energy) > u32::from(atkm.energy) {
         return None;
     }
@@ -1870,7 +1880,11 @@ pub fn monster_round_on_monster(
         if mon.flags.contains(ActiveMonsterFlags::DOWN) {
             down_penalty(&mut a, penalty);
         }
-        let res = resolve(&mut a, &d, Move::Attack, &mut world.rng);
+        let pays = world
+            .active_monsters
+            .peek(attacker)
+            .is_some_and(|m| u32::from(a.energy as u16) <= u32::from(m.energy));
+        let res = resolve(world, sides, Move::Attack, &mut a, &d, false, pays);
         if u32::from(res.energy) > u32::from(world.active_monsters.peek(attacker)?.energy) {
             last = Some(Outcome::Miss);
             break;

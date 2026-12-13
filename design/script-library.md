@@ -1,7 +1,8 @@
 # commons: a Lua library pack, roll hooks and a script RNG
 
-Status: **agreed** (2026-12-13), with Jeff's answers in [Decisions](#decisions); being built: step 2
-(the `silvermere_rng_guard` crate and `sm.rng_guard`) is in. The library pack is
+Status: **agreed** (2026-12-13), with Jeff's answers in [Decisions](#decisions); being built: steps 2
+(the `silvermere_rng_guard` crate, `sm.rng_guard` and the RNG_guard pack) and 3 (roll hooks)
+are in. The library pack is
 **commons** (in silvermere-modules, folder `commons`). The script RNG is the crate
 `silvermere_rng_guard`, switched on by the **RNG_guard** mod pack.
 
@@ -90,8 +91,14 @@ impl Rolls for Stock {}
 - The engine passes its own `Rolls`, which fires `hit_roll`, `crit_roll`, `damage_roll` and
   `dodge_roll` at the Blow tier, only when a script hooked that roll (`has_hooks`).
 - **Each hook runs after the stock draw.** The hook may change the result, but the stock
-  number has already been drawn. A blow with hooks draws the server stream exactly as a blow
-  without them; only the script's own `math.random` calls are extra.
+  number has already been drawn. Hooks that change nothing leave the blow's draws exactly
+  the stock game's. A hook that changes a result changes what follows in the blow as the
+  game would have it (a miss made a hit goes on to roll the crit, damage and dodge, which a
+  miss wouldn't draw), and the script's own `math.random` calls are extra: with RNG_guard
+  on, those come from the scripts' stream.
+- **A blow that isn't made** (a round ends on one the attacker's energy can't pay for, rolled
+  and then dropped) is offered to nobody.
+- **Extra blows too:** `r.extra` is `true` for a script's extra blow.
 
 Each hook gets the attacker and defender handles and a table:
 

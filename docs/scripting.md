@@ -53,7 +53,7 @@ also stops the server's start, naming the file.
 
   | Tier | Budget | Used by |
   |---|---|---|
-  | Blow | 10,000 | `fighter`, `blow`, `monster_choice` |
+  | Blow | 10,000 | `fighter`, `blow`, `hit_roll`, `crit_roll`, `damage_roll`, `dodge_roll`, `monster_choice` |
   | Action | 100,000 | commands, `can_use`, `learns_power`, `round_order`, `monster_may_attack`, `counter`, `cast`, `swing` |
   | Event | 1,000,000 | `round_tick`, `login`, `logout`, `equip_changed`, `monster_loot`, `pet_left_behind`, `pet_died`, `owner_died`, `level_changed`, `rested`, `lua` clauses |
   | Load | 10,000,000 | loading a file |
@@ -202,6 +202,10 @@ silvermere scripts remove armsman
 | `can_use` | player, item number, `"wear"` or `"wield"` | `false` refuses with the stock line; a string refuses with that line |
 | `fighter` | attacker, defender, `a`, `d`, move | change `a` and `d` in place (below) |
 | `blow` | attacker, defender, `b`, move | set `b.damage` to change a hit's damage. A hit brought to 0 becomes one the armour stopped |
+| `hit_roll` | attacker, defender, `r` | change `r` in place: the hit roll ([roll hooks](#roll-hooks)) |
+| `crit_roll` | attacker, defender, `r` | change `r` in place: whether a hit is a critical |
+| `damage_roll` | attacker, defender, `r` | change `r` in place: the damage rolled |
+| `dodge_roll` | attacker, defender, `r` | change `r` in place: whether the defender dodged |
 | `struck` | player, monster, `b`, move | — (a blow of the player's round landed, was told and left the monster alive; Action tier, so `m:damage` may follow it with a line of its own) |
 | `monster_choice` | monster, player | a number added to the odds of the monster attacking that player. Players with a positive number are rolled first (highest first), so a taunt isn't lost to another player's earlier roll; the rest keep the shuffled order |
 | `counter` | player, monster, outcome, damage, killed | — (a counter queued with `p:counter{}` was made) |
@@ -226,6 +230,25 @@ silvermere scripts remove armsman
 - **`fighter`'s `a` and `d`** hold the numbers the blow is rolled from: `av`, `dv`, `defalign`, `dr`, `energy`, `mindmg`, `maxdmg`, `dodge`, `crit`, `defmod`, `hit_pct` (added to the hit chance, which stays within 10–99), `crit_rolls` (how many times a critical hit's damage is rolled, the best kept: lucky crits; 1 as the game rolls, at most 5) and `fast_bonus`.
 - **`struck`'s `b`** has the hit's `damage` and `critical`. Damage that kills the monster ends the round as the blow's own kill would.
 - **`blow`'s `b`** has `outcome` (`"hit"`, `"miss"`, `"dodged"`, `"nodamage"`), `damage` and `critical`.
+
+### Roll hooks
+
+`hit_roll`, `crit_roll`, `damage_roll` and `dodge_roll` see a blow's rolls one at a time, as the game makes them, and may change each before it takes effect. They fire for every blow: a player's, a monster's (on a player or a monster), a player's on a player, and a script's extra blow.
+
+- **The numbers are the game's.** Each hook runs after its roll is drawn, never in its place, so hooks that change nothing leave a fight roll for roll as the stock game's. A hook that changes a result changes what follows in that blow as the game would have it: a miss made a hit goes on to the crit, damage and dodge rolls, and those draw numbers a miss wouldn't have.
+- **`r`** has `move` (the blow's kind in lower case) and `extra` (`true` for a script's extra blow, so a hook can leave those alone), and:
+
+  | Hook | Reads | May set |
+  |---|---|---|
+  | `hit_roll` | `roll` (1–99), `chance` (it hits under it) | `chance` (0–100), or `hit = true / false` whatever the roll |
+  | `crit_roll` | `chance` (percent), `critical` | `critical`. A critical's damage runs from twice to four times the weapon's most |
+  | `damage_roll` | `damage` (in `min`–`max`, the critical's range for one), `min`, `max`, `critical` | `damage` (0–100,000), before the defender's damage resistance comes off |
+  | `dodge_roll` | `chance` (0 for a defender who can't dodge), `dodged` | `dodged` |
+
+- **A missed blow** is offered only its `hit_roll`, and a blow that hits the `crit_roll`, `damage_roll` and `dodge_roll` in that order.
+- **A blow that isn't made** is offered to nobody: a round ends on a blow the attacker's energy can't pay for, which is rolled as the game rolls it and then dropped.
+- **A hook drawing numbers** (`math.random`, to roll again) takes them from the game's stream, unless the RNG_guard pack is on ([how scripts run](#how-scripts-run)).
+- Blow tier: they may read and change the roll, nothing more.
 
 ### Changing a round: `cast` and `swing`
 
