@@ -1,0 +1,78 @@
+{
+ "scenario": "plus-plusmenu-a-sysop",
+ "description": "a sysop's unadvertised A on the Plus main menu: the exact reply, its colour, and what follows",
+ "character": {
+  "user": "sysop",
+  "name": "Posys Sysop",
+  "race": null,
+  "class": null,
+  "level": null,
+  "start": null
+ },
+ "behaviours": [
+  "`A` on the sysop Plus menu answers exactly `Not implemented yet.`",
+  "the line is plain text with no SGR (the preceding menu uses colour; the reply does not)",
+  "no menu repaint and no `[MUDENT]:` prompt follow; the screen sits silent",
+  "`X` afterwards returns to `[MAJORMUD]:`, so `A` left the session in the Plus main-menu state"
+ ],
+ "notes": [
+  "MBBS v10 R34 board, MajorMUD 1.11p-WG3NT, MajorMUD Plus 1.0e-WG3NT (Feb 17 2005 11:12:51)",
+  "board options in force: DESCCHRG 0, DESCCOPP 500, BUYLIFE 0, COPPLIFE 0, DESCLEN 10, NEEDAPPR YES",
+  "board WCCMMPLS.MSG sha256 0c78a396 (edited for the run); the stock package copy is 7b722b64; WCCMMPLS.MCV sha256 1e2e629b",
+  "the BBS login and TOP menu are stripped; the capture starts at the MajorMUD banner",
+  "source recording: MBBS v10 R34 board, c2.raw",
+  "a non-sysop A is already recorded in plus-menu and was not re-recorded"
+ ],
+ "captured": "2026-12-09",
+ "steps": [
+  {
+   "op": "connect",
+   "until": "\\[MAJORMUD\\]:",
+   "note": "the MUD banner and menu; the BBS login and TOP menu are stripped",
+   "result": {
+    "offset": 0,
+    "waited": 0.0,
+    "matched": true
+   }
+  },
+  {
+   "send": "*\r",
+   "result": {
+    "offset": 700,
+    "sent": "*\r"
+   }
+  },
+  {
+   "send": "A\r",
+   "result": {
+    "offset": 1198,
+    "sent": "A\r"
+   }
+  },
+  {
+   "send": "X\r",
+   "result": {
+    "offset": 1223,
+    "sent": "X\r"
+   }
+  },
+  {
+   "send": "X\r",
+   "result": {
+    "offset": 1916,
+    "sent": "X\r"
+   }
+  },
+  {
+   "send": "X\r",
+   "result": {
+    "offset": 2056,
+    "sent": "X\r"
+   }
+  }
+ ],
+ "port": null,
+ "naws": null,
+ "mask": [],
+ "dll_sha256": "not-applicable-mbbs-v10"
+}

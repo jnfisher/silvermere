@@ -362,6 +362,17 @@ pub fn delete_player(world: &mut World, id: SessionId) {
     let account = s.account.as_ref().map(|a| a.id);
     s.character = None;
     s.created = false;
+    // The registry is keyed by first name, so it does not follow the account the way the
+    // description does: the next character on this channel starts with no cache until its
+    // own name is loaded (`RegistryLoad`). Leaving the old row here would show it, and
+    // save it, under the new name.
+    s.registry = None;
+    s.registry_loaded = false;
+    s.registry_edit_pending = false;
+    s.invalidate_registry_load();
+    s.registry_draft = None;
+    s.registry_field = None;
+    s.registry_empty_reported = false;
     // `clear_player` zeroes the whole record, `dragging` with it: whoever is made next on
     // this channel starts from 0, not from this session's value
     s.party = crate::party::Party::default();

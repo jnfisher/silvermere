@@ -1,0 +1,258 @@
+{
+ "scenario": "plus-registry",
+ "port": null,
+ "naws": null,
+ "description": "the registry menu, editor and card: all ten labels, all ten lines, Age 42, save, and the card by first name",
+ "character": {
+  "user": "Test",
+  "name": "Test Probe",
+  "race": "Human",
+  "class": "Warrior",
+  "level": 1,
+  "start": null
+ },
+ "behaviours": [
+  "the registry menu and editor's ten verbatim labels plus `Age:`",
+  "the card's layout, colours and values",
+  "the card prints by first name"
+ ],
+ "mask": [],
+ "notes": [
+  "MBBS v10 R34 board, MajorMUD 1.11p-WG3NT, MajorMUD Plus 1.0e-WG3NT",
+  "source recording: MBBS v10 R34 board, test-plus-registry.raw",
+  "board WCCMMPLS.MSG sha256 e4014146; the stock package copy is 7b722b64",
+  "the BBS login and TOP menu are stripped; the capture starts at the MajorMUD banner",
+  "the board had DESCCHRG 0, DESCCOPP 0, BUYLIFE 0, COPPLIFE 0, DESCLEN 10, NEEDAPPR NO"
+ ],
+ "steps": [
+  {
+   "op": "connect",
+   "until": "\\[MAJORMUD\\]:",
+   "note": "the MUD banner and menu; the BBS login and TOP menu are stripped",
+   "result": {
+    "offset": 0,
+    "waited": 0.0,
+    "matched": true
+   }
+  },
+  {
+   "send": "*",
+   "result": {
+    "offset": 607,
+    "sent": "*"
+   }
+  },
+  {
+   "send": "R",
+   "result": {
+    "offset": 1050,
+    "sent": "R"
+   }
+  },
+  {
+   "send": "E",
+   "result": {
+    "offset": 1471,
+    "sent": "E"
+   }
+  },
+  {
+   "send": "1",
+   "result": {
+    "offset": 2174,
+    "sent": "1"
+   }
+  },
+  {
+   "send": "The Village of Newhaven",
+   "result": {
+    "offset": 2195,
+    "sent": "The Village of Newhaven"
+   }
+  },
+  {
+   "send": "2",
+   "result": {
+    "offset": 2906,
+    "sent": "2"
+   }
+  },
+  {
+   "send": "Aldric and Brynja",
+   "result": {
+    "offset": 2927,
+    "sent": "Aldric and Brynja"
+   }
+  },
+  {
+   "send": "3",
+   "result": {
+    "offset": 3655,
+    "sent": "3"
+   }
+  },
+  {
+   "send": "The Dark Wizard",
+   "result": {
+    "offset": 3676,
+    "sent": "The Dark Wizard"
+   }
+  },
+  {
+   "send": "4",
+   "result": {
+    "offset": 4397,
+    "sent": "4"
+   }
+  },
+  {
+   "send": "The Broken Skull Tavern",
+   "result": {
+    "offset": 4418,
+    "sent": "The Broken Skull Tavern"
+   }
+  },
+  {
+   "send": "5",
+   "result": {
+    "offset": 5173,
+    "sent": "5"
+   }
+  },
+  {
+   "send": "A fine iron longsword",
+   "result": {
+    "offset": 5194,
+    "sent": "A fine iron longsword"
+   }
+  },
+  {
+   "send": "6",
+   "result": {
+    "offset": 5973,
+    "sent": "6"
+   }
+  },
+  {
+   "send": "Cheerful but wary",
+   "result": {
+    "offset": 5994,
+    "sent": "Cheerful but wary"
+   }
+  },
+  {
+   "send": "7",
+   "result": {
+    "offset": 6791,
+    "sent": "7"
+   }
+  },
+  {
+   "send": "Kobolds and bad ale",
+   "result": {
+    "offset": 6812,
+    "sent": "Kobolds and bad ale"
+   }
+  },
+  {
+   "send": "8",
+   "result": {
+    "offset": 7613,
+    "sent": "8"
+   }
+  },
+  {
+   "send": "Seeking fortune and glory in the realm",
+   "result": {
+    "offset": 7634,
+    "sent": "Seeking fortune and glory in the realm"
+   }
+  },
+  {
+   "send": "9",
+   "result": {
+    "offset": 8500,
+    "sent": "9"
+   }
+  },
+  {
+   "send": "A secret",
+   "result": {
+    "offset": 8521,
+    "sent": "A secret"
+   }
+  },
+  {
+   "send": "10",
+   "result": {
+    "offset": 9365,
+    "sent": "10"
+   }
+  },
+  {
+   "send": "Tell them I died bravely",
+   "result": {
+    "offset": 9387,
+    "sent": "Tell them I died bravely"
+   }
+  },
+  {
+   "send": "11",
+   "result": {
+    "offset": 10271,
+    "sent": "11"
+   }
+  },
+  {
+   "send": "42",
+   "result": {
+    "offset": 10409,
+    "sent": "42"
+   }
+  },
+  {
+   "send": "X",
+   "result": {
+    "offset": 11257,
+    "sent": "X"
+   }
+  },
+  {
+   "send": "L",
+   "result": {
+    "offset": 11658,
+    "sent": "L"
+   }
+  },
+  {
+   "send": "Test",
+   "result": {
+    "offset": 11698,
+    "sent": "Test"
+   }
+  },
+  {
+   "send": "X",
+   "result": {
+    "offset": 12686,
+    "sent": "X"
+   }
+  },
+  {
+   "send": "X",
+   "result": {
+    "offset": 13094,
+    "sent": "X"
+   }
+  },
+  {
+   "send": "X",
+   "result": {
+    "offset": 13524,
+    "sent": "X"
+   }
+  }
+ ],
+ "captured": "2026-12-06",
+ "dll_sha256": "not-applicable-mbbs-v10"
+}

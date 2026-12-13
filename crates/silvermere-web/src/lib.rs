@@ -91,7 +91,12 @@ pub fn router(state: WebState) -> Router {
         .route("/settings", get(settings_page).post(settings_save))
         .route("/settings/apply", axum::routing::post(settings_apply))
         .route("/console", get(console_page))
-        .route("/console/api/{*path}", axum::routing::any(console_api))
+        // a mod pack is uploaded through here (`/v1/mods/preview`, `/v1/mods/apply`)
+        .route(
+            "/console/api/{*path}",
+            axum::routing::any(console_api)
+                .layer(axum::extract::DefaultBodyLimit::max(256 * 1024 * 1024)),
+        )
         .route("/console/line", axum::routing::post(console_line))
         .route("/console/password", axum::routing::post(console_password))
         .route("/assets/console.js", get(console_script))

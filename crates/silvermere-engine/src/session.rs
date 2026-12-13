@@ -87,6 +87,7 @@ pub fn on_line(world: &mut World, id: SessionId, line: &str, today: i64) -> Outc
             state::newchar::on_line(world, input)
         }
         SessionState::SysopMenu(_) => state::sysop_menu::on_line(world, input),
+        SessionState::Plus(_) => state::plus::on_line(world, input),
         SessionState::Playing => state::play::on_line(world, input),
         SessionState::Listing | SessionState::UserReport | SessionState::Disband => {
             state::listing::on_line(world, input)
@@ -113,6 +114,9 @@ pub fn read_injected(world: &mut World, today: i64) -> Vec<(SessionId, Outcome)>
 /// its keys while it is open (T-063).
 pub fn on_key(world: &mut World, id: SessionId, byte: u8) -> Outcome {
     form::unlock_keyboards(world, Some(id));
+    if world.session(id).is_some_and(|s| s.desc_editor.is_some()) {
+        return state::plus::editor::on_key(world, id, byte);
+    }
     let form = world.session(id).is_some_and(|s| {
         s.state == SessionState::NewChar(NewCharStep::Stats)
             && s.editor.as_ref().is_some_and(|e| e.form.is_some())

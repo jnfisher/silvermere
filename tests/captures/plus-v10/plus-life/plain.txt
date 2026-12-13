@@ -1,0 +1,94 @@
+
+ M A J O R  M U D v1.11p-WG3NT (Dec 30 2005 14:20:26)
+{Realm Of Legends}
+*ANSI RECOMMENDED*
+
+[E] . Enter the Realm
+[H] . Help
+[A] . About the Game
+[C] . Game Counts
+[T] . Topten Adventurers
+[G] . Topten Gangs
+[W] . Who's in the Realm
+[R] . Release Notes
+[I] . Information
+[X] . Exit Game
+
+[*] . MajorMUD Plus Extensions
+
+>>> '*'
+[MAJORMUD]: *
+
+ M A J O R  M U D  P l u s v1.0e-WG3NT (Feb 17 2005 11:12:51)
+   {Realm Of Legends}
+*Entertainment Edition*
+
+[D] . Character Descriptions
+[R] . Character Registries
+[I] . Information
+[X] . MajorMUD Main Menu
+
+[L] . Purchase an additional Life
+
+
+>>> 'L'
+[MUDENT]: L
+This will cost you 0 credits, 0 copper, and 0 days from your membership.
+
+>>> 'N'
+Are you sure that you wish to continue? N
+
+ M A J O R  M U D  P l u s v1.0e-WG3NT (Feb 17 2005 11:12:51)
+   {Realm Of Legends}
+*Entertainment Edition*
+
+[D] . Character Descriptions
+[R] . Character Registries
+[I] . Information
+[X] . MajorMUD Main Menu
+
+[L] . Purchase an additional Life
+
+
+>>> 'L'
+[MUDENT]: L
+This will cost you 0 credits, 0 copper, and 0 days from your membership.
+
+>>> 'Y'
+Are you sure that you wish to continue? Y
+
+You may not purchase any more lives.
+
+>>> 'X'
+[MUDENT]: X
+
+ M A J O R  M U D v1.11p-WG3NT (Dec 30 2005 14:20:26)
+{Realm Of Legends}
+*ANSI RECOMMENDED*
+
+[E] . Enter the Realm
+[H] . Help
+[A] . About the Game
+[C] . Game Counts
+[T] . Topten Adventurers
+[G] . Topten Gangs
+[W] . Who's in the Realm
+[R] . Release Notes
+[I] . Information
+[X] . Exit Game
+
+[*] . MajorMUD Plus Extensions
+
+>>> 'X'
+[MAJORMUD]: X
+ 
+
+Main System Menu (TOP)
+Make your selection (T,I,F,E,L,A,P,D,R,Q,N,M,? for help, or X to exit): X
+
+You are about to terminate this connection!
+
+Are you sure (Y/N)? X
+
+Main System Menu (TOP)
+Make your selection (T,I,F,E,L,A,P,D,R,Q,N,M,? for help, or X to exit): 

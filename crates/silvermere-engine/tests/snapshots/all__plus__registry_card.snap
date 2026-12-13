@@ -1,0 +1,5 @@
+---
+source: crates/silvermere-engine/tests/plus.rs
+expression: "common::redact(&escape(out.as_bytes()))"
+---
+\x1b[0m\x1b[2J\r\n\r\n        \x1b[32mName: \x1b[36mNester TheDupe\r\n        \x1b[32mRace: \x1b[36mHuman                        \x1b[32mTitle: \x1b[36mthe Bold\r\n         \x1b[32mSex: \x1b[36mMale                           \x1b[32mAge: \x1b[36m17\r\n\r\n \x1b[32mHair Colour: \x1b[36mbrown                   \x1b[32mReputation: \x1b[36mNeutral\r\n \x1b[32mHair Length: \x1b[36mshort                         \x1b[32mGang: \x1b[36mNone\r\n  \x1b[32mEye Colour: \x1b[36mhazel          \r\n\r\n\x1b[0m  \x1b[32mBirthplace: \x1b[0;36;40mThe Hollow\r\n\x1b[0m\r\nLookup which user?

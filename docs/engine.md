@@ -182,9 +182,11 @@ Later engine cards fill bodies; none edits `lib.rs`, `state.rs` or `commands/mod
 
 `bin`'s login gate (`bin/silvermere/src/gate.rs`) opens every connection in the engine
 at once but sends its lines to `silvermere-auth`'s dialogue until the user is logged in;
-then it reads the account's character and sends `EngineInput::LoggedIn`; a record the
-engine queued for the account and the store may not have written yet wins over that read
-(`World::queued_characters`, T-075). From there:
+then it reads the account's character, kept profile and kept evil points and sends
+`EngineInput::LoggedIn`; a record the engine queued for the account and the store may not
+have written yet wins over that read (`World::queued_characters`, T-075), and a kept
+record already in the world wins over the gate's (`docs/engine/player-record.md`). From
+there:
 
 | State | Input | What happens |
 |---|---|---|

@@ -75,6 +75,24 @@ pub fn handle_commands(world: &mut World, id: SessionId, line: &CommandLine) -> 
     if line.argc() == 0 {
         return Handled::NotCommand;
     }
+    // The add-on's card, as an in-realm word rather than a BBS-global command. It has no
+    // `CMD_` code to parse to (`CommandCode` is the original's 138), so it stays outside the
+    // table. The delay gate still applies, as it does to every command, and a lookup needs no
+    // wounded gate (LOOK is allowed while wounded too).
+    if world.config.addon_enabled("plus")
+        && eq_ignore_case(line.first(), "MUDREG")
+        && line.argc() > 1
+    {
+        if world
+            .session(id)
+            .and_then(|s| s.character.as_ref())
+            .is_some_and(|plr| plr.delay > 0)
+        {
+            return Handled::Wait;
+        }
+        crate::state::plus::registry::command(world, id, line.arg(1));
+        return Handled::Wait;
+    }
     match parse_command(line.first()) {
         Some(cmd) => dispatch(world, id, cmd, line),
         None => Handled::NotCommand,

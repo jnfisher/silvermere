@@ -24,6 +24,25 @@ async fn migrations_apply_and_are_idempotent() {
     test.close().await;
 }
 
+// The Plus descriptions migration (0004) was in the tree before the registry table was added;
+// a database that applied it must gain 0005 on the next start, not fail on a changed 0004.
+// The intermediate branch state that had the registry in 0004 is not covered: it was never
+// released, and a database from it is recreated under the pre-release rule (docs/install.md).
+#[tokio::test]
+async fn a_descriptions_database_gains_the_registry_table() {
+    let test = TestDb::from_env_unmigrated().await.unwrap();
+    let full = test.dialect().migrator();
+    let through_descriptions: Vec<_> = full.iter().filter(|m| m.version <= 4).cloned().collect();
+    Migrator::with_migrations(through_descriptions)
+        .run(&test.pool())
+        .await
+        .unwrap();
+
+    test.migrate().await.unwrap();
+    assert!(test.registries().get("Nobody").await.unwrap().is_none());
+    test.close().await;
+}
+
 #[tokio::test]
 async fn a_first_release_database_upgrades_and_keeps_its_players() {
     let test = TestDb::from_env_unmigrated().await.unwrap();

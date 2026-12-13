@@ -22,7 +22,7 @@ pub mod leave;
 use silvermere_text::{MenuInput, Msg, render_login_greeting, render_menu};
 use silvermere_types::enums::SessionState;
 use silvermere_types::ids::SessionId;
-use silvermere_types::records::Character;
+use silvermere_types::records::{Character, EvilRecord, PermanentRecord};
 
 use crate::player_session::{AccountRef, AutoCombat};
 use crate::state::{Input, Outcome};
@@ -36,6 +36,19 @@ pub struct Login {
     pub account: AccountRef,
     /// The account's character, as `load_player` would read it (T-023 owns the load).
     pub character: Option<Box<Character>>,
+    /// The account's kept profile (`character_profiles`), read by the gate so a restart
+    /// keeps it; `create_player` restores a new character from it.
+    pub profile: Option<PermanentRecord>,
+    /// The account's kept evil points (`evil_points`), read by the gate for the same
+    /// reason.
+    pub evil_points: Option<EvilRecord>,
+    /// MajorMUD Plus's description for the account, if it has one.
+    pub description: Option<silvermere_types::records::Description>,
+    /// MajorMUD Plus's registry for the character, if it has one.
+    pub registry: Option<silvermere_types::records::Registry>,
+    /// Whether `registry` is the store's answer for `character`. `false` when the gate did
+    /// not read it (the add-on was off), so `None` is not mistaken for "no row".
+    pub registry_loaded: bool,
     /// The gossip key: `Perm::Gossip` (the account's `no_gossip` flag unset).
     pub may_gossip: bool,
     /// The auction key: `Perm::Auction`.
@@ -68,11 +81,23 @@ pub fn logged_in(world: &mut World, id: SessionId, login: Login) {
         world.logoff(id);
         return;
     }
+    // T-021: the kept profile and evil points arrive with the login, because the snapshot
+    // leaves their maps empty. A save in this run puts its record in the map first, so an
+    // older gate read must not replace it (the T-075 rule, here for account-keyed records).
+    // A sysop clear that runs while the gate's read is in flight can still be undone: the
+    // read started before the delete and arrives after it.
+    if let Some(profile) = login.profile {
+        world.profiles.entry(login.account.id).or_insert(profile);
+    }
+    if let Some(evil) = login.evil_points {
+        world.evil_points.entry(login.account.id).or_insert(evil);
+    }
     // T-075: the record the engine queued last for the account wins over the gate's
-    // read, which may have come before the store wrote it
-    let character = match world.queued_characters.remove(&login.account.id) {
-        Some(queued) => queued.record,
-        None => login.character,
+    // read, which may have come before the store wrote it. A queued record may have a
+    // different first name from the gate's read, so its registry is not loaded yet.
+    let (character, registry_loaded) = match world.queued_characters.remove(&login.account.id) {
+        Some(queued) => (queued.record, false),
+        None => (login.character, login.registry_loaded),
     };
     let short_version = world.compat.short_version.clone();
     let tournament = world.config.tournament_play;
@@ -87,6 +112,16 @@ pub fn logged_in(world: &mut World, id: SessionId, login: Login) {
     s.sanctions = login.sanctions;
     s.account = Some(login.account);
     s.character = character.map(|c| *c);
+    s.description = login.description;
+    // The gate read the registry with the character (unless the add-on was off), so then
+    // `None` means "no row", not "not loaded". Without that read, or with a queued record
+    // that may have another first name, the cache waits for `RegistryLoad`.
+    s.registry = if registry_loaded {
+        login.registry
+    } else {
+        None
+    };
+    s.registry_loaded = registry_loaded;
     // A stored row is a finished character (T-023: `save_player` writes only those).
     s.created = s.character.is_some();
     s.ust
@@ -222,6 +257,7 @@ pub fn menu_bytes(world: &World, id: SessionId) -> Vec<u8> {
         version: &world.compat.mud_version,
         race_change,
         sysop,
+        plus: world.config.addon_enabled("plus"),
         tournament: world.config.tournament_play,
     })
 }

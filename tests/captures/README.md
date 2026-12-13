@@ -21,6 +21,9 @@ differential harness (T-019).
 | `logoff-in-realm` | `x`, the meditation, USREXIT, BBS logoff | Aldric |
 | `disconnect-punish` | socket dropped in the realm, reconnect, the two punishment lines | Aldric |
 
+`plus-v10/` holds a separate set of captures of MajorMUD Plus on the real MBBS v10 board;
+they are fidelity evidence, not replay targets, and have their own README.
+
 Characters (local test values; BBS user / password): Aldric / aldric1 (Human Warrior),
 Corvin / corvin1 (Elf Mage). The scenarios ran in the order above on one staged instance, so
 each starts where the previous one for that character ended (`character.start` when it is not

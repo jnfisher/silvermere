@@ -230,6 +230,7 @@ pub fn api_state(
         backup,
         shutdown,
         moderation,
+        mods: Arc::new(silvermere_api::NoMods),
         console: None,
     }
 }

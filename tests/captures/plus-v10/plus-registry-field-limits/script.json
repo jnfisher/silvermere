@@ -1,0 +1,146 @@
+{
+ "scenario": "plus-registry-field-limits",
+ "port": null,
+ "naws": null,
+ "description": "the registry line length and whether `.` clears it",
+ "character": {
+  "user": "Test",
+  "name": "Test Probe",
+  "race": "Human",
+  "class": "Warrior",
+  "level": 1,
+  "start": null
+ },
+ "behaviours": [
+  "70 characters sent, the editor redraw keeps 60",
+  "the card prints the same 60",
+  "`.` clears the line"
+ ],
+ "mask": [],
+ "notes": [
+  "MBBS v10 R34 board, MajorMUD 1.11p-WG3NT, MajorMUD Plus 1.0e-WG3NT (Feb 17 2005 11:12:51)",
+  "board options in force: DESCCHRG 0, DESCCOPP 0, BUYLIFE 0, COPPLIFE 0, DESCLEN 10, NEEDAPPR NO",
+  "board WCCMMPLS.MSG sha256 e4014146; the stock package copy is 7b722b64; the board copy was loaded",
+  "the BBS login and TOP menu are stripped; the capture starts at the MajorMUD banner",
+  "source recording: MBBS v10 R34 board, a1.raw"
+ ],
+ "steps": [
+  {
+   "op": "connect",
+   "until": "\\[MAJORMUD\\]:",
+   "note": "the MUD banner and menu; the BBS login and TOP menu are stripped",
+   "result": {
+    "offset": 0,
+    "waited": 0.0,
+    "matched": true
+   }
+  },
+  {
+   "send": "*",
+   "result": {
+    "offset": 607,
+    "sent": "*"
+   }
+  },
+  {
+   "send": "R",
+   "result": {
+    "offset": 1050,
+    "sent": "R"
+   }
+  },
+  {
+   "send": "E",
+   "result": {
+    "offset": 1471,
+    "sent": "E"
+   }
+  },
+  {
+   "send": "1",
+   "result": {
+    "offset": 2356,
+    "sent": "1"
+   }
+  },
+  {
+   "send": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "result": {
+    "offset": 2377,
+    "sent": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   }
+  },
+  {
+   "send": "X",
+   "result": {
+    "offset": 3353,
+    "sent": "X"
+   }
+  },
+  {
+   "send": "L",
+   "result": {
+    "offset": 3754,
+    "sent": "L"
+   }
+  },
+  {
+   "send": "Test",
+   "result": {
+    "offset": 3794,
+    "sent": "Test"
+   }
+  },
+  {
+   "send": "X",
+   "result": {
+    "offset": 4819,
+    "sent": "X"
+   }
+  },
+  {
+   "send": "E",
+   "result": {
+    "offset": 5227,
+    "sent": "E"
+   }
+  },
+  {
+   "send": "1",
+   "result": {
+    "offset": 6149,
+    "sent": "1"
+   }
+  },
+  {
+   "send": ".",
+   "result": {
+    "offset": 6170,
+    "sent": "."
+   }
+  },
+  {
+   "send": "X",
+   "result": {
+    "offset": 7017,
+    "sent": "X"
+   }
+  },
+  {
+   "send": "X",
+   "result": {
+    "offset": 7418,
+    "sent": "X"
+   }
+  },
+  {
+   "send": "X",
+   "result": {
+    "offset": 7848,
+    "sent": "X"
+   }
+  }
+ ],
+ "captured": "2026-12-08",
+ "dll_sha256": "not-applicable-mbbs-v10"
+}

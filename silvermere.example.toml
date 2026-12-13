@@ -104,6 +104,18 @@ tz = "America/Detroit"   # IANA zone `at` is read in (silvermere addition)
 monsbuf = 300   # MONSBUF: the active-monster cache holds monsbuf + 1 slots
 roombuf = 4096  # ROOMBUF: the room cache holds roombuf + 1 slots, one per room
 
+[game.plus]
+desclen = 6   # lines allowed in a character description; 1..=10
+need_approval = true   # a new or changed description waits for a sysop
+desc_copper = 0   # copper charged to save a description; 0 makes edits free
+buy_life = false   # offer the extra-life purchase (off: BUYLIFE is a credit price)
+life_copper = 10000   # copper charged for an extra life; 0 makes lives free
+min_year = 1000   # minutes played per year of the registry's default age
+start_age = 17   # age a new registry starts at when its age is left at 0
+registry_colour = "\u001B[0;36;40m"
+registry_labels = ["\u001B[0m  \u001B[32mBirthplace: ", "\u001B[0m  \u001B[32mAssociates: ", "\u001B[0m     \u001B[32mEnemies: ", "\u001B[0m \u001B[32mFav Hangout: ", "\u001B[0;32m  Fav Weapon: ", "\u001B[0m    \u001B[32mDemeanor: ", "\u001B[0m    \u001B[32mDislikes: ", "\u001B[0m    \u001B[32mComments: ", "\u001B[0m            \u001B[32m: ", "\u001B[0m  \u001B[32mLast Words: "]
+registry_prompts = ["\u001B[0m\n\u001B[32mYour character's birthplace: ", "\u001B[0m\n\u001B[32mAssociates or friends in the Realm: ", "\u001B[0m\n     \u001B[32mEnemies: ", "\u001B[0m\n\u001B[32mFavorite Hangout: ", "\u001B[0m\n\u001B[32mYour weapon of choice: ", "\u001B[0m\n\u001B[32mYour demeanor or behaviour: ", "\u001B[0m\n\u001B[32mDislikes: ", "\u001B[0m\n\u001B[32mComments line one: ", "\u001B[0m\n\u001B[32mComments line two: ", "\u001B[0m\n\u001B[32mClosing Statement: "]
+
 [logging]
 format = "pretty"   # "pretty" or "json"
 level = "info"   # tracing filter

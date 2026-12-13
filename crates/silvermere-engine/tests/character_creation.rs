@@ -200,6 +200,19 @@ fn name_checked(
     common::drain(rx)
 }
 
+/// The DB's failure answer to `NameCheck`.
+fn name_failed(
+    engine: &mut TestEngine,
+    rx: &Receiver<EngineOutput>,
+    id: SessionId,
+) -> Vec<EngineOutput> {
+    engine.handle(EngineInput::Custom {
+        session: Some(id),
+        run: Box::new(move |w| validate_name::on_check_failed(w, id)),
+    });
+    common::drain(rx)
+}
+
 fn writes(outs: &[EngineOutput], id: SessionId) -> Vec<u8> {
     outs.iter()
         .filter_map(|o| match o {
@@ -608,6 +621,66 @@ fn happy_path_creates_a_kang_witchunter() {
     assert_eq!((plr.maxenergy, plr.energy), (1000, 1000));
     assert!(plr.settings.contains(PlayerSettings::VALIDATED));
     assert!(engine.world.session(id).unwrap().editor.is_none());
+}
+
+// the store could not answer the name check: the error and the prompt, the record kept,
+// and typing a name asks the store again
+#[test]
+fn failed_name_check_returns_to_the_name_prompt() {
+    let (mut engine, rx) = new_engine(4);
+    let id = to_editor(&mut engine, &rx);
+    fill_kasimir(&mut engine, &rx, id, "Stonefist");
+    let outs = line_all(&mut engine, &rx, id, "");
+    assert_eq!(name_check(&outs), Some((id, "Kasimir".to_string())));
+    assert_eq!(
+        state(&engine, id),
+        SessionState::NewChar(NewCharStep::Validating)
+    );
+    let outs = name_failed(&mut engine, &rx, id);
+    assert_eq!(state(&engine, id), SessionState::NewChar(NewCharStep::Name));
+    assert_eq!(
+        plain(&writes(&outs, id)),
+        "The character records could not be read. Please try again.\r\n\
+         Please enter a new name or X to exit:"
+    );
+    assert!(
+        engine.world.session(id).unwrap().player().is_some(),
+        "the record is kept for the retry"
+    );
+    assert!(
+        !outs.iter().any(|o| matches!(o, EngineOutput::Persist(_))),
+        "a failed check never saves"
+    );
+    // the typed name is the retry
+    let outs = line_all(&mut engine, &rx, id, "Kasimir");
+    assert_eq!(
+        state(&engine, id),
+        SessionState::NewChar(NewCharStep::Validating)
+    );
+    assert_eq!(name_check(&outs), Some((id, "Kasimir".to_string())));
+    // a second failure, then X back to the main menu
+    name_failed(&mut engine, &rx, id);
+    assert_eq!(state(&engine, id), SessionState::NewChar(NewCharStep::Name));
+    line(&mut engine, &rx, id, "x");
+    assert_eq!(state(&engine, id), SessionState::MainMenu);
+}
+
+// a failure that arrives after the name was accepted changes nothing
+#[test]
+fn failed_name_check_after_validation_changes_nothing() {
+    let (mut engine, rx) = new_engine(4);
+    let id = to_editor(&mut engine, &rx);
+    fill_kasimir(&mut engine, &rx, id, "Stonefist");
+    line_all(&mut engine, &rx, id, "");
+    name_checked(&mut engine, &rx, id, false);
+    assert_eq!(state(&engine, id), SessionState::Playing);
+    let outs = name_failed(&mut engine, &rx, id);
+    assert_eq!(state(&engine, id), SessionState::Playing);
+    assert!(
+        writes(&outs, id).is_empty(),
+        "{:?}",
+        plain(&writes(&outs, id))
+    );
 }
 
 // the field and SAVE: a blank last name is refused

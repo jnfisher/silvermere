@@ -52,7 +52,8 @@ pub trait Console: Send + Sync + 'static {
 
 /// Whether an API call cannot be undone and so wants the password given lately: a ban,
 /// an IP ban, deleting an account, closing the realm, a planned shutdown or restart, a line
-/// typed for a player and the game's own SYSOP commands.
+/// typed for a player, the game's own SYSOP commands, and applying or undoing a mod pack
+/// (it rewrites the world).
 pub fn needs_password(method: &Method, path: &str) -> bool {
     let path = path.split('?').next().unwrap_or(path).trim_end_matches('/');
     match *method {
@@ -61,6 +62,8 @@ pub fn needs_password(method: &Method, path: &str) -> bool {
                 path,
                 "/v1/shutdown" | "/v1/restart" | "/v1/realm/close" | "/v1/ip-bans" | "/v1/sysop"
             ) || (path.starts_with("/v1/players/") && path.ends_with("/input"))
+                || path == "/v1/mods/apply"
+                || (path.starts_with("/v1/mods/") && path.ends_with("/undo"))
         }
         Method::PUT => path.starts_with("/v1/players/") && path.ends_with("/ban"),
         Method::DELETE => path.starts_with("/v1/accounts/"),
@@ -93,6 +96,8 @@ mod tests {
             (Method::DELETE, "/v1/accounts/7"),
             (Method::POST, "/v1/sysop"),
             (Method::POST, "/v1/players/Lars/input"),
+            (Method::POST, "/v1/mods/apply?name=x.zip"),
+            (Method::POST, "/v1/mods/20261204-031500-x/undo"),
         ] {
             assert!(needs_password(&m, p), "{m} {p}");
         }
@@ -105,6 +110,8 @@ mod tests {
             (Method::POST, "/v1/realm/open"),
             (Method::DELETE, "/v1/ip-bans"),
             (Method::GET, "/v1/players/Lars/screen"),
+            (Method::POST, "/v1/mods/preview?name=x.zip"),
+            (Method::GET, "/v1/mods"),
         ] {
             assert!(!needs_password(&m, p), "{m} {p}");
         }

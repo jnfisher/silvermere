@@ -298,24 +298,27 @@ pub fn display_debug_room_stats(world: &mut World, id: SessionId, room: u32, map
     }
 }
 
+/// `MAXDISPLAY`: the most lines `LIST RESTOCK` shows.
+pub const MAXDISPLAY: usize = 2000;
+
 /// The heading and one line per pending restock of the shop (every shop for 0): slot, due
-/// date and time, and the slot's item when one shop is listed; at most 2000 nodes looked
-/// at, then `Total I2R`. The due tick is shown as the world's wall clock plus the whole
-/// minutes still to go ([`pack_due`]).
+/// date and time, and the slot's item when one shop is listed; at most [`MAXDISPLAY`] lines,
+/// then `Total I2R`, the count of every pending restock of the shop (or of the whole queue).
+/// The due tick is shown as the world's wall clock plus the whole minutes still to go
+/// ([`pack_due`]).
 pub fn display_all_restocking_required(world: &mut World, id: SessionId, shop: i64) {
     push(world, id, Msg::SysopRestockHeading { shop });
     let filter = (shop != 0).then_some(ShopNo(shop as i32));
     let shp = filter.and_then(|s| world.shops.get(&s)).cloned();
     let now = world.scheduler.tick();
     let wall = world.wall;
-    // MAXDISPLAY counts every node looked at, listed or not
-    let nodes: Vec<_> = crate::shops::pending_restocks(world, None)
-        .into_iter()
-        .take(2000)
-        .filter(|n| filter.is_none_or(|s| n.shop == s))
-        .collect();
+    // The original looked at the 2000 nodes nearest the head, then filtered by shop, and
+    // counted what it listed: a shop whose nodes were older showed nothing, and a longer
+    // queue was under-counted. Here the shop is filtered first, the lines are capped and the
+    // total counts them all (issue #80).
+    let nodes = crate::shops::pending_restocks(world, filter);
     let found = nodes.len();
-    for n in nodes {
+    for n in nodes.into_iter().take(MAXDISPLAY) {
         // the whole minutes still to go, on the wall clock (`pack_due`)
         let at = pack_due(wall, (n.due.saturating_sub(now) / 60) as i64);
         let item = shp

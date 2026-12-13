@@ -291,6 +291,53 @@ pub fn on_roster(world: &mut World, id: SessionId, chars: Vec<(AccountId, Charac
     }
 }
 
+/// The store could not answer [`EngineOutput::Roster`]: a user check or a paged report
+/// returns to its prompt with the one error line. The check's job goes, and the H flag
+/// with it only when no other item check is still waiting for its roster. A failure that
+/// arrives after the check or report was cancelled, with no newer request waiting,
+/// changes nothing; one for a state a newer request has re-entered aborts that request, as
+/// a stale success would, and the player retries.
+pub fn on_roster_failed(world: &mut World, id: SessionId) {
+    if matches!(world.sysop.jobs.get(&id), Some(Job::Xref(_)))
+        && let Some(Job::Xref(x)) = world.sysop.jobs.remove(&id)
+    {
+        if x.items
+            && !world
+                .sysop
+                .jobs
+                .values()
+                .any(|j| matches!(j, Job::Xref(other) if other.items))
+        {
+            world.sysop.item_check_running = false;
+        }
+        let waiting = world.session(id).is_some_and(|s| {
+            matches!(
+                s.state,
+                SessionState::SysopMenu(SysopStep::XrefUsers | SysopStep::XrefItems)
+            )
+        });
+        if waiting {
+            // the check's progress line has no line end
+            push(world, id, Msg::Backspace);
+            push(world, id, Msg::StoreReadFailed);
+            push(world, id, Msg::SysopMenuPromptBare);
+            set_state(world, id, SessionState::SysopMenu(SysopStep::Menu));
+        }
+        return;
+    }
+    if world.sysop.reports.remove(&id).is_some()
+        && world
+            .session(id)
+            .is_some_and(|s| s.state == SessionState::UserReport)
+    {
+        push(world, id, Msg::StoreReadFailed);
+        set_state(world, id, SessionState::Playing);
+        if let Some(s) = world.session_mut(id) {
+            s.push_prompt();
+        }
+    }
+}
+
 /// The next spinner frame.
 fn spinner(world: &mut World, id: SessionId) {
     let c = ['-', '\\', '|', '/'][usize::from(world.sysop.spinner % 4)];

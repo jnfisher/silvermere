@@ -15,13 +15,36 @@ use silvermere_types::records::{
 };
 use sqlx::{Any, Transaction};
 
+use silvermere_types::ids::{
+    ClassNo, ItemNo, MessageNo, MonsterNo, RaceNo, RoomKey, SpellNo, TextBlockNo,
+};
+
 use crate::Result;
 use crate::pool::Db;
+use crate::repo::Args;
 use crate::repo::{Account, AccountRow, CharacterRow, StateWrite};
 use crate::repo::{
     accounts, active_monsters, bank_books, characters, classes, gangs, item_ownership, items,
     messages, monsters, races, rooms, shops, spells, text_blocks,
 };
+
+/// One record of the world tables, by its key ([`ImportTx::delete`]).
+#[derive(Debug, Clone, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
+#[serde(tag = "table", content = "key", rename_all = "snake_case")]
+pub enum ContentKey {
+    Room(RoomKey),
+    Item(ItemNo),
+    Monster(MonsterNo),
+    Spell(SpellNo),
+    Class(ClassNo),
+    Race(RaceNo),
+    Shop(ShopNo),
+    Message(MessageNo),
+    /// Every part of the text block.
+    TextBlock(TextBlockNo),
+    /// Matched case-insensitively.
+    Action(String),
+}
 
 /// An import's writes, uncommitted until [`ImportTx::commit`]. Dropped without it, every
 /// write is rolled back. The methods are the repositories' of the same names, run on the
@@ -166,6 +189,63 @@ impl ImportTx<'_> {
     /// [`crate::repo::BankBooks::put`].
     pub async fn put_bank_book(&mut self, account: AccountId, book: &BankBook) -> Result<()> {
         bank_books::put(&mut self.tx, account, book).await
+    }
+
+    /// Deletes one world record and the rows that hang off it (its state, exits, slots):
+    /// a mod pack's undo removes what the pack added. Whether there was one.
+    pub async fn delete(&mut self, key: &ContentKey) -> Result<bool> {
+        let mut a = Args::new();
+        let sql = match key {
+            ContentKey::Room(k) => {
+                a.add(k.map.0).add(k.room.0);
+                "DELETE FROM rooms WHERE map = $1 AND room = $2"
+            }
+            ContentKey::Item(n) => {
+                a.add(n.0);
+                "DELETE FROM items WHERE number = $1"
+            }
+            ContentKey::Monster(n) => {
+                a.add(n.0);
+                "DELETE FROM monsters WHERE number = $1"
+            }
+            ContentKey::Spell(n) => {
+                a.add(n.0);
+                "DELETE FROM spells WHERE number = $1"
+            }
+            ContentKey::Class(n) => {
+                a.add(n.0);
+                "DELETE FROM classes WHERE number = $1"
+            }
+            ContentKey::Race(n) => {
+                a.add(n.0);
+                "DELETE FROM races WHERE number = $1"
+            }
+            ContentKey::Shop(n) => {
+                a.add(n.0);
+                "DELETE FROM shops WHERE number = $1"
+            }
+            ContentKey::Message(n) => {
+                a.add(n.0);
+                "DELETE FROM messages WHERE number = $1"
+            }
+            ContentKey::TextBlock(n) => {
+                a.add(n.0);
+                "DELETE FROM text_blocks WHERE number = $1"
+            }
+            ContentKey::Action(name) => {
+                a.add(name.as_str());
+                "DELETE FROM actions WHERE lower(name) = lower($1)"
+            }
+        };
+        let done = a.query(sql.to_string()).execute(&mut *self.tx).await?;
+        Ok(done.rows_affected() > 0)
+    }
+
+    /// Commits every write without touching the `world_import` marker: an edit of a world
+    /// that is already whole (a mod pack), not an import of one.
+    pub async fn commit_edit(self) -> Result<()> {
+        self.tx.commit().await?;
+        Ok(())
     }
 
     /// Marks the import finished ([`crate::world_import`]) and commits every write.

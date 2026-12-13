@@ -79,8 +79,8 @@ fn step(v: u16, phrases: &[&'static str; 10]) -> &'static str {
 
 /// The player on `shown` described to `to`: the heading, then `A shadowy figure` under
 /// Shadow Stealth, a WCCTEXT text under Shadowform, or the description from the stats and
-/// looks, the Descriptive Messages of the spells on him, and what he has equipped. The
-/// add-on description hooks are not carried.
+/// looks, the Descriptive Messages of the spells on him, his approved MajorMUD Plus
+/// description, and what he has equipped.
 pub fn display_user_desc(world: &mut World, shown: SessionId, to: SessionId) {
     let debug = world
         .session(to)
@@ -126,6 +126,14 @@ pub fn display_user_desc(world: &mut World, shown: SessionId, to: SessionId) {
                 text: printf_s(&text, obj),
             });
         }
+    }
+    if let Some(text) = world
+        .session(shown)
+        .and_then(|s| s.description.as_ref())
+        .filter(|d| d.approved)
+        .map(|d| d.text.replace('\n', "\r"))
+    {
+        msgs.push(Msg::LookDescription { text });
     }
     let (cap, _, _, _) = pronouns(plr.sex);
     msgs.push(Msg::LookEquipped {
