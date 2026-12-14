@@ -3,7 +3,7 @@
 //! Replaces the WCCSHOPS reads of one shop and the update on save (stock levels
 //! change).
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use silvermere_types::ids::{ItemNo, ShopNo};
 use silvermere_types::records::{Shop, ShopSlot};
@@ -13,7 +13,7 @@ use crate::Result;
 use crate::pool::Db;
 use crate::repo::{
     Args, Batch, Conn, Get, Scope, StateWrite, delete_children, delete_children_in, insert_many,
-    insert_many_bulk, insert_sql, last_per_key, select_sql, upsert_sql,
+    insert_many_bulk, insert_sql, last_per_key, placeholders, select_sql, upsert_sql,
 };
 
 /// The live stock of a shop: `qty[NSHOPITEMS]`.
@@ -125,7 +125,11 @@ fn item_rows(s: &Shop) -> Vec<Args> {
 }
 
 /// Writes `stock`: every slot with a non-zero quantity (upsert; zero slots are deleted).
+/// A shop a script pack defines isn't in the database: its stock isn't kept.
 pub(crate) async fn put_stock(conn: &mut Conn, stock: &ShopStock) -> Result<()> {
+    if known(conn, &[i64::from(stock.number.0)]).await?.is_empty() {
+        return Ok(());
+    }
     delete_children(conn, "shop_stock", "shop_id", i64::from(stock.number.0)).await?;
     insert_many(conn, "shop_stock", STOCK_COLS, stock_rows(stock)).await
 }
@@ -133,8 +137,17 @@ pub(crate) async fn put_stock(conn: &mut Conn, stock: &ShopStock) -> Result<()> 
 const STOCK_COLS: &[&str] = &["shop_id", "slot", "qty"];
 
 /// [`put_stock`] for many shops: one delete and one multi-row insert (T-113). The shops
-/// must not repeat.
+/// must not repeat. As there, a script pack's shops are left out.
 pub(crate) async fn put_stocks(conn: &mut Conn, stocks: &[&ShopStock]) -> Result<()> {
+    if stocks.is_empty() {
+        return Ok(());
+    }
+    let asked: Vec<i64> = stocks.iter().map(|s| i64::from(s.number.0)).collect();
+    let known = known(conn, &asked).await?;
+    let stocks: Vec<&&ShopStock> = stocks
+        .iter()
+        .filter(|s| known.contains(&i64::from(s.number.0)))
+        .collect();
     if stocks.is_empty() {
         return Ok(());
     }
@@ -142,6 +155,25 @@ pub(crate) async fn put_stocks(conn: &mut Conn, stocks: &[&ShopStock]) -> Result
     delete_children_in(conn, "shop_stock", "shop_id", &shops).await?;
     let rows = stocks.iter().flat_map(|s| stock_rows(s)).collect();
     insert_many_bulk(conn, "shop_stock", STOCK_COLS, rows).await
+}
+
+/// Which of `shops` the `shops` table has.
+async fn known(conn: &mut Conn, shops: &[i64]) -> Result<HashSet<i64>> {
+    let mut found = HashSet::new();
+    for chunk in shops.chunks(1000) {
+        let mut a = Args::new();
+        for n in chunk {
+            a.add(*n);
+        }
+        let sql = format!(
+            "SELECT number FROM shops WHERE number IN ({})",
+            placeholders(1, chunk.len())
+        );
+        for row in a.query(sql).fetch_all(&mut *conn).await? {
+            found.insert(Get::new(&row, "shops").i64("number")?);
+        }
+    }
+    Ok(found)
 }
 
 /// The `shop_stock` rows of `stock`.
