@@ -166,6 +166,41 @@ async fn outage_is_retried_and_status_flips() {
     test.close().await;
 }
 
+/// A shop the database doesn't have is a script pack's (`sm.define.shop`): its stock is
+/// left out, not refused, and the stock of the shops beside it in the batch is kept.
+#[tokio::test]
+async fn a_script_shops_stock_is_left_out() {
+    let test = db().await;
+    let mut seq = Seq::new(34);
+    let sh = shop(&mut seq, 1);
+    test.shops().insert(&sh).await.unwrap();
+    let mut kept = silvermere_db::repo::ShopStock::of(&sh);
+    kept.qty[0] = 77;
+    let mut scripted = kept;
+    scripted.number = silvermere_types::ids::ShopNo(900);
+    // one at a time
+    test.shop_stock().put(&scripted).await.unwrap();
+    assert_eq!(test.shop_stock().get(scripted.number).await.unwrap(), None);
+    // in a batch, beside a shop the database has
+    let db: Arc<silvermere_db::Db> = Arc::clone(test.db());
+    let (persist, worker) = Persist::spawn(db, PersistConfig::default());
+    persist.send(Write::ShopStock(scripted)).await.unwrap();
+    persist.send(Write::ShopStock(kept)).await.unwrap();
+    tokio::time::timeout(Duration::from_secs(30), persist.flush())
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(persist.dropped(), 0);
+    assert_eq!(
+        test.shop_stock().get(sh.number).await.unwrap().unwrap().qty[0],
+        77
+    );
+    assert_eq!(test.shop_stock().get(scripted.number).await.unwrap(), None);
+    drop(persist);
+    worker.await.unwrap();
+    test.close().await;
+}
+
 /// A write the database refuses (the state of a monster it doesn't have) is skipped and
 /// counted; the writes around it still commit. (A room it doesn't have is a script pack's:
 /// its state is left out, not refused.)
