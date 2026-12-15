@@ -325,6 +325,7 @@ pub async fn serve_snapshot_in_process(
         world.script_help = script_world::help(sw);
         world.script_setup = Some(std::sync::Arc::new(script_world::setup(sw)));
         world.script_store_limits = cfg.scripts.store_limits();
+        world.script_debug = cfg.scripts.debug_sink(&cfg.data_dir);
     }
     // The `FILE DESCRIPTION` room files (T-025); without them those rooms show no title.
     let assets = cfg.data_dir.join("assets");

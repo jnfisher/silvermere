@@ -559,6 +559,10 @@ fn run_time_registrations_are_no_ops_while_defining() {
          sm.command{ word = 'wave', run = function() end }
          sm.clause('hello', function() end)
          sm.loot.table('chest', { { 1, item = 1 } })
+         local fire = sm.event{ name = 'front_moved' }
+         fire('the ford')
+         assert(#sm.events() == 0 and sm.listening('login') == false)
+         assert(sm.now() == 0 and sm.debug_write('x', 'y') == false)
          sm.define.help{ words = 'Waving', text = 'Wave.' }",
     )
     .expect("the file loads for definitions");

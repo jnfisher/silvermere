@@ -199,3 +199,69 @@ end)
         ]
     );
 }
+
+// sm.debug_write: off (false) with no sink; on, lines go to `<pack>--<name>.log` under the
+// sink's folder, rolling over to `.1` past the cap; a bad name is the script's error.
+#[test]
+fn debug_lines_go_to_the_packs_file_and_roll_over() {
+    let dir = std::env::temp_dir().join(format!("sm-debug-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let mut w = tiny_world(ROOMS);
+    scripted(
+        &mut w,
+        &[(
+            "packs/war/war.lua",
+            r#"
+sm.on('login', function()
+  log = { tostring(sm.debug_write('spawns', 'one')) }
+  log[2] = tostring(sm.debug_write('spawns', 'two'))
+  log[3] = tostring(sm.debug_write('spawns', 'three'))
+  log[4] = tostring(pcall(sm.debug_write, '../etc', 'x'))
+end)
+"#,
+        )],
+    )
+    .expect("scripts start");
+    let id = enter(&mut w, "Aria", 1, MessageLevel::High);
+    let login = |w: &mut World| {
+        lua::fire(w, "login", Tier::Event, |h, lua| {
+            h.player(id)?.into_lua_multi(lua)
+        });
+    };
+    login(&mut w);
+    assert_eq!(log(&w), vec!["false", "false", "false", "false"]);
+    assert!(!dir.exists());
+
+    w.script_debug = Some(lua::DebugSink {
+        dir: dir.clone(),
+        max_bytes: 50,
+    });
+    w.wall = 1_765_785_600;
+    login(&mut w);
+    assert_eq!(log(&w), vec!["true", "true", "true", "false"]);
+    let read = |f: &str| std::fs::read_to_string(dir.join(f)).unwrap();
+    // each line is stamped with the time (25 bytes a line here): two fill the 50 bytes,
+    // and the third rolls the file over
+    assert_eq!(
+        read("war--spawns.log.1"),
+        "2025-12-15T08:00:00Z one\n2025-12-15T08:00:00Z two\n"
+    );
+    assert_eq!(read("war--spawns.log"), "2025-12-15T08:00:00Z three\n");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn now_is_the_servers_clock() {
+    let mut w = tiny_world(ROOMS);
+    scripted(
+        &mut w,
+        &[(
+            "packs/war/war.lua",
+            "sm.on('login', function() log = { tostring(sm.now()) } end)",
+        )],
+    )
+    .expect("scripts start");
+    w.wall = 1_765_785_600;
+    login(&mut w);
+    assert_eq!(log(&w), vec!["1765785600"]);
+}

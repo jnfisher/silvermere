@@ -71,6 +71,15 @@ function sm.event(spec)
   end
 end
 
+-- the server's clock: Unix seconds, UTC
+function sm.now() return op('now') end
+
+-- a line for the server-side debug file `<pack>--<name>.log` ([scripts.debug]); false
+-- when the sysop has it off
+function sm.debug_write(name, line)
+  return op('debug_write', name, tostring(line))
+end
+
 -- the declared pack events, sorted by name: every pack's, or only `pack`'s
 function sm.events(pack)
   if pack ~= nil and type(pack) ~= 'string' then error('sm.events(pack or nil)', 2) end
@@ -1075,7 +1084,7 @@ fn tier_needed(op: &str) -> Tier {
         | "room_players" | "room_wild_monsters" | "room_exits" | "room_flags" | "room_tell"
         // short effects a blow may leave
         | "knock_down" | "stun" | "queue_counter" | "script_tier" | "after_blow"
-        | "script_warn" => Tier::Blow,
+        | "script_warn" | "debug_write" | "now" => Tier::Blow,
         "spell_get" | "item_available" | "spell_rounds" | "monster_resist" | "book" => Tier::Blow,
         "give_item" | "drop_item" => Tier::Action,
         "monster_heal" | "monster_walk" | "player_walk" | "player_heal" | "add_mana" | "spend_mana"
@@ -1121,6 +1130,33 @@ impl Host for EngineHost<'_> {
         }
         let w = &mut *self.world;
         match op {
+            "debug_write" => {
+                let name: String = arg(lua, &args, 0, op)?;
+                let line: String = arg(lua, &args, 1, op)?;
+                if !super::valid_debug_name(&name) {
+                    return Err(silvermere_script::mlua::Error::runtime(format!(
+                        "sm.debug_write: `{name}` isn't a file name: 1-48 lower-case letters, digits, _ and -"
+                    )));
+                }
+                let Some(sink) = &w.script_debug else {
+                    return false.into_lua_multi(lua);
+                };
+                let scope = silvermere_script::define::script_pack(lua)
+                    .unwrap_or_else(|| "scripts".to_string());
+                // each line starts with the time it was written, UTC
+                let stamp = jiff::Timestamp::from_second(w.wall)
+                    .map(|t| t.to_string())
+                    .unwrap_or_default();
+                let ok = match sink.append(&scope, &name, &format!("{stamp} {line}")) {
+                    Ok(()) => true,
+                    Err(e) => {
+                        tracing::warn!(target: "silvermere::script", scope, name, "debug file not written: {e}");
+                        false
+                    }
+                };
+                ok.into_lua_multi(lua)
+            }
+            "now" => w.wall.into_lua_multi(lua),
             "script_warn" => {
                 let file: String = arg(lua, &args, 0, op)?;
                 let text: String = arg(lua, &args, 1, op)?;
