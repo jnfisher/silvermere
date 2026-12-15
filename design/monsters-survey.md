@@ -9,7 +9,7 @@ Groundwork for `sm.define.monster` and spawn control. Sources: `crates/silvermer
 |---|---|
 | `number` | known-monster number (key) |
 | `name` | name (up to 30) |
-| `montype` | generation type: 0 Lair, 1 Wanderer, 2 NPC, 3 Living, 4 Random, 5 Guard, 6-37 Group 1-32, 38 Quest. What a room's `mongroup` matches |
+| `montype` | generation type: 0 Lair, 1 Wanderer, 2 NPC, 3 Living, 4 Random, 5 Guard, 6-35 Group 1-30, 36 Arena, 37 Angel, 38 Quest. What a room's `mongroup` matches |
 | `level` | level; experience awarded is `exp * level` |
 | `genindex` | generation index: what a room's `minlevel`/`maxlevel` filter |
 | `exp` | experience |
@@ -131,3 +131,85 @@ Reads `name`, `kind_name`, `number`, `level`, `hp`, `maxhp`, `ac`, `dr`, `map`, 
 16. Regeneration: no hook on the slow-tick `hpregen`/poison.
 17. Talk: `ASK` (`talktext`) and `randtext` room events have no hook.
 18. Handle gaps: no reads for `exp`, `alignment`, `montype`, `group`/`grouprole`, `items`, `cash`, `energy`, `following`, `spells`; no `m:set_hp`, `m:give(item)`, `m:set_cash`, `m:say`.
+
+## 6. Finding: stock monsters share message records, and some texts are never shown (2026-12-15)
+
+A message record (WCCMSG) always holds three texts, laid out for spells: to the actor, to
+the target, to the room. A monster's uses of messages each read only some of them:
+
+| Use | Text 1 | Text 2 | Text 3 |
+|---|---|---|---|
+| attack `hitmsg` | hit, to the player | hit, to the room | not read |
+| attack `defmsg` | no damage, to the player | no damage, to the room | dodge, to the player |
+| attack `missmsg` | dodge, to the room | miss, to the player | miss, to the room |
+| `arrivemsg` | spawn arrival, to the room | not read | not read |
+| `deathmsg` | not read | not read | death, to the room |
+
+**The stock data packs several uses into one record.** The giant rat's message 27 is both its
+`hitmsg` (texts 1-2: "The %s bites you for %d damage!") and its `deathmsg` (text 3: "The giant
+rat falls to the ground with a tortured squeak."). That's why the death line is text 3. In the
+stock database, 527 of the 617 death messages also carry hit texts in slots 1-2.
+
+**Two arrival texts are authored but never shown.** The arrival record's texts 2 and 3 hold a
+leaving line and a following-you-in line. For the giant rat's message 26:
+
+| Text | Giant rat's text | Read? |
+|---|---|---|
+| 1 | "A %s creeps into the room from %s." | yes, when it spawns |
+| 2 | "The %s creeps out of the room to %s." | no |
+| 3 | "The giant rat creeps in after you!" | no |
+
+A monster walking between rooms gets the built-in lines (`MonsterLeftDir`,
+`MonsterArrivesDir`, in `monsters/move_monster.rs`), so only the spawn line reads `arrivemsg`.
+305 of the 336 stock arrival messages have a leaving line and 236 a follow line, all unshown.
+The rebuild follows the original's code, so they are probably unused in MajorMUD too. This
+hasn't been checked against the original itself.
+
+**Not planned.** Showing them would be a behaviour change: per the project rule, an engine hook
+plus Lua in a pack, with the stock lines left as the default. It is noted here in case it's
+wanted later.
+
+**Empty texts aren't skipped.** A text that is read but empty goes out as a blank line: the
+templates are `{text}\r`. The arrival is the exception, with its own blank form. So a pack's
+message must fill every text its use reads.
+
+## 7. Deferred idea: monster lines without hand-built messages (2026-12-15)
+
+**Status:** parked. Jeff will write some monsters with the three-text messages as they are, to
+see the shape of the data, before deciding. The docs explain each text in the meantime.
+
+**The problem.** A pack writing a monster's lines has to build three-text messages and leave
+the unread texts as `''`. Which texts are read depends on the use (section 6), and `defmsg` and
+`missmsg` split a dodge between them. Read texts can't default to `''`, because an empty read
+text goes out as a blank line.
+
+**The proposal.** Monster fields take the words, and the definitions code builds the hidden
+messages:
+
+```lua
+sm.define.monster{ id = 'orc_thief', ...,
+  arrivemsg = '%s slinks in from %s, one hand on a dagger.',    -- one string, put in text 1
+  deathmsg  = 'The orc thief crumples.',                        -- one string, put in text 3
+  attacks = {
+    { pct = 80, ..., verb = 'stabs' },                          -- one word: all 8 lines
+    { pct = 20, ..., verb = 'kicks', hit = 'kicks you in the shin for %d damage!' },
+  } }
+```
+
+- **`arrivemsg`, `deathmsg` as strings:** each fills the one text its use reads. The unread ones
+  are left empty.
+- **`verb`:** writes the hit, no-damage, dodge and miss lines, each to the player and to the room,
+  in the game's own built-in pattern ("Orc thief stabs you for 4 damage!", "Orc thief stabs at
+  you and misses."). No read text is left empty, and a weaponless monster needs only this.
+- **Overrides,** each optional, one line each: `hit`, `armour`, `dodge`, `miss` (to the
+  player), `room_hit` and the others (to the room), and `miss_verb` where "<verb> at" reads
+  badly.
+- **Numbers keep working:** `hitmsg = sm.id.message(...)` and the rest stay, for stock messages
+  and full control.
+- **Stable numbers:** the hidden messages are named in `ids.lock` (`orc_thief.attack1`), so they
+  keep their numbers.
+
+**To decide when it's picked up:** whether `verb` covers real monsters well, judged from the
+ones written by then; the override names; and whether the stock pattern of one record shared by
+hit and death (section 6) should be offered too.
+
