@@ -64,6 +64,7 @@ mod login_flow;
 mod lua_casting;
 mod lua_combat;
 mod lua_commands;
+mod lua_events;
 mod lua_host;
 mod lua_items;
 mod lua_kai;

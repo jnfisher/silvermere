@@ -25,6 +25,52 @@ function sm.on(event, fn)
   list[#list + 1] = { fn = fn, file = sm.__file or '?' }
 end
 
+-- pack events (design/module-hooks.md): a pack declares an event at load and gets back the
+-- function that fires it; other packs subscribe with sm.on('pack:name', fn)
+local events, emitting = {}, 0
+local MAX_EMIT_DEPTH = 8
+local RETURNS = { none = true, first = true, edit = true }
+function sm.event(spec)
+  if sm.__file == nil then error('sm.event: declare events while the script loads', 2) end
+  if type(spec) ~= 'table' or type(spec.name) ~= 'string' then
+    error('sm.event{ name = ..., returns = ... }', 2)
+  end
+  local name = spec.name
+  if not name:match('^[a-z][a-z0-9_]*$') or #name > 48 then
+    error('sm.event: `' .. name .. '`: a name is lower-case letters, digits and _', 2)
+  end
+  local returns = spec.returns or 'none'
+  if not RETURNS[returns] then
+    error('sm.event: returns is none, first or edit, not `' .. tostring(returns) .. '`', 2)
+  end
+  local pack = sm.__file:match('^packs/([^/]+)/.') or 'scripts'
+  local full = pack .. ':' .. name
+  if events[full] then error('sm.event: `' .. full .. '` is declared twice', 2) end
+  events[full] = { pack = pack, name = name, returns = returns, file = sm.__file }
+  return function(...)
+    local list = hooks[full]
+    if not list or #list == 0 then return nil end
+    if emitting >= MAX_EMIT_DEPTH then
+      op('script_warn', sm.__file or '?', full .. ': events nested too deep; not fired')
+      return nil
+    end
+    emitting = emitting + 1
+    local answer
+    for i = 1, #list do
+      local entry = list[i]
+      local ok, r = pcall(entry.fn, ...)
+      if not ok then
+        op('script_warn', entry.file, full .. ': ' .. tostring(r))
+      elseif returns == 'first' and r ~= nil then
+        answer = r
+        break
+      end
+    end
+    emitting = emitting - 1
+    return answer
+  end
+end
+
 local Player = {}
 local player_mt = {
   __index = function(t, k)
@@ -993,7 +1039,8 @@ fn tier_needed(op: &str) -> Tier {
         | "monster_owner" | "player_pets" | "monster_target" | "monster_bonus"
         | "room_players" | "room_wild_monsters" | "room_exits" | "room_flags" | "room_tell"
         // short effects a blow may leave
-        | "knock_down" | "stun" | "queue_counter" | "script_tier" | "after_blow" => Tier::Blow,
+        | "knock_down" | "stun" | "queue_counter" | "script_tier" | "after_blow"
+        | "script_warn" => Tier::Blow,
         "spell_get" | "item_available" | "spell_rounds" | "monster_resist" | "book" => Tier::Blow,
         "give_item" | "drop_item" => Tier::Action,
         "monster_heal" | "monster_walk" | "player_walk" | "player_heal" | "add_mana" | "spend_mana"
@@ -1039,6 +1086,12 @@ impl Host for EngineHost<'_> {
         }
         let w = &mut *self.world;
         match op {
+            "script_warn" => {
+                let file: String = arg(lua, &args, 0, op)?;
+                let text: String = arg(lua, &args, 1, op)?;
+                tracing::warn!(target: "silvermere::script", file, "pack event subscriber failed: {text}");
+                ().into_lua_multi(lua)
+            }
             "player_get" => {
                 let id = session_arg(lua, &args, op)?;
                 let key: String = arg(lua, &args, 1, op)?;

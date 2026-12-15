@@ -234,6 +234,25 @@ silvermere scripts remove armsman
 - **`struck`'s `b`** has the hit's `damage` and `critical`. Damage that kills the monster ends the round as the blow's own kill would.
 - **`blow`'s `b`** has `outcome` (`"hit"`, `"miss"`, `"dodged"`, `"nodamage"`), `damage` and `critical`.
 
+### Pack events
+
+A pack can declare events of its own for other packs to hook, the way they hook the engine's ([design/module-hooks.md](../design/module-hooks.md)):
+
+```lua
+-- packs/war/war.lua: declares the event and keeps the function that fires it
+local front_moved = sm.event{ name = 'front_moved' }
+front_moved(front)                      -- from any hook, later
+
+-- packs/scout/scout.lua: any pack subscribes, before or after the event is declared
+sm.on('war:front_moved', function(front) ... end)
+```
+
+- **The name** is the declaring pack's name, `:`, and the event's name (lower-case letters, digits and `_`). A loose script's events are `scripts:name`. Declare events while the script loads: `sm.event` at any other time is an error, and so is declaring one twice.
+- **Firing** is only through the function `sm.event` returns, so only the declaring pack fires its events. Subscribers run in the order they registered, with the arguments given.
+- **`returns`:** `'none'` (the default) ignores what subscribers return; `'first'` stops at the first one that returns something other than nil and gives that back; `'edit'` calls every subscriber with tables they change in place, as `fighter` does. An event nobody subscribes to returns nil at once.
+- **A subscriber that fails** is logged and skipped, and the rest still run. Subscribers run inside the hook that fired the event, under its budget and tier.
+- **Nesting:** an event fired from inside a subscriber is fine, to a depth of 8; deeper, it isn't fired and a warning is logged.
+
 ### Roll hooks
 
 `hit_roll`, `crit_roll`, `damage_roll` and `dodge_roll` see a blow's rolls one at a time, as the game makes them, and may change each before it takes effect. They fire for every blow: a player's, a monster's (on a player or a monster), a player's on a player, and a script's extra blow.
