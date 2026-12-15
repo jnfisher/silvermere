@@ -745,3 +745,43 @@ pub fn forget_session(id: crate::SessionId) {
         let _ = h.forget.call::<()>(i64::from(id.0));
     }
 }
+
+/// Where `sm.debug_write` appends its lines (`[scripts.debug]`, design/debug-plan.md E3).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DebugSink {
+    /// The folder the files go in, made when the first line is written.
+    pub dir: std::path::PathBuf,
+    /// The most one file may hold, in bytes; past it the file becomes `<name>.log.1`
+    /// (replacing the last one) and a new one starts.
+    pub max_bytes: u64,
+}
+
+impl DebugSink {
+    /// Appends `line` to `<scope>--<name>.log`, rolling the file over first when the line
+    /// would take it past the cap.
+    pub fn append(&self, scope: &str, name: &str, line: &str) -> std::io::Result<()> {
+        use std::io::Write;
+        std::fs::create_dir_all(&self.dir)?;
+        let path = self.dir.join(format!("{scope}--{name}.log"));
+        let len = std::fs::metadata(&path).map(|m| m.len()).unwrap_or(0);
+        if len > 0 && len + line.len() as u64 + 1 > self.max_bytes {
+            let mut old = path.clone().into_os_string();
+            old.push(".1");
+            std::fs::rename(&path, old)?;
+        }
+        let mut f = std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(&path)?;
+        writeln!(f, "{line}")
+    }
+}
+
+/// Whether `name` is a good debug file name: 1-48 lower-case letters, digits, `_` and `-`,
+/// starting with a letter or digit.
+pub fn valid_debug_name(name: &str) -> bool {
+    let mut chars = name.chars();
+    matches!(chars.next(), Some(c) if c.is_ascii_lowercase() || c.is_ascii_digit())
+        && name.len() <= 48
+        && chars.all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_' || c == '-')
+}

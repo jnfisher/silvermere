@@ -143,6 +143,10 @@ value_kb = 64   # most one saved value (sm.saved, sm.saved_world) may be, in KiB
 character_kb = 256   # most one pack may save for one character, keys and values, in KiB
 world_kb = 4096   # most one pack may save for the whole world, in KiB
 
+[scripts.debug]
+enabled = false   # let scripts write debug files (sm.debug_write) in <data_dir>/logs/debug/
+file_kb = 1024    # most one debug file holds, in KiB, before it rolls over to .log.1
+
 [scripts.packs]
 default_host = "https://github.com"   # where `scripts install owner/repo` fetches from
 # [scripts.packs.hosts.pi]            # lets `scripts install pi/owner/repo` name this host

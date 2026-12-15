@@ -51,6 +51,28 @@ pub struct ScriptsCfg {
     pub packs: PacksCfg,
     /// `[scripts.store]`: how much the scripts may save (`sm.saved`, `sm.saved_world`).
     pub store: StoreCfg,
+    /// `[scripts.debug]`: the server-side debug files scripts write (`sm.debug_write`).
+    pub debug: DebugCfg,
+}
+
+/// `[scripts.debug]`: the debug files scripts append to with `sm.debug_write`, in
+/// `<data_dir>/logs/debug/` (design/debug-plan.md E3). Off unless turned on.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct DebugCfg {
+    /// Let scripts write debug files.
+    pub enabled: bool,
+    /// The most one file holds, in KiB, before it rolls over to `<name>.log.1`.
+    pub file_kb: u32,
+}
+
+impl Default for DebugCfg {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            file_kb: 1024,
+        }
+    }
 }
 
 /// `[scripts.budgets]`: how many Lua instructions one call into the scripts may run, by
@@ -139,6 +161,19 @@ impl ScriptsCfg {
         }
     }
 
+    /// Where the scripts' debug files go, when `[scripts.debug]` turns them on.
+    pub fn debug_sink(
+        &self,
+        data_dir: &std::path::Path,
+    ) -> Option<silvermere_engine::lua::DebugSink> {
+        self.debug
+            .enabled
+            .then(|| silvermere_engine::lua::DebugSink {
+                dir: data_dir.join("logs").join("debug"),
+                max_bytes: u64::from(self.debug.file_kb) << 10,
+            })
+    }
+
     /// How much the scripts may save, in bytes.
     pub fn store_limits(&self) -> silvermere_script::saved::Limits {
         let kib = |k: u32| usize::try_from(u64::from(k) << 10).unwrap_or(usize::MAX);
@@ -173,6 +208,7 @@ impl Default for ScriptsCfg {
             budgets: BudgetsCfg::default(),
             packs: PacksCfg::default(),
             store: StoreCfg::default(),
+            debug: DebugCfg::default(),
         }
     }
 }
@@ -752,6 +788,9 @@ impl Config {
                 return Err(format!("scripts.store.{key} = 0 is too small; at least 1"));
             }
         }
+        if self.scripts.debug.file_kb == 0 {
+            return Err("scripts.debug.file_kb = 0 is too small; at least 1".into());
+        }
         for (i, t) in self.admin.tokens.iter().enumerate() {
             if t.name.trim().is_empty() || t.scopes.is_empty() {
                 return Err(format!(
@@ -836,6 +875,22 @@ event = 5000000
             Config::default().scripts.limits(),
             silvermere_script::Limits::default()
         );
+    }
+
+    /// `[scripts.debug]` is off by default; turned on, the files go under the data
+    /// directory's `logs/debug`; a 0 cap is refused.
+    #[test]
+    fn debug_files_come_from_the_file() {
+        assert_eq!(Config::default().scripts.debug_sink(Path::new("d")), None);
+        let cfg =
+            Config::check_file_text("[scripts.debug]\nenabled = true\nfile_kb = 4\n").unwrap();
+        let sink = cfg.scripts.debug_sink(Path::new("d")).unwrap();
+        assert_eq!(sink.dir, Path::new("d").join("logs").join("debug"));
+        assert_eq!(sink.max_bytes, 4096);
+        let e = Config::check_file_text("[scripts.debug]\nfile_kb = 0\n")
+            .unwrap_err()
+            .to_string();
+        assert!(e.contains("scripts.debug.file_kb"), "{e}");
     }
 
     /// `[scripts.store]` reaches the saved-value limits in bytes; 0 is refused.

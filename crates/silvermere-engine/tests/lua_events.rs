@@ -199,3 +199,48 @@ end)
         ]
     );
 }
+
+// sm.debug_write: off (false) with no sink; on, lines go to `<pack>--<name>.log` under the
+// sink's folder, rolling over to `.1` past the cap; a bad name is the script's error.
+#[test]
+fn debug_lines_go_to_the_packs_file_and_roll_over() {
+    let dir = std::env::temp_dir().join(format!("sm-debug-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let mut w = tiny_world(ROOMS);
+    scripted(
+        &mut w,
+        &[(
+            "packs/war/war.lua",
+            r#"
+sm.on('login', function()
+  log = { tostring(sm.debug_write('spawns', 'one')) }
+  log[2] = tostring(sm.debug_write('spawns', 'two'))
+  log[3] = tostring(sm.debug_write('spawns', 'three'))
+  log[4] = tostring(pcall(sm.debug_write, '../etc', 'x'))
+end)
+"#,
+        )],
+    )
+    .expect("scripts start");
+    let id = enter(&mut w, "Aria", 1, MessageLevel::High);
+    let login = |w: &mut World| {
+        lua::fire(w, "login", Tier::Event, |h, lua| {
+            h.player(id)?.into_lua_multi(lua)
+        });
+    };
+    login(&mut w);
+    assert_eq!(log(&w), vec!["false", "false", "false", "false"]);
+    assert!(!dir.exists());
+
+    w.script_debug = Some(lua::DebugSink {
+        dir: dir.clone(),
+        max_bytes: 8,
+    });
+    login(&mut w);
+    assert_eq!(log(&w), vec!["true", "true", "true", "false"]);
+    let read = |f: &str| std::fs::read_to_string(dir.join(f)).unwrap();
+    // "one\ntwo\n" fills the 8 bytes; "three" rolls it over
+    assert_eq!(read("war--spawns.log.1"), "one\ntwo\n");
+    assert_eq!(read("war--spawns.log"), "three\n");
+    let _ = std::fs::remove_dir_all(&dir);
+}
