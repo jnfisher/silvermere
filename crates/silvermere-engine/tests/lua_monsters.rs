@@ -25,6 +25,8 @@ const PACK: &str = "
       level = 4, exp = 30, maxhp = 38, energy = 900, ac = 12, dr = 2,
       attacks = { { pct = 100, accuracy = 200, min = 4, max = 4, energy = 300,
                     hitmsg = sm.id.message('stab') } },
+      items = { { item = 1, pct = 100, uses = 2 } },
+      cash = { silver = 20 },
     }
     sm.define.message{ id = 'stab',
       texts = { '%s stabs you for %d damage!', '%s stabs %s for %s damage!', '' } }
@@ -137,5 +139,40 @@ fn a_pack_monster_attacks_with_its_own_attack_and_words() {
             .any(|l| *l == "Orc thief stabs you for 4 damage!"),
         "{seen:?}"
     );
+    lua::stop();
+}
+
+#[test]
+fn a_pack_monster_carries_and_drops_what_it_was_given() {
+    use silvermere_types::ids::ItemNo;
+
+    let mut w = scripted();
+    let id = druid(&mut w, "Ayla", 5);
+    let key = RoomKey::new(1, ROOM);
+    w.rooms.get_mut(&key).unwrap().maxmonsters = 2;
+    let got = lua::fire(&mut w, "spawn_thief", Tier::Action, |_, lua| {
+        (1, ROOM).into_lua_multi(lua)
+    });
+    let Some(Value::Integer(n)) = got.into_iter().next() else {
+        panic!("no orc thief spawned")
+    };
+    let mon = ActiveMonsterId(n as i32);
+    let m = w.active_monsters.peek(mon).unwrap().clone();
+    assert_eq!(m.items[0], (ItemNo(1), 2), "the long dagger, at 100%");
+    assert!(m.cash.silver <= 20 && m.cash.gold == 0, "{:?}", m.cash);
+    let silver_before = w.room_state[&key].coins.silver;
+
+    w.active_monsters
+        .values_mut()
+        .find(|m| m.number == mon)
+        .unwrap()
+        .hp = 0;
+    assert!(check_kill_monster(&mut w, mon, Some(id)));
+    let st = &w.room_state[&key];
+    assert!(
+        st.items.iter().any(|i| i.item == ItemNo(1)),
+        "the dagger is on the floor"
+    );
+    assert_eq!(st.coins.silver, silver_before + m.cash.silver);
     lua::stop();
 }

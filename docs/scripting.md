@@ -167,6 +167,8 @@ sm.define.room{ change = { map = 1, room = 47 }, exits = { west = 'road_1' } }
 | `abilities` | none | Up to 10, as for classes. |
 | `tags` | none | Script-only labels. |
 | `attacks` | none | Up to 5 attacks, below. |
+| `items` | none | Up to 10 items it may carry: `{ item = n, pct = 50, uses = 3 }`. Each is carried by its own percent chance when it spawns, and dropped when it dies. `item` is a world item or one a script defines. |
+| `cash` | none | The most coins it carries: `{ silver = 20, gold = 2 }` (`copper`, `silver`, `gold`, `platinum`, `runic`). Each spawn carries from 0 to that many of each, dropped when it dies. |
 
 ```lua
 sm.define.message{ id = 'stab',
@@ -184,7 +186,7 @@ sm.define.monster{ id = 'orc_thief', name = 'orc thief', level = 4, maxhp = 38,
 - **`hitmsg`, `defmsg`, `missmsg`** name messages (`sm.define.message`, or stock ones) for a hit, a blow armour deflects or the player dodges, and a miss. Without them the game uses its own wording. A hit message's first text goes to the player (`%s` the monster, `%d` the damage), its second to the room (`%s` the monster, `%s` the player, `%s` the damage).
 - **`kind`** is `normal`, the default and the only kind for now: spell and rob attacks are refused until monster spells are planned.
 
-Carried items and coins, arrival and death messages, ASK text, random names, spells and groups aren't supported yet: a definition that gives them (`items`, `cash`, `arrivemsg`, `deathmsg`, `talktext`, `namelist`, `spells`, `group`, ...) is refused with a clear error, not silently cut down.
+Arrival and death messages, ASK text, random names, spells and groups aren't supported yet: a definition that gives them (`arrivemsg`, `deathmsg`, `talktext`, `namelist`, `spells`, `group`, ...) is refused with a clear error, not silently cut down.
 
 A script's monster is in the world, not the database: its count alive and last kill time aren't saved, and start fresh each time the server starts. Remove the pack and the kind is gone at the next start.
 
