@@ -1,0 +1,152 @@
+//! Pack events (design/module-hooks.md): `sm.event` declares an event a pack fires, and
+//! other packs subscribe with `sm.on('pack:name', fn)`.
+
+use crate::common;
+
+use std::sync::Arc;
+
+use common::{enter, tiny_world};
+use silvermere_engine::World;
+use silvermere_engine::lua::{self, ScriptSetup};
+use silvermere_script::mlua::IntoLuaMulti;
+use silvermere_script::{IdLock, Tier};
+use silvermere_types::enums::MessageLevel;
+
+const ROOMS: u16 = 1;
+
+fn scripted(world: &mut World, sources: &[(&str, &str)]) -> Result<(), String> {
+    world.script_setup = Some(Arc::new(ScriptSetup {
+        sources: sources
+            .iter()
+            .map(|(p, s)| ((*p).to_string(), (*s).to_string()))
+            .collect(),
+        memory: 16 * 1024 * 1024,
+        budgets: Default::default(),
+        lock: IdLock::default(),
+    }));
+    lua::start(world).map(|_| ()).map_err(|e| e.to_string())
+}
+
+/// Fires `login` for a player, which the war pack's hook turns into its own event.
+fn login(world: &mut World) {
+    let id = enter(world, "Aria", 1, MessageLevel::High);
+    lua::fire(world, "login", Tier::Event, |h, lua| {
+        h.player(id)?.into_lua_multi(lua)
+    });
+}
+
+fn log(_: &World) -> Vec<String> {
+    lua::host().unwrap().global("log").unwrap()
+}
+
+// the scout pack subscribes first: it loads before the war pack declares the event
+const SCOUT: &str = r#"
+log = log or {}
+sm.on('war:front_moved', function(where) log[#log + 1] = 'scout saw ' .. where end)
+sm.on('war:front_moved', function() error('scout broke') end)
+sm.on('war:front_moved', function(where) log[#log + 1] = 'scout again ' .. where end)
+"#;
+
+const WAR: &str = r#"
+log = log or {}
+local front_moved = sm.event{ name = 'front_moved' }
+local ask = sm.event{ name = 'pick_side', returns = 'first' }
+sm.on('login', function(p)
+  front_moved('the ford')
+  log[#log + 1] = 'side ' .. tostring(ask(p))
+end)
+"#;
+
+const ARMY: &str = r#"
+log = log or {}
+sm.on('war:pick_side', function() return nil end)
+sm.on('war:pick_side', function() return 'silvermere' end)
+sm.on('war:pick_side', function() log[#log + 1] = 'never asked' return 'blackspire' end)
+"#;
+
+#[test]
+fn subscribers_run_in_order_past_one_that_fails_and_first_stops_at_an_answer() {
+    let mut w = tiny_world(ROOMS);
+    scripted(
+        &mut w,
+        &[
+            ("packs/scout/scout.lua", SCOUT),
+            ("packs/war/war.lua", WAR),
+            ("packs/army/army.lua", ARMY),
+        ],
+    )
+    .expect("scripts start");
+    login(&mut w);
+    assert_eq!(
+        log(&w),
+        vec![
+            "scout saw the ford",
+            "scout again the ford",
+            "side silvermere"
+        ]
+    );
+}
+
+#[test]
+fn an_event_nobody_hears_answers_nil() {
+    let mut w = tiny_world(ROOMS);
+    scripted(&mut w, &[("packs/war/war.lua", WAR)]).expect("scripts start");
+    login(&mut w);
+    assert_eq!(log(&w), vec!["side nil"]);
+}
+
+#[test]
+fn bad_declarations_stop_the_load() {
+    for (src, why) in [
+        ("sm.event{ name = 'Front' }", "lower-case"),
+        (
+            "sm.event{ name = 'front', returns = 'all' }",
+            "returns is none, first or edit",
+        ),
+        (
+            "sm.event{ name = 'front' } sm.event{ name = 'front' }",
+            "`war:front` is declared twice",
+        ),
+        ("sm.event('front')", "sm.event{"),
+    ] {
+        let mut w = tiny_world(ROOMS);
+        let err = scripted(&mut w, &[("packs/war/war.lua", src)]).unwrap_err();
+        assert!(err.contains(why), "{src}: {err}");
+    }
+}
+
+#[test]
+fn events_are_declared_only_while_the_script_loads() {
+    let mut w = tiny_world(ROOMS);
+    scripted(
+        &mut w,
+        &[(
+            "packs/war/war.lua",
+            "log = {} sm.on('login', function() log[1] = tostring(pcall(sm.event, { name = 'late' })) end)",
+        )],
+    )
+    .expect("scripts start");
+    login(&mut w);
+    assert_eq!(log(&w), vec!["false"]);
+}
+
+#[test]
+fn events_nested_too_deep_are_not_fired() {
+    let mut w = tiny_world(ROOMS);
+    scripted(
+        &mut w,
+        &[(
+            "packs/war/war.lua",
+            r#"
+log = { 0 }
+local again
+again = sm.event{ name = 'again' }
+sm.on('war:again', function() log[1] = log[1] + 1 again() end)
+sm.on('login', function() again() log[1] = tostring(log[1]) end)
+"#,
+        )],
+    )
+    .expect("scripts start");
+    login(&mut w);
+    assert_eq!(log(&w), vec!["8"]);
+}
