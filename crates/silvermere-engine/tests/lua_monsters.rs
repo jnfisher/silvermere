@@ -232,3 +232,75 @@ fn a_pack_monster_arrives_and_dies_in_its_own_words_and_names() {
     );
     lua::stop();
 }
+
+/// The orc thief of phase 6, whole: a player fights it, it fights back with its own attack,
+/// and it dies, dropping its loot and giving its experience (`exp` x `level`).
+#[test]
+fn a_player_kills_the_orc_thief_and_takes_its_experience_and_loot() {
+    use silvermere_engine::combat::{Mode, attack_user_monster};
+    use silvermere_rules::combat::Move;
+    use silvermere_types::ids::ItemNo;
+
+    let mut w = scripted();
+    // a short dagger that cuts through the thief's armour
+    let dagger = w.items.get_mut(&ItemNo(2)).unwrap();
+    dagger.item_type = silvermere_types::enums::ItemType::Weapon;
+    dagger.mindmg = 10;
+    dagger.maxdmg = 12;
+    dagger.speed = 1000;
+    let id = druid(&mut w, "Ayla", 5);
+    w.session_mut(id)
+        .unwrap()
+        .character
+        .as_mut()
+        .unwrap()
+        .weapon = ItemNo(2);
+    let key = RoomKey::new(1, ROOM);
+    w.rooms.get_mut(&key).unwrap().maxmonsters = 2;
+    let got = lua::fire(&mut w, "spawn_thief", Tier::Action, |_, lua| {
+        (1, ROOM).into_lua_multi(lua)
+    });
+    let Some(Value::Integer(n)) = got.into_iter().next() else {
+        panic!("no orc thief spawned")
+    };
+    let mon = ActiveMonsterId(n as i32);
+    // a few hit points left, so the fight is short
+    w.active_monsters
+        .values_mut()
+        .find(|m| m.number == mon)
+        .unwrap()
+        .hp = 3;
+    let exp_before = w.session(id).unwrap().player().unwrap().exp;
+    lines(&mut w, id);
+    let mut seen = Vec::new();
+    for _ in 0..40 {
+        if w.active_monsters.peek(mon).is_none() {
+            break;
+        }
+        w.session_mut(id)
+            .unwrap()
+            .character
+            .as_mut()
+            .unwrap()
+            .energy = 1000;
+        attack_user_monster(&mut w, id, mon, Move::Attack, Move::Attack, Mode::Auto);
+        seen.extend(lines(&mut w, id));
+    }
+    assert!(
+        w.active_monsters.peek(mon).is_none(),
+        "the thief died: {seen:?}"
+    );
+    assert!(
+        seen.iter().any(|l| l == "You gain 120 experience."),
+        "{seen:?}"
+    );
+    assert_eq!(
+        w.session(id).unwrap().player().unwrap().exp,
+        exp_before + 120
+    );
+    assert!(
+        w.room_state[&key].items.iter().any(|i| i.item == ItemNo(1)),
+        "its dagger is on the floor"
+    );
+    lua::stop();
+}
