@@ -150,3 +150,52 @@ sm.on('login', function() again() log[1] = tostring(log[1]) end)
     login(&mut w);
     assert_eq!(log(&w), vec!["8"]);
 }
+
+#[test]
+fn events_list_by_pack_and_listening_says_who_has_subscribers() {
+    let mut w = tiny_world(ROOMS);
+    scripted(
+        &mut w,
+        &[
+            ("packs/scout/scout.lua", SCOUT),
+            ("packs/war/war.lua", WAR),
+            (
+                "packs/debug/debug.lua",
+                r#"
+sm.event{ name = 'feed', returns = 'edit' }
+sm.on('login', function()
+  log = {}
+  for _, e in ipairs(sm.events()) do log[#log + 1] = e.name .. ' ' .. e.returns end
+  for _, e in ipairs(sm.events('war')) do log[#log + 1] = 'war has ' .. e.event end
+  log[#log + 1] = 'none ' .. #sm.events('nobody')
+  for _, n in ipairs{ 'war:front_moved', 'war:pick_side', 'debug:feed', 'login', 'logout' } do
+    log[#log + 1] = n .. ' ' .. tostring(sm.listening(n))
+  end
+end)
+"#,
+            ),
+        ],
+    )
+    .expect("scripts start");
+    let id = enter(&mut w, "Aria", 1, MessageLevel::High);
+    // the war pack's login hook runs first; the debug pack's starts the log afresh
+    lua::fire(&mut w, "login", Tier::Event, |h, lua| {
+        h.player(id)?.into_lua_multi(lua)
+    });
+    assert_eq!(
+        log(&w),
+        vec![
+            "debug:feed edit",
+            "war:front_moved none",
+            "war:pick_side first",
+            "war has front_moved",
+            "war has pick_side",
+            "none 0",
+            "war:front_moved true",
+            "war:pick_side false",
+            "debug:feed false",
+            "login true",
+            "logout false",
+        ]
+    );
+}

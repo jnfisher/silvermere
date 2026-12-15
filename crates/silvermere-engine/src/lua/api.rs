@@ -71,6 +71,26 @@ function sm.event(spec)
   end
 end
 
+-- the declared pack events, sorted by name: every pack's, or only `pack`'s
+function sm.events(pack)
+  if pack ~= nil and type(pack) ~= 'string' then error('sm.events(pack or nil)', 2) end
+  local out = {}
+  for full, e in pairs(events) do
+    if pack == nil or e.pack == pack then
+      out[#out + 1] = { name = full, pack = e.pack, event = e.name, returns = e.returns }
+    end
+  end
+  table.sort(out, function(a, b) return a.name < b.name end)
+  return out
+end
+
+-- whether anything subscribes to `event` (a pack event or an engine one): cheap, for
+-- skipping work nobody will see
+function sm.listening(event)
+  local list = hooks[event]
+  return list ~= nil and #list > 0
+end
+
 local Player = {}
 local player_mt = {
   __index = function(t, k)
