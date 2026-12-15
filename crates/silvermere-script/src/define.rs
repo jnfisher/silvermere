@@ -244,6 +244,22 @@ pub struct MonsterDef {
     pub weapon: i32,
     pub wornitem: i32,
     pub abilities: Vec<(Ability, i16)>,
+    pub attacks: Vec<MonsterAttackDef>,
+}
+
+/// One of a defined monster's attacks: a normal (weapon) attack.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MonsterAttackDef {
+    /// This attack's own percent chance; the attacks' chances add up to 100.
+    pub pct: u8,
+    pub accuracy: i16,
+    pub min: i16,
+    pub max: i16,
+    pub energy: i16,
+    /// Messages for a hit, a deflection or dodge, and a miss; 0: the game's own wording.
+    pub hitmsg: i32,
+    pub defmsg: i32,
+    pub missmsg: i32,
 }
 
 /// A monster description's longest line, and its most lines.
@@ -1122,6 +1138,84 @@ impl Collector {
             .any(|(k, name)| *k == kind && st.lock.get(kind, name) == Some(n))
     }
 
+    /// A message number an attack names: 0 (the game's own wording), or one in the world,
+    /// defined, or named this load.
+    fn attack_message(&self, a: &Table, what: &str, key: &str) -> mlua::Result<i32> {
+        let n: i32 = opt::<i32>(a, what, key)?.unwrap_or(0);
+        let n64 = i64::from(n);
+        if n != 0
+            && !self.0.borrow().stock.has(Kind::Message, n64)
+            && !self.defined_number(Kind::Message, n64)
+            && !self.named_number(Kind::Message, n64)
+        {
+            return Err(err(what, format!("{key} = {n}: no such message")));
+        }
+        Ok(n)
+    }
+
+    /// A monster's `attacks`: up to 5, normal only, their chances adding up to 100.
+    fn monster_attacks(&self, t: &Table, w: &str) -> mlua::Result<Vec<MonsterAttackDef>> {
+        let Some(list) = opt::<Table>(t, w, "attacks")? else {
+            return Ok(Vec::new());
+        };
+        let mut out = Vec::new();
+        for (i, a) in list.sequence_values::<Table>().enumerate() {
+            let a = a.map_err(|_| err(w, "each attack is a table: { pct = 60, min = 1, ... }"))?;
+            let at = format!("{w} attack {}", i + 1);
+            let kind = opt::<String>(&a, &at, "kind")?.unwrap_or_else(|| "normal".into());
+            match kind.to_ascii_lowercase().as_str() {
+                "normal" => {}
+                "spell" | "rob" => {
+                    return Err(err(
+                        &at,
+                        format!("`{kind}` attacks aren't supported yet: only `normal`"),
+                    ));
+                }
+                _ => return Err(err(&at, format!("unknown attack kind `{kind}`"))),
+            }
+            let pct: i64 = opt(&a, &at, "pct")?
+                .ok_or_else(|| err(&at, "an attack needs `pct`, its percent chance"))?;
+            if !(1..=100).contains(&pct) {
+                return Err(err(&at, format!("`pct` is 1 to 100, not {pct}")));
+            }
+            let i16max = i64::from(i16::MAX);
+            let min: i16 = ranged(&a, &at, "min", 0, i16max, 0)?;
+            let max: i16 = ranged(&a, &at, "max", 0, i16max, 0)?;
+            if min > max {
+                return Err(err(&at, "`min` is above `max`"));
+            }
+            let energy: i64 = opt(&a, &at, "energy")?
+                .ok_or_else(|| err(&at, "an attack needs `energy`, what one blow costs"))?;
+            if !(1..=i16max).contains(&energy) {
+                return Err(err(&at, format!("`energy` is 1 to {i16max}, not {energy}")));
+            }
+            out.push(MonsterAttackDef {
+                pct: pct as u8,
+                accuracy: ranged(&a, &at, "accuracy", 0, i16max, 0)?,
+                min,
+                max,
+                energy: energy as i16,
+                hitmsg: self.attack_message(&a, &at, "hitmsg")?,
+                defmsg: self.attack_message(&a, &at, "defmsg")?,
+                missmsg: self.attack_message(&a, &at, "missmsg")?,
+            });
+        }
+        if out.len() > silvermere_types::NMONATTACKS {
+            return Err(err(
+                w,
+                format!("at most {} attacks", silvermere_types::NMONATTACKS),
+            ));
+        }
+        let total: u32 = out.iter().map(|a| u32::from(a.pct)).sum();
+        if !out.is_empty() && total != 100 {
+            return Err(err(
+                w,
+                format!("the attacks' `pct` add up to {total}; they must add up to 100"),
+            ));
+        }
+        Ok(out)
+    }
+
     fn monster(&self, t: &Table) -> mlua::Result<()> {
         let w = "monster";
         if opt::<Value>(t, w, "change")?.is_some() {
@@ -1135,7 +1229,6 @@ impl Collector {
         };
         // the parts of a monster later steps add: refused clearly, not dropped
         for key in [
-            "attacks",
             "items",
             "cash",
             "spells",
@@ -1253,6 +1346,7 @@ impl Collector {
             weapon: item("weapon")?,
             wornitem: item("wornitem")?,
             abilities: abilities(t, w, silvermere_types::NRECABILS)?,
+            attacks: self.monster_attacks(t, w)?,
         };
         self.tags(t, w, Kind::Monster, number)?;
         self.0.borrow_mut().defs.monsters.push(def);
@@ -1998,6 +2092,23 @@ impl Definitions {
             rec.genindex = m.genindex;
             rec.weapon = ItemNo(m.weapon);
             rec.wornitem = ItemNo(m.wornitem);
+            // the game picks an attack by cumulative percent: each slot holds the running total
+            let mut upto = 0u8;
+            for (slot, a) in rec.attacks.iter_mut().zip(&m.attacks) {
+                upto += a.pct;
+                *slot = MonsterAttack {
+                    kind: MonsterAttackType::Normal,
+                    accuracy: a.accuracy,
+                    pct: upto,
+                    min: a.min,
+                    max: a.max,
+                    hitmsg: MessageNo(a.hitmsg),
+                    defmsg: MessageNo(a.defmsg),
+                    missmsg: MessageNo(a.missmsg),
+                    energy: a.energy,
+                    hitspell: SpellNo(0),
+                };
+            }
             if let Err(e) = set_abilities(&mut rec.abilities, &m.abilities) {
                 problems.push(format!("monster {n}: {e}"));
             }

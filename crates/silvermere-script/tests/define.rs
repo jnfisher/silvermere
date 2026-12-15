@@ -819,8 +819,8 @@ fn bad_monsters_are_refused_with_the_reason() {
             "weapon = 4444: no such item",
         ),
         (
-            "sm.define.monster{ id = 'x', name = 'x', level = 1, maxhp = 5, attacks = {} }",
-            "`attacks` isn't supported yet",
+            "sm.define.monster{ id = 'x', name = 'x', level = 1, maxhp = 5, items = {} }",
+            "`items` isn't supported yet",
         ),
         (
             "sm.define.monster{ id = 'x', name = 'x', level = 1, maxhp = 5, desc = string.rep('word ', 70) }",
@@ -853,4 +853,78 @@ fn a_room_can_name_a_monster_a_script_defines() {
     .unwrap();
     let (d, _) = col.finish().unwrap();
     assert_eq!(d.rooms[0].genmonster, Some(9000));
+}
+
+#[test]
+fn a_monsters_attacks_hold_their_running_chance() {
+    let mut w = world();
+    let (d, _) = define(
+        &w,
+        IdLock::default(),
+        "sm.define.message{ id = 'stab', texts = { '%s stabs you for %d damage!', '%s stabs %s for %s damage!', '' } }
+         sm.define.monster{ id = 'orc_thief', name = 'orc thief', level = 4, maxhp = 38,
+           attacks = {
+             { pct = 70, accuracy = 20, min = 2, max = 7, energy = 300,
+               hitmsg = sm.id.message('stab') },
+             { pct = 30, min = 1, max = 3, energy = 200 },
+           } }",
+    )
+    .unwrap();
+    apply(&mut w, &d).unwrap();
+    let m = w.monsters.iter().find(|m| m.name == "orc thief").unwrap();
+    let a = &m.attacks;
+    assert_eq!(
+        (a[0].kind, a[0].pct, a[0].accuracy),
+        (MonsterAttackType::Normal, 70, 20)
+    );
+    assert_eq!((a[0].min, a[0].max, a[0].energy), (2, 7, 300));
+    assert_eq!(a[0].hitmsg, MessageNo(20000));
+    assert_eq!(
+        (a[1].kind, a[1].pct, a[1].min, a[1].max),
+        (MonsterAttackType::Normal, 100, 1, 3)
+    );
+    assert_eq!(a[1].hitmsg, MessageNo(0));
+    assert_eq!(a[2].kind, MonsterAttackType::None);
+}
+
+#[test]
+fn bad_attacks_are_refused_with_the_reason() {
+    let w = world();
+    let at = |attacks: &str| {
+        format!(
+            "sm.define.monster{{ id = 'x', name = 'x', level = 1, maxhp = 5, attacks = {attacks} }}"
+        )
+    };
+    for (attacks, want) in [
+        (
+            "{ { pct = 60, energy = 300 } }",
+            "add up to 60; they must add up to 100",
+        ),
+        ("{ { pct = 100 } }", "attack 1: an attack needs `energy`"),
+        ("{ { energy = 300 } }", "an attack needs `pct`"),
+        (
+            "{ { kind = 'spell', pct = 100, energy = 300 } }",
+            "`spell` attacks aren't supported yet",
+        ),
+        (
+            "{ { kind = 'bite', pct = 100, energy = 300 } }",
+            "unknown attack kind `bite`",
+        ),
+        (
+            "{ { pct = 100, energy = 300, min = 9, max = 2 } }",
+            "`min` is above `max`",
+        ),
+        (
+            "{ { pct = 100, energy = 300, hitmsg = 4444 } }",
+            "hitmsg = 4444: no such message",
+        ),
+        (
+            "{ { pct = 20, energy = 1 }, { pct = 20, energy = 1 }, { pct = 20, energy = 1 },
+               { pct = 20, energy = 1 }, { pct = 10, energy = 1 }, { pct = 10, energy = 1 } }",
+            "at most 5 attacks",
+        ),
+    ] {
+        let e = define(&w, IdLock::default(), &at(attacks)).unwrap_err();
+        assert!(e.contains(want), "{attacks}: {e}");
+    }
 }
