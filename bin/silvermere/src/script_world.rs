@@ -71,7 +71,7 @@ pub fn stock_names(s: &WorldSnapshot) -> StockNames {
         names.add_room(r.key.map.0, r.key.room.0);
     }
     for m in &s.monsters {
-        names.add_monster(i64::from(m.number.0));
+        names.add(Kind::Monster, i64::from(m.number.0), &m.name);
     }
     names
 }
@@ -178,6 +178,7 @@ pub fn prepare(
         items = defs.items.len(),
         shops = defs.shops.len(),
         spells = defs.spells.len(),
+        monsters = defs.monsters.len(),
         texts = defs.texts.len(),
         rooms = defs.rooms.len(),
         help = defs.help.len(),
@@ -202,6 +203,7 @@ pub fn apply(sw: &ScriptWorld, snapshot: &mut WorldSnapshot) -> anyhow::Result<(
             text_blocks: &mut snapshot.text_blocks,
             messages: &mut snapshot.messages,
             rooms: &mut snapshot.rooms,
+            monsters: &mut snapshot.monsters,
         })
         .map_err(|e| anyhow::anyhow!("script definitions don't fit the world:\n{}", e.join("\n")))
 }
@@ -214,6 +216,15 @@ pub fn setup(sw: &ScriptWorld) -> silvermere_engine::lua::ScriptSetup {
         budgets: sw.limits.budgets,
         lock: sw.lock.clone(),
     }
+}
+
+/// The monster kinds the scripts defined, for `World::script_monsters`.
+pub fn monsters(sw: &ScriptWorld) -> std::collections::BTreeSet<silvermere_types::ids::MonsterNo> {
+    sw.defs
+        .monsters
+        .iter()
+        .map(|m| silvermere_types::ids::MonsterNo(m.number as i32))
+        .collect()
 }
 
 /// The HELP topics the scripts defined, for `World::script_help`.

@@ -33,6 +33,8 @@ pub enum Kind {
     Text,
     Message,
     Spell,
+    /// A monster kind (`sm.define.monster`).
+    Monster,
     /// A map: a new map's number (`sm.id.map`).
     Map,
     /// A room: its map and number, kept as one lock number ([`room_number`]) and written
@@ -54,13 +56,14 @@ pub fn room_key(n: i64) -> (u32, u32) {
 }
 
 impl Kind {
-    pub const ALL: [Kind; 8] = [
+    pub const ALL: [Kind; 9] = [
         Kind::Class,
         Kind::Item,
         Kind::Shop,
         Kind::Text,
         Kind::Message,
         Kind::Spell,
+        Kind::Monster,
         Kind::Map,
         Kind::Room,
     ];
@@ -74,6 +77,7 @@ impl Kind {
             Kind::Text => "text",
             Kind::Message => "message",
             Kind::Spell => "spell",
+            Kind::Monster => "monster",
             Kind::Map => "map",
             Kind::Room => "room",
         }
@@ -90,6 +94,8 @@ impl Kind {
             Kind::Message => (20_000, 29_999),
             // a spell number is 16 bits; the stock ones end below 1400
             Kind::Spell => (2000, 9_999),
+            // the stock kinds end well below 9000
+            Kind::Monster => (9000, 29_999),
             // maps 1-17 are the game's own and its add-ons'
             Kind::Map => (18, 9_999),
             // per map, from the map's first free number (`IdLock::assign_room`)

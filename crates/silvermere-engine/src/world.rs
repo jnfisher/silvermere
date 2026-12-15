@@ -280,6 +280,9 @@ pub struct World {
     pub script_store_limits: silvermere_script::saved::Limits,
     /// Where `sm.debug_write` appends (`[scripts.debug]`); `None`: off.
     pub script_debug: Option<crate::lua::DebugSink>,
+    /// The monster kinds scripts defined (`sm.define.monster`): in `monsters` but not in
+    /// the database, so their live part (alive now, last killed) isn't written back.
+    pub script_monsters: std::collections::BTreeSet<MonsterNo>,
     /// Standing changes scripts make to a character, by user-id (`p:set_mod`), read where
     /// the game works out the numbers they change. Lost at a restart: scripts set them
     /// again at login.
@@ -457,6 +460,7 @@ impl World {
             script_world_state: BTreeMap::new(),
             script_store_limits: Default::default(),
             script_debug: None,
+            script_monsters: Default::default(),
             script_mods: BTreeMap::new(),
             owners: BTreeMap::new(),
             owned_left_behind: BTreeMap::new(),

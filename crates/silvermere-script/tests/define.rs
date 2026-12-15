@@ -1,14 +1,21 @@
 //! Definitions: records scripts add to the world or change in it.
 
-use silvermere_script::define::{Definitions, StockNames, Target, WorldRecords, install};
+use silvermere_script::define::{
+    Definitions, StockNames, Target, WorldRecords, blank_monster, install,
+};
 use silvermere_script::{IdLock, Kind, load_sources};
 use silvermere_types::enums::{
-    Ability, ArmourType, Currency, Element, ItemType, Magery, ResistMode, ResistStat, ShopType,
-    SpellTarget, SpellType, WeaponClass, WeaponType, WornLocation,
+    Ability, Alignment, ArmourType, Currency, Element, Gender, ItemType, Magery, MonsterAttackType,
+    MonsterType, ResistMode, ResistStat, ShopType, SpellTarget, SpellType, WeaponClass, WeaponType,
+    WornLocation,
 };
 use silvermere_types::flags::SpellFlags;
-use silvermere_types::ids::{ClassNo, ItemNo, MessageNo, RaceNo, ShopNo, SpellNo, TextBlockNo};
-use silvermere_types::records::{Class, Coins, Item, Message, Shop, ShopSlot, Spell, TextBlock};
+use silvermere_types::ids::{
+    ClassNo, ItemNo, MessageNo, MonsterNo, RaceNo, ShopNo, SpellNo, TextBlockNo,
+};
+use silvermere_types::records::{
+    Class, Coins, Item, KnownMonster, Message, Shop, ShopSlot, Spell, TextBlock,
+};
 
 use crate::support::{rng, vm};
 
@@ -148,6 +155,7 @@ struct World {
     spells: Vec<Spell>,
     texts: Vec<TextBlock>,
     messages: Vec<Message>,
+    monsters: Vec<KnownMonster>,
 }
 
 fn world() -> World {
@@ -168,6 +176,11 @@ fn world() -> World {
             text: "10:giveitem 68\n".into(),
         }],
         messages: Vec::new(),
+        monsters: vec![{
+            let mut m = blank_monster(MonsterNo(6));
+            m.name = "orc rogue".into();
+            m
+        }],
     }
 }
 
@@ -187,6 +200,9 @@ fn stock_of(w: &World) -> StockNames {
     }
     for t in &w.texts {
         s.add(Kind::Text, i64::from(t.number.0), "");
+    }
+    for m in &w.monsters {
+        s.add(Kind::Monster, i64::from(m.number.0), &m.name);
     }
     s
 }
@@ -208,6 +224,7 @@ fn apply(w: &mut World, d: &Definitions) -> Result<(), Vec<String>> {
         text_blocks: &mut w.texts,
         messages: &mut w.messages,
         rooms: &mut Vec::new(),
+        monsters: &mut w.monsters,
     })
 }
 
@@ -691,4 +708,149 @@ fn an_items_price_can_be_in_another_currency() {
     )
     .unwrap_err();
     assert!(e.contains("unknown currency `Doubloons`"), "{e}");
+}
+
+// ---------------------------------------------------------------- monsters
+
+const ORC_THIEF: &str = r#"
+sm.define.monster{
+  id = 'orc_thief', name = 'orc thief',
+  desc = 'A wiry orc in a patched leather jerkin, its eyes always on your purse. '
+      .. 'A short blade hangs loose at its hip.',
+  gender = 'he', alignment = 'chaotic evil', montype = 'wanderer',
+  level = 4, exp = 30, maxhp = 38, hpregen = 2, energy = 900,
+  ac = 12, dr = 2, magicres = 5, bsdefense = 10, followpct = 25,
+  charmlvl = 6, charmres = 20, maxalive = 3, regenhrs = 1, genindex = 2,
+  weapon = 68, abilities = { { name = 'Stealth', value = 30 } },
+  tags = { 'thief' },
+}
+"#;
+
+#[test]
+fn a_monster_is_built_from_scratch_and_numbered_from_the_lock() {
+    let mut w = world();
+    let (d, lock) = define(&w, IdLock::default(), ORC_THIEF).unwrap();
+    assert_eq!(lock.get(Kind::Monster, "orc_thief"), Some(9000));
+    apply(&mut w, &d).unwrap();
+    let m = w
+        .monsters
+        .iter()
+        .find(|m| m.number == MonsterNo(9000))
+        .unwrap();
+    assert_eq!(m.name, "orc thief");
+    assert_eq!(
+        m.desc[0],
+        "A wiry orc in a patched leather jerkin, its eyes always on your purse."
+    );
+    assert_eq!(m.desc[1], "A short blade hangs loose at its hip.");
+    assert_eq!(m.desc[2], "");
+    assert_eq!(m.gender, Gender::He);
+    assert_eq!(m.alignment, Alignment::ChaoticEvil);
+    assert_eq!(m.montype, MonsterType::Wanderer);
+    assert_eq!(
+        (m.level, m.exp, m.maxhp, m.hpregen, m.energy),
+        (4, 30, 38, 2, 900)
+    );
+    assert_eq!((m.ac, m.dr, m.magicres, m.bsdefense), (12, 2, 5, 10));
+    assert_eq!((m.followpct, m.charmlvl, m.charmres), (25, 6, 20));
+    assert_eq!((m.maxalive, m.regenhrs, m.genindex), (3, 1, 2));
+    assert_eq!(m.weapon, ItemNo(68));
+    assert_eq!(m.abilities[0], (Ability::Stealth, 30));
+    assert_eq!(m.attacks[0].kind, MonsterAttackType::None);
+    assert_eq!(
+        d.tags.get(&(Kind::Monster, 9000)),
+        Some(&vec!["thief".to_string()])
+    );
+}
+
+#[test]
+fn a_monster_left_bare_takes_the_defaults() {
+    let mut w = world();
+    let (d, _) = define(
+        &w,
+        IdLock::default(),
+        "sm.define.monster{ id = 'rat', name = 'rat', level = 1, maxhp = 5 }",
+    )
+    .unwrap();
+    apply(&mut w, &d).unwrap();
+    let m = w.monsters.iter().find(|m| m.name == "rat").unwrap();
+    assert_eq!(
+        (m.gender, m.alignment, m.montype),
+        (Gender::It, Alignment::Neutral, MonsterType::Lair)
+    );
+    assert_eq!((m.exp, m.energy, m.ac, m.weapon), (0, 1000, 0, ItemNo(0)));
+    assert_eq!(m.desc, <[String; 4]>::default());
+}
+
+#[test]
+fn bad_monsters_are_refused_with_the_reason() {
+    let w = world();
+    for (script, want) in [
+        (
+            "sm.define.monster{ id = 'x', level = 1, maxhp = 5 }",
+            "needs a `name`",
+        ),
+        (
+            "sm.define.monster{ id = 'x', name = 'x', maxhp = 5 }",
+            "needs a `level`",
+        ),
+        (
+            "sm.define.monster{ id = 'x', name = 'x', level = 1 }",
+            "needs `maxhp`",
+        ),
+        (
+            "sm.define.monster{ change = 6, name = 'x' }",
+            "isn't possible yet",
+        ),
+        (
+            "sm.define.monster{ id = 'x', name = 'x', level = 1, maxhp = 5, followpct = 101 }",
+            "`followpct` is 0 to 100, not 101",
+        ),
+        (
+            "sm.define.monster{ id = 'x', name = 'x', level = 1, maxhp = 5, gender = 'ogre' }",
+            "unknown gender `ogre` (It, He, She)",
+        ),
+        (
+            "sm.define.monster{ id = 'x', name = 'x', level = 1, maxhp = 5, montype = 99 }",
+            "montype = 99: no such type",
+        ),
+        (
+            "sm.define.monster{ id = 'x', name = 'x', level = 1, maxhp = 5, weapon = 4444 }",
+            "weapon = 4444: no such item",
+        ),
+        (
+            "sm.define.monster{ id = 'x', name = 'x', level = 1, maxhp = 5, attacks = {} }",
+            "`attacks` isn't supported yet",
+        ),
+        (
+            "sm.define.monster{ id = 'x', name = 'x', level = 1, maxhp = 5, desc = string.rep('word ', 70) }",
+            "a monster has 4",
+        ),
+    ] {
+        let e = define(&w, IdLock::default(), script).unwrap_err();
+        assert!(e.contains(want), "{script}: {e}");
+    }
+}
+
+#[test]
+fn a_room_can_name_a_monster_a_script_defines() {
+    let w = world();
+    let mut stock = stock_of(&w);
+    stock.add_room(1, 1);
+    let vm = vm();
+    let col = install(vm.lua(), IdLock::default(), stock).unwrap();
+    load_sources(
+        &vm,
+        &[(
+            "t.lua".into(),
+            "sm.define.room{ change = { map = 1, room = 1 }, genmonster = sm.id.monster('orc_thief') }
+             sm.define.monster{ id = 'orc_thief', name = 'orc thief', level = 4, maxhp = 38 }
+             assert(sm.stock.monster('orc rogue') == 6)"
+                .into(),
+        )],
+        &mut rng(),
+    )
+    .unwrap();
+    let (d, _) = col.finish().unwrap();
+    assert_eq!(d.rooms[0].genmonster, Some(9000));
 }
