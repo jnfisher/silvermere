@@ -540,6 +540,13 @@ pub fn install(lua: &Lua, lock: IdLock, stock: StockNames) -> mlua::Result<Colle
              sm.clause = sm.clause or nothing
              sm.loot = sm.loot or { table = nothing }
              sm.room = sm.room or { on = nothing }
+             -- pack events: declared for real when the scripts run; here the function
+             -- that fires one does nothing
+             sm.event = sm.event or function() return nothing end
+             sm.events = sm.events or function() return {} end
+             sm.listening = sm.listening or function() return false end
+             sm.now = sm.now or function() return 0 end
+             sm.debug_write = sm.debug_write or function() return false end
              -- RNG_guard is asked for when the scripts run (the engine's prelude): nil
              -- here, so a pack doesn't take it for a server without it (false)
              sm.rng_guard = sm.rng_guard or nothing
