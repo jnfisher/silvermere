@@ -249,6 +249,12 @@ pub struct MonsterDef {
     pub items: Vec<(i32, i16, u8)>,
     /// The most coins of each kind it carries; each is rolled from 0 to this.
     pub cash: Coins,
+    /// Messages: its arrival line, and its death line (the third text); 0: the game's own.
+    pub arrivemsg: i32,
+    pub deathmsg: i32,
+    /// Text blocks: ASK's keywords (its link the greeting), and its random names; 0: none.
+    pub talktext: i32,
+    pub namelist: i32,
 }
 
 /// One of a defined monster's attacks: a normal (weapon) attack.
@@ -1175,14 +1181,25 @@ impl Collector {
     /// A message number an attack names: 0 (the game's own wording), or one in the world,
     /// defined, or named this load.
     fn attack_message(&self, a: &Table, what: &str, key: &str) -> mlua::Result<i32> {
-        let n: i32 = opt::<i32>(a, what, key)?.unwrap_or(0);
+        self.monster_ref(a, what, key, Kind::Message)
+    }
+
+    /// A number of `kind` a monster names: 0 (none), or one in the world, defined, or
+    /// named this load (defined later in the scripts).
+    fn monster_ref(&self, t: &Table, what: &str, key: &str, kind: Kind) -> mlua::Result<i32> {
+        let n: i32 = opt::<i32>(t, what, key)?.unwrap_or(0);
         let n64 = i64::from(n);
         if n != 0
-            && !self.0.borrow().stock.has(Kind::Message, n64)
-            && !self.defined_number(Kind::Message, n64)
-            && !self.named_number(Kind::Message, n64)
+            && !self.0.borrow().stock.has(kind, n64)
+            && !self.defined_number(kind, n64)
+            && !self.named_number(kind, n64)
         {
-            return Err(err(what, format!("{key} = {n}: no such message")));
+            let name = if kind == Kind::Text {
+                "text block"
+            } else {
+                kind.word()
+            };
+            return Err(err(what, format!("{key} = {n}: no such {name}")));
         }
         Ok(n)
     }
@@ -1303,10 +1320,6 @@ impl Collector {
             "group",
             "grouprole",
             "maxfollow",
-            "arrivemsg",
-            "deathmsg",
-            "talktext",
-            "namelist",
             "randtext",
         ] {
             if opt::<Value>(t, w, key)?.is_some() {
@@ -1415,6 +1428,10 @@ impl Collector {
             attacks: self.monster_attacks(t, w)?,
             items: self.monster_items(t, w)?,
             cash: monster_cash(t, w)?,
+            arrivemsg: self.monster_ref(t, w, "arrivemsg", Kind::Message)?,
+            deathmsg: self.monster_ref(t, w, "deathmsg", Kind::Message)?,
+            talktext: self.monster_ref(t, w, "talktext", Kind::Text)?,
+            namelist: self.monster_ref(t, w, "namelist", Kind::Text)?,
         };
         self.tags(t, w, Kind::Monster, number)?;
         self.0.borrow_mut().defs.monsters.push(def);
@@ -2171,6 +2188,10 @@ impl Definitions {
                 };
             }
             rec.cash = m.cash;
+            rec.arrivemsg = MessageNo(m.arrivemsg);
+            rec.deathmsg = MessageNo(m.deathmsg);
+            rec.talktext = TextBlockNo(m.talktext);
+            rec.namelist = m.namelist;
             // the game picks an attack by cumulative percent: each slot holds the running total
             let mut upto = 0u8;
             for (slot, a) in rec.attacks.iter_mut().zip(&m.attacks) {

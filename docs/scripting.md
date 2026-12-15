@@ -168,6 +168,10 @@ sm.define.room{ change = { map = 1, room = 47 }, exits = { west = 'road_1' } }
 | `tags` | none | Script-only labels. |
 | `attacks` | none | Up to 5 attacks, below. |
 | `items` | none | Up to 10 items it may carry: `{ item = n, pct = 50, uses = 3 }`. Each is carried by its own percent chance when it spawns, and dropped when it dies. `item` is a world item or one a script defines. |
+| `arrivemsg` | game's | A message for its arrival: the first text, two `%s`. Without `namelist` they are where it came from (`the north`, or `nowhere` when it spawns) and its name; with `namelist`, its name then where it came from (the stock game's order). |
+| `deathmsg` | none | A message whose third text everyone in the room sees when it dies. |
+| `talktext` | none | A text block for ASK: lines of `KEYWORD:textnumber` (the answer's block), its `link` the greeting. |
+| `namelist` | none | A text block of random names, one a line: `B:sly` puts a word before its name (`sly orc thief`), `A:...` after it, `F:...` replaces it, `N:` keeps it. The game walks the lines and stops at each with a 1-in-10 chance, so the last line is the likeliest. |
 | `cash` | none | The most coins it carries: `{ silver = 20, gold = 2 }` (`copper`, `silver`, `gold`, `platinum`, `runic`). Each spawn carries from 0 to that many of each, dropped when it dies. |
 
 ```lua
@@ -186,7 +190,7 @@ sm.define.monster{ id = 'orc_thief', name = 'orc thief', level = 4, maxhp = 38,
 - **`hitmsg`, `defmsg`, `missmsg`** name messages (`sm.define.message`, or stock ones) for a hit, a blow armour deflects or the player dodges, and a miss. Without them the game uses its own wording. A hit message's first text goes to the player (`%s` the monster, `%d` the damage), its second to the room (`%s` the monster, `%s` the player, `%s` the damage).
 - **`kind`** is `normal`, the default and the only kind for now: spell and rob attacks are refused until monster spells are planned.
 
-Arrival and death messages, ASK text, random names, spells and groups aren't supported yet: a definition that gives them (`arrivemsg`, `deathmsg`, `talktext`, `namelist`, `spells`, `group`, ...) is refused with a clear error, not silently cut down.
+Spells, random-event text and groups aren't supported yet: a definition that gives them (`spells`, `createspell`, `deathspell`, `randtext`, `group`, `grouprole`, `maxfollow`) is refused with a clear error, not silently cut down. `arrivemsg`, `deathmsg`, `talktext` and `namelist` name records a script defines (`sm.id.message('...')`, `sm.id.text('...')`), before or after their definitions, or stock ones.
 
 A script's monster is in the world, not the database: its count alive and last kill time aren't saved, and start fresh each time the server starts. Remove the pack and the kind is gone at the next start.
 
