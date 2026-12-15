@@ -89,6 +89,9 @@ sm.define.room{ change = { map = 1, room = 2150 }, room_type = 'Normal', minleve
 sm.define.room{ id = 'road_1', map = sm.id.map('road'), name = 'The Old Trade Road',
   desc = 'A rutted road runs west from the city gate.',
   exits = { east = { map = 1, room = 47 }, west = 'road_2' } }
+sm.define.monster{ id = 'orc_thief', name = 'orc thief', level = 4, exp = 30, maxhp = 38,
+  desc = 'A wiry orc in a patched leather jerkin, its eyes always on your purse.',
+  gender = 'he', alignment = 'chaotic evil', ac = 12, dr = 2, energy = 900 }
 ```
 
 - **What a definition is for:**
@@ -110,7 +113,8 @@ sm.define.room{ id = 'road_1', map = sm.id.map('road'), name = 'The Old Trade Ro
     - `deathroom`, `huproom` and `placed` (up to 10 item numbers);
     - hooks: `on = { before_enter = function(ctx, p) ... end, tick = ... }`, the room's own [room hooks](#room-hooks).
 
-    `flags` is a list of `Protected`, `Patrol`, `Cleanup`, `EntrySpell` and `GangHouse`, and replaces those five; the game's own flags (owned, specific monster alive) are kept. A number naming another record (a shop, spell, text block, monster, item, or a room on the same map) must name one in the world or defined earlier; 0 clears it. Several changes to one room apply in load order, each over the last. The room's live state (its monsters, floor items, last kill) is never touched.
+    `flags` is a list of `Protected`, `Patrol`, `Cleanup`, `EntrySpell` and `GangHouse`, and replaces those five; the game's own flags (owned, specific monster alive) are kept. A number naming another record (a shop, spell, text block, monster, item, or a room on the same map) must name one in the world or defined earlier; 0 clears it. `genmonster` and `specmon` may also name a monster a script defines, before or after its definition (`genmonster = sm.id.monster('orc_thief')`). Several changes to one room apply in load order, each over the last. The room's live state (its monsters, floor items, last kill) is never touched.
+  - **Monsters:** see [New monsters](#new-monsters).
 - **Tags:** `tags = { 'thrown' }` puts script-only labels on a record. Hooks read them with `sm.item(n):has_tag('thrown')`.
 
 ### New rooms and maps
@@ -136,14 +140,45 @@ sm.define.room{ change = { map = 1, room = 47 }, exits = { west = 'road_1' } }
 - **Live state:** a new room's monsters, floor items and last kill last until the server stops. They aren't saved, since the database has no such room.
 - **Removing the pack:** its rooms are gone at the next start, and its changes to the world's rooms with them.
 
+### New monsters
+
+`sm.define.monster{ id = 'orc_thief', ... }` makes a new kind of monster from scratch. A pack spawns it with `sm.room.spawn(map, room, { monster = sm.id.monster('orc_thief') })`, or a room names it as its `genmonster` or `specmon`. Stock monsters can't be changed yet (`change` is refused).
+
+| Field | Default | What |
+|---|---|---|
+| `name` | required | 1-29 characters. |
+| `level` | required | 1 to 1000. Experience for a kill is `exp` × `level`. |
+| `maxhp` | required | Hit points, 1 to 32767. |
+| `exp` | 0 | Experience per level (above). |
+| `desc` | empty | One paragraph, broken into lines of up to 70 characters, at most 4; or a list of up to 4 lines. |
+| `gender` | `It` | `It`, `He` or `She`. |
+| `alignment` | `Neutral` | `Good`, `Evil`, `Chaotic Evil`, `Neutral`, `Lawful Good`, `Neutral Evil`, `Lawful Evil`. |
+| `montype` | `Lair` | How it generates and where it may wander: a name (`Lair`, `Wanderer`, `NPC`, `Living`, `Random`, `Guard`, `Group1` to `Group32`, `Quest`, ...) or its number. It wanders only into rooms whose `mongroup` is its type's number. |
+| `genindex` | 0 | Its place in its group's generation. |
+| `energy` | 1000 | Energy a combat round. |
+| `hpregen` | 0 | Hit points regained a slow tick. |
+| `ac`, `dr`, `magicres` | 0 | Armour, damage resistance and magic resistance. |
+| `bsdefense` | 0 | Defence against backstab, 0 to 255. |
+| `followpct` | 0 | Percent chance it follows a player, 0 to 100. |
+| `charmlvl`, `charmres` | 0 | The player level needed to charm it, and its resistance to charming. |
+| `undead` | `false` | Whether "Kill Dead" affects it. |
+| `maxalive`, `regenhrs` | 0 | The most alive at once (0: no limit), and hours before it regenerates. |
+| `weapon`, `wornitem` | 0 | Items, from the world or defined by a script: its weapon, and an item whose abilities it has. |
+| `abilities` | none | Up to 10, as for classes. |
+| `tags` | none | Script-only labels. |
+
+Attacks, carried items and coins, arrival and death messages, ASK text, random names, spells and groups aren't supported yet: a definition that gives them (`attacks`, `items`, `cash`, `arrivemsg`, `deathmsg`, `talktext`, `namelist`, `spells`, `group`, ...) is refused with a clear error, not silently cut down.
+
+A script's monster is in the world, not the database: its count alive and last kill time aren't saved, and start fresh each time the server starts. Remove the pack and the kind is gone at the next start.
+
 ### Names and numbers
 
 Characters store their class and items by number, so a scripted record's number must never change.
 
-- `sm.id.item('throwing_axe')` returns the name's number. The first time a name is used, it gets a new one: classes from 16, items from 9000, shops from 900, spells from 2000, text blocks and messages from 20000.
+- `sm.id.item('throwing_axe')` returns the name's number. The first time a name is used, it gets a new one: classes from 16, items from 9000, shops from 900, spells from 2000, monsters from 9000, text blocks and messages from 20000.
 - The numbers are kept in `scripts/ids.lock`. Commit that file with the scripts. A removed name keeps its number there, so it is never given to another record.
 - Maps and rooms are named too, with `sm.id.map` and `sm.id.room` ([New rooms and maps](#new-rooms-and-maps)).
-- `sm.stock.item('long sword')` looks up a stock record by name, for any kind (`class`, `item`, `shop`, `spell`, `text`, `message`). Two stock records with the same name are an error that lists their numbers; use the number then.
+- `sm.stock.item('long sword')` looks up a stock record by name, for any kind (`class`, `item`, `shop`, `spell`, `monster`, `text`, `message`). Two stock records with the same name are an error that lists their numbers; use the number then.
 
 ### Packs
 

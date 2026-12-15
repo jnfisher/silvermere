@@ -64,6 +64,7 @@ fn built(lock: IdLock, script: &str) -> (Vec<Room>, IdLock) {
         text_blocks: &mut Vec::new(),
         messages: &mut Vec::new(),
         rooms: &mut rooms,
+        monsters: &mut Vec::new(),
     })
     .unwrap();
     (rooms, lock)

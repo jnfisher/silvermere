@@ -1,6 +1,6 @@
 //! Definitions: the records scripts add to the world, or change in it, at start.
 //!
-//! While the scripts load, `sm.define.class`, `.item`, `.shop`, `.spell`, `.text`,
+//! While the scripts load, `sm.define.class`, `.item`, `.shop`, `.spell`, `.monster`, `.text`,
 //! `.message`, `.help` and `.room` collect what each script asks for; `sm.id.<kind>(name)` gives the number of a
 //! named record (from `ids.lock`, or a new one) and `sm.stock.<kind>(name)` the number of a
 //! stock record by its name in the imported world. Nothing touches the world during the
@@ -13,14 +13,16 @@ use std::rc::Rc;
 
 use mlua::{Lua, Table, Value};
 use silvermere_types::enums::{
-    Ability, ArmourType, Currency, ExitType, GangHouse, Magery, RoomType, WeaponClass, WeaponType,
+    Ability, Alignment, ArmourType, Currency, ExitType, GangHouse, Gender, GroupRole, Magery,
+    MonsterAttackType, MonsterType, RoomType, WeaponClass, WeaponType,
 };
 use silvermere_types::flags::RoomFlags;
 use silvermere_types::ids::{
     ClassNo, ItemNo, MessageNo, MonsterNo, RoomId, RoomKey, ShopNo, SpellNo, TextBlockNo,
 };
 use silvermere_types::records::{
-    Class, Exit, Item, Message, Room, Shop, ShopSlot, Spell, TextBlock,
+    Class, Coins, Exit, Item, KnownMonster, Message, MonsterAttack, MonsterItem, MonsterSpell,
+    Room, Shop, ShopSlot, Spell, TextBlock,
 };
 
 use crate::ids::{IdError, IdLock, Kind, scoped};
@@ -39,8 +41,6 @@ pub struct StockNames {
     rooms: HashSet<(u32, u32)>,
     /// Each map of the world's highest room number.
     highest: HashMap<u32, u32>,
-    /// The world's monster numbers.
-    monsters: HashSet<i64>,
     /// The world already has the scripts' records: the scripts run again after their
     /// definitions went in (the engine's start), so a new room is found in the world.
     pub applied: bool,
@@ -82,14 +82,14 @@ impl StockNames {
         self.rooms.contains(&(map, room))
     }
 
-    /// Records a monster of the world.
+    /// Records a monster of the world, without its name.
     pub fn add_monster(&mut self, number: i64) {
-        self.monsters.insert(number);
+        self.add(Kind::Monster, number, "");
     }
 
     /// Whether the world has monster `n`.
     pub fn has_monster(&self, n: i64) -> bool {
-        self.monsters.contains(&n)
+        self.has(Kind::Monster, n)
     }
 
     /// Whether the world has a record of `kind` numbered `n`.
@@ -215,6 +215,41 @@ pub struct SpellDef {
     pub abilities: Option<Vec<(Ability, i16)>>,
 }
 
+/// `sm.define.monster`: a new monster kind, built from scratch (every field not given takes
+/// its default: no armour, no attacks, no items).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MonsterDef {
+    pub number: i64,
+    pub name: String,
+    pub desc: Vec<String>,
+    pub gender: Gender,
+    pub alignment: Alignment,
+    pub level: u32,
+    pub exp: i32,
+    pub maxhp: i16,
+    pub hpregen: i16,
+    pub energy: u16,
+    pub ac: i16,
+    pub dr: i16,
+    pub magicres: i16,
+    pub bsdefense: u8,
+    pub followpct: i16,
+    pub charmlvl: u16,
+    pub charmres: i16,
+    pub undead: bool,
+    pub maxalive: u16,
+    pub regenhrs: u8,
+    pub montype: MonsterType,
+    pub genindex: i16,
+    pub weapon: i32,
+    pub wornitem: i32,
+    pub abilities: Vec<(Ability, i16)>,
+}
+
+/// A monster description's longest line, and its most lines.
+pub const MONSTER_DESC_WIDTH: usize = 70;
+pub const MONSTER_DESC_LINES: usize = 4;
+
 /// `sm.define.text`: a new block, or a stock one replaced.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TextDef {
@@ -307,15 +342,21 @@ pub const DESC_LINES: usize = 7;
 /// `text` as a room description: the words in lines of at most [`DESC_WIDTH`] characters,
 /// at most [`DESC_LINES`] of them.
 pub fn wrap_desc(text: &str) -> Result<Vec<String>, String> {
+    wrap_lines(text, DESC_WIDTH, DESC_LINES, "a room")
+}
+
+/// `text`'s words in lines of at most `width` characters, at most `most` of them (`whose`
+/// is what the lines describe, for the error).
+fn wrap_lines(text: &str, width: usize, most: usize, whose: &str) -> Result<Vec<String>, String> {
     let mut lines: Vec<String> = Vec::new();
     let mut line = String::new();
     for word in text.split_whitespace() {
-        if word.len() > DESC_WIDTH {
+        if word.len() > width {
             return Err(format!(
-                "the word `{word}` is longer than a line ({DESC_WIDTH} characters)"
+                "the word `{word}` is longer than a line ({width} characters)"
             ));
         }
-        if !line.is_empty() && line.len() + 1 + word.len() > DESC_WIDTH {
+        if !line.is_empty() && line.len() + 1 + word.len() > width {
             lines.push(std::mem::take(&mut line));
         }
         if !line.is_empty() {
@@ -326,9 +367,9 @@ pub fn wrap_desc(text: &str) -> Result<Vec<String>, String> {
     if !line.is_empty() {
         lines.push(line);
     }
-    if lines.len() > DESC_LINES {
+    if lines.len() > most {
         return Err(format!(
-            "the description takes {} lines of {DESC_WIDTH} characters; a room has {DESC_LINES}",
+            "the description takes {} lines of {width} characters; {whose} has {most}",
             lines.len()
         ));
     }
@@ -363,6 +404,7 @@ pub struct Definitions {
     pub items: Vec<ItemDef>,
     pub shops: Vec<ShopDef>,
     pub spells: Vec<SpellDef>,
+    pub monsters: Vec<MonsterDef>,
     pub texts: Vec<TextDef>,
     pub messages: Vec<MessageDef>,
     pub help: Vec<HelpDef>,
@@ -467,6 +509,14 @@ pub fn install(lua: &Lua, lock: IdLock, stock: StockNames) -> mlua::Result<Colle
         lua.create_function(move |lua, t: Table| {
             c.note_caller(lua);
             c.spell(&t)
+        })?,
+    )?;
+    let c = col.clone();
+    define.raw_set(
+        "monster",
+        lua.create_function(move |lua, t: Table| {
+            c.note_caller(lua);
+            c.monster(&t)
         })?,
     )?;
     let c = col.clone();
@@ -621,6 +671,42 @@ fn by_name<T: Copy + std::fmt::Debug>(all: &[T], name: &str) -> Option<T> {
     all.iter()
         .copied()
         .find(|v| format!("{v:?}").eq_ignore_ascii_case(name))
+}
+
+/// As [`by_name`], ignoring spaces, `-` and `_` (`'chaotic evil'` is `ChaoticEvil`).
+fn by_loose_name<T: Copy + std::fmt::Debug>(all: &[T], name: &str) -> Option<T> {
+    let squash = |s: &str| -> String {
+        s.chars()
+            .filter(|c| !matches!(c, ' ' | '-' | '_'))
+            .flat_map(char::to_lowercase)
+            .collect()
+    };
+    let want = squash(name);
+    all.iter()
+        .copied()
+        .find(|v| squash(&format!("{v:?}")) == want)
+}
+
+/// The names of `all`, for an error: `Good, Evil, ...`.
+fn names_of<T: std::fmt::Debug>(all: &[T]) -> String {
+    all.iter()
+        .map(|v| format!("{v:?}"))
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+/// A whole number field in `lo..=hi`, or `default` when not given.
+fn ranged<T>(t: &Table, what: &str, key: &str, lo: i64, hi: i64, default: T) -> mlua::Result<T>
+where
+    T: TryFrom<i64>,
+{
+    let Some(v) = opt::<i64>(t, what, key)? else {
+        return Ok(default);
+    };
+    if v < lo || v > hi {
+        return Err(err(what, format!("`{key}` is {lo} to {hi}, not {v}")));
+    }
+    T::try_from(v).map_err(|_| err(what, format!("`{key}` is {lo} to {hi}")))
 }
 
 fn abilities(t: &Table, what: &str, max: usize) -> mlua::Result<Vec<(Ability, i16)>> {
@@ -1027,6 +1113,152 @@ impl Collector {
         Ok(())
     }
 
+    /// Whether `n` is a number of `kind` named this load (by `sm.id` or a definition's
+    /// `id`): [`Collector::finish`] checks every such name is defined.
+    fn named_number(&self, kind: Kind, n: i64) -> bool {
+        let st = self.0.borrow();
+        st.named
+            .iter()
+            .any(|(k, name)| *k == kind && st.lock.get(kind, name) == Some(n))
+    }
+
+    fn monster(&self, t: &Table) -> mlua::Result<()> {
+        let w = "monster";
+        if opt::<Value>(t, w, "change")?.is_some() {
+            return Err(err(
+                w,
+                "changing a stock monster isn't possible yet: give `id` for a new one",
+            ));
+        }
+        let Target::New(number) = self.target(t, Kind::Monster, w)? else {
+            unreachable!("only `id` reaches here");
+        };
+        // the parts of a monster later steps add: refused clearly, not dropped
+        for key in [
+            "attacks",
+            "items",
+            "cash",
+            "spells",
+            "createspell",
+            "deathspell",
+            "group",
+            "grouprole",
+            "maxfollow",
+            "arrivemsg",
+            "deathmsg",
+            "talktext",
+            "namelist",
+            "randtext",
+        ] {
+            if opt::<Value>(t, w, key)?.is_some() {
+                return Err(err(w, format!("`{key}` isn't supported yet")));
+            }
+        }
+        let name: String = opt(t, w, "name")?.ok_or_else(|| err(w, "a monster needs a `name`"))?;
+        if name.trim().is_empty() || name.len() > 29 {
+            return Err(err(w, "a monster name is 1-29 characters"));
+        }
+        let desc = match opt::<Value>(t, w, "desc")? {
+            None => Vec::new(),
+            Some(Value::String(s)) => wrap_lines(
+                &s.to_str()?,
+                MONSTER_DESC_WIDTH,
+                MONSTER_DESC_LINES,
+                "a monster",
+            )
+            .map_err(|e| err(w, e))?,
+            Some(_) => {
+                let lines = text_lines(t, w, "desc", MONSTER_DESC_LINES)?.unwrap_or_default();
+                if lines.iter().any(|l| l.len() > MONSTER_DESC_WIDTH) {
+                    return Err(err(
+                        w,
+                        format!("a description line is at most {MONSTER_DESC_WIDTH} characters"),
+                    ));
+                }
+                lines
+            }
+        };
+        let gender = match opt::<String>(t, w, "gender")? {
+            None => Gender::It,
+            Some(s) => by_loose_name(Gender::ALL, &s).ok_or_else(|| {
+                err(
+                    w,
+                    format!("unknown gender `{s}` ({})", names_of(Gender::ALL)),
+                )
+            })?,
+        };
+        let alignment = match opt::<String>(t, w, "alignment")? {
+            None => Alignment::Neutral,
+            Some(s) => by_loose_name(Alignment::ALL, &s).ok_or_else(|| {
+                err(
+                    w,
+                    format!("unknown alignment `{s}` ({})", names_of(Alignment::ALL)),
+                )
+            })?,
+        };
+        let montype = match opt::<Value>(t, w, "montype")? {
+            None => MonsterType::Lair,
+            Some(Value::Integer(n)) => u16::try_from(n)
+                .ok()
+                .map(MonsterType::from_code)
+                .filter(|m| !matches!(m, MonsterType::Unknown(_)))
+                .ok_or_else(|| err(w, format!("montype = {n}: no such type")))?,
+            Some(Value::String(s)) => {
+                let s = s.to_str()?;
+                by_loose_name(MonsterType::ALL, &s).ok_or_else(|| {
+                    err(
+                        w,
+                        format!("unknown montype `{}` ({})", &*s, names_of(MonsterType::ALL)),
+                    )
+                })?
+            }
+            Some(_) => return Err(err(w, "`montype` is a name or a number")),
+        };
+        let level: u32 = opt(t, w, "level")?.ok_or_else(|| err(w, "a monster needs a `level`"))?;
+        if !(1..=1000).contains(&level) {
+            return Err(err(w, format!("`level` is 1 to 1000, not {level}")));
+        }
+        let maxhp: i64 = opt(t, w, "maxhp")?.ok_or_else(|| err(w, "a monster needs `maxhp`"))?;
+        if !(1..=i64::from(i16::MAX)).contains(&maxhp) {
+            return Err(err(w, format!("`maxhp` is 1 to {}, not {maxhp}", i16::MAX)));
+        }
+        let item = |key: &str| -> mlua::Result<i32> {
+            let v: i32 = self.reference(t, w, key, Kind::Item)?.unwrap_or(0);
+            Ok(v)
+        };
+        let i16max = i64::from(i16::MAX);
+        let def = MonsterDef {
+            number,
+            name,
+            desc,
+            gender,
+            alignment,
+            level,
+            exp: ranged(t, w, "exp", 0, i64::from(i32::MAX), 0)?,
+            maxhp: maxhp as i16,
+            hpregen: ranged(t, w, "hpregen", 0, i16max, 0)?,
+            energy: ranged(t, w, "energy", 1, i64::from(u16::MAX), 1000)?,
+            ac: ranged(t, w, "ac", 0, i16max, 0)?,
+            dr: ranged(t, w, "dr", 0, i16max, 0)?,
+            magicres: ranged(t, w, "magicres", 0, i16max, 0)?,
+            bsdefense: ranged(t, w, "bsdefense", 0, 255, 0)?,
+            followpct: ranged(t, w, "followpct", 0, 100, 0)?,
+            charmlvl: ranged(t, w, "charmlvl", 0, i64::from(u16::MAX), 0)?,
+            charmres: ranged(t, w, "charmres", 0, i16max, 0)?,
+            undead: opt::<bool>(t, w, "undead")?.unwrap_or(false),
+            maxalive: ranged(t, w, "maxalive", 0, i64::from(u16::MAX), 0)?,
+            regenhrs: ranged(t, w, "regenhrs", 0, 255, 0)?,
+            montype,
+            genindex: ranged(t, w, "genindex", 0, i16max, 0)?,
+            weapon: item("weapon")?,
+            wornitem: item("wornitem")?,
+            abilities: abilities(t, w, silvermere_types::NRECABILS)?,
+        };
+        self.tags(t, w, Kind::Monster, number)?;
+        self.0.borrow_mut().defs.monsters.push(def);
+        Ok(())
+    }
+
     /// A number naming a record of `kind`: 0 (none), or one in the world or defined.
     fn reference<T>(&self, t: &Table, what: &str, key: &str, kind: Kind) -> mlua::Result<Option<T>>
     where
@@ -1184,6 +1416,7 @@ impl Collector {
             if let Some(n) = v
                 && n != 0
                 && !self.0.borrow().stock.has_monster(i64::from(n))
+                && !self.named_number(Kind::Monster, i64::from(n))
             {
                 return Err(err(w, format!("{key} = {n}: no such monster")));
             }
@@ -1485,6 +1718,7 @@ pub struct WorldRecords<'a> {
     pub text_blocks: &'a mut Vec<TextBlock>,
     pub messages: &'a mut Vec<Message>,
     pub rooms: &'a mut Vec<Room>,
+    pub monsters: &'a mut Vec<KnownMonster>,
 }
 
 impl Definitions {
@@ -1725,6 +1959,50 @@ impl Definitions {
             }
             replace_or_push(w.spells, rec, |x| x.number);
         }
+        for m in &self.monsters {
+            let n = m.number;
+            if w.monsters.iter().any(|x| i64::from(x.number.0) == n) {
+                problems.push(format!("monster {n}: the world has it already"));
+                continue;
+            }
+            for (key, item) in [("weapon", m.weapon), ("wornitem", m.wornitem)] {
+                if item != 0 && !w.items.iter().any(|x| x.number.0 == item) {
+                    problems.push(format!("monster {n}: {key} {item} is not in the world"));
+                }
+            }
+            let mut rec = blank_monster(MonsterNo(n as i32));
+            let mut desc: [String; 4] = Default::default();
+            for (slot, l) in desc.iter_mut().zip(&m.desc) {
+                slot.clone_from(l);
+            }
+            rec.name.clone_from(&m.name);
+            rec.desc = desc;
+            rec.gender = m.gender;
+            rec.alignment = m.alignment;
+            rec.level = m.level;
+            rec.exp = m.exp;
+            rec.maxhp = m.maxhp;
+            rec.hpregen = m.hpregen;
+            rec.energy = m.energy;
+            rec.ac = m.ac;
+            rec.dr = m.dr;
+            rec.magicres = m.magicres;
+            rec.bsdefense = m.bsdefense;
+            rec.followpct = m.followpct;
+            rec.charmlvl = m.charmlvl;
+            rec.charmres = m.charmres;
+            rec.undead = u8::from(m.undead);
+            rec.maxalive = m.maxalive;
+            rec.regenhrs = m.regenhrs;
+            rec.montype = m.montype;
+            rec.genindex = m.genindex;
+            rec.weapon = ItemNo(m.weapon);
+            rec.wornitem = ItemNo(m.wornitem);
+            if let Err(e) = set_abilities(&mut rec.abilities, &m.abilities) {
+                problems.push(format!("monster {n}: {e}"));
+            }
+            w.monsters.push(rec);
+        }
         for r in self.rooms.iter().filter(|r| r.new) {
             let key = RoomKey::new(r.map, r.room);
             if w.rooms.iter().any(|x| x.key == key) {
@@ -1749,6 +2027,73 @@ impl Definitions {
         } else {
             Err(problems)
         }
+    }
+}
+
+/// A monster record with nothing in it: no armour, attacks, items, spells or texts.
+pub fn blank_monster(number: MonsterNo) -> KnownMonster {
+    let attack = MonsterAttack {
+        kind: MonsterAttackType::None,
+        accuracy: 0,
+        pct: 0,
+        min: 0,
+        max: 0,
+        hitmsg: MessageNo(0),
+        defmsg: MessageNo(0),
+        missmsg: MessageNo(0),
+        energy: 0,
+        hitspell: SpellNo(0),
+    };
+    KnownMonster {
+        number,
+        name: String::new(),
+        montype: MonsterType::Lair,
+        level: 1,
+        genindex: 0,
+        wornitem: ItemNo(0),
+        weapon: ItemNo(0),
+        dr: 0,
+        ac: 0,
+        group: 0,
+        followpct: 0,
+        magicres: 0,
+        bsdefense: 0,
+        exp: 0,
+        maxhp: 1,
+        energy: 1000,
+        hpregen: 0,
+        abilities: [(Ability::None, 0); silvermere_types::NRECABILS],
+        maxalive: 0,
+        curalive: 0,
+        grouprole: GroupRole::Solo,
+        maxfollow: 0,
+        undead: 0,
+        alignment: Alignment::Neutral,
+        regenhrs: 0,
+        killed_at: 0,
+        arrivemsg: MessageNo(0),
+        deathmsg: MessageNo(0),
+        items: [MonsterItem {
+            item: ItemNo(0),
+            uses: 0,
+            pct: 0,
+        }; silvermere_types::NMONITEMS],
+        cash: Coins::default(),
+        talktext: TextBlockNo(0),
+        charmlvl: 0,
+        namelist: 0,
+        attacks: [attack; silvermere_types::NMONATTACKS],
+        randtext: TextBlockNo(0),
+        charmres: 0,
+        deathspell: SpellNo(0),
+        createspell: SpellNo(0),
+        spells: [MonsterSpell {
+            spell: SpellNo(0),
+            pct: 0,
+            level: 0,
+        }; silvermere_types::NMONSPELLS],
+        desc: Default::default(),
+        gender: Gender::It,
     }
 }
 

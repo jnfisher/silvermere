@@ -103,6 +103,7 @@ fn apply(d: &Definitions, rooms: &mut Vec<Room>) -> Result<(), Vec<String>> {
         text_blocks: &mut Vec::new(),
         messages: &mut Vec::new(),
         rooms,
+        monsters: &mut Vec::new(),
     })
 }
 

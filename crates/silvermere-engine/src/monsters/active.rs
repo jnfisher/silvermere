@@ -530,6 +530,10 @@ pub fn save_room(world: &mut World, room: RoomKey) {
 
 /// Writes a known monster's live part (`curalive`, `killed_at`).
 pub fn save_known_monster(world: &mut World, n: MonsterNo) {
+    // a script's monster isn't in the database: the scripts make it again at each start
+    if world.script_monsters.contains(&n) {
+        return;
+    }
     if let Some(k) = world.monsters.get(&n) {
         let req = PersistRequest::MonsterState {
             number: n,
