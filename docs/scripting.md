@@ -255,10 +255,15 @@ sm.on('war:front_moved', function(front) ... end)
 - **Discovery:** `sm.events()` lists every declared pack event, and `sm.events('war')` only one pack's, sorted by name. Each entry has `name` (`'war:front_moved'`), `pack`, `event` (`'front_moved'`) and `returns`. Events are listed once their pack has loaded.
 - **`sm.listening(event)`** says whether anything subscribes to an event, a pack's or the engine's (`'login'`). It's cheap: check it before building text or tables nobody will see.
 
+### The clock
+
+`sm.now()` is the server's clock: Unix seconds, UTC, the time of the input or tick being handled.
+
 ### Debug files
 
 `sm.debug_write(name, line)` appends a line to a server-side file for watching what a script does: `<data_dir>/logs/debug/<pack>--<name>.log`, so each pack writes only its own files (a loose script's are `scripts--<name>.log`). The sysop turns it on with `[scripts.debug]` ([config.md](config.md)); off, it writes nothing and returns false, so a pack can leave its debug lines in. It returns true when the line was written.
 
+- **Each line** starts with the time it was written, UTC (`2026-12-15T08:00:00Z spawned an orc`).
 - **The name** is 1-48 lower-case letters, digits, `_` and `-`; anything else (a path, say) is the script's error.
 - **The cap:** a file that would grow past `scripts.debug.file_kb` becomes `<name>.log.1`, replacing the last one, and a new file starts.
 - **Writing is done at once,** on the game's own thread: fine for debugging, but don't log every blow on a live server.

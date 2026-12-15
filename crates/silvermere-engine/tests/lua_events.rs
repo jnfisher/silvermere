@@ -234,13 +234,34 @@ end)
 
     w.script_debug = Some(lua::DebugSink {
         dir: dir.clone(),
-        max_bytes: 8,
+        max_bytes: 50,
     });
+    w.wall = 1_765_785_600;
     login(&mut w);
     assert_eq!(log(&w), vec!["true", "true", "true", "false"]);
     let read = |f: &str| std::fs::read_to_string(dir.join(f)).unwrap();
-    // "one\ntwo\n" fills the 8 bytes; "three" rolls it over
-    assert_eq!(read("war--spawns.log.1"), "one\ntwo\n");
-    assert_eq!(read("war--spawns.log"), "three\n");
+    // each line is stamped with the time (25 bytes a line here): two fill the 50 bytes,
+    // and the third rolls the file over
+    assert_eq!(
+        read("war--spawns.log.1"),
+        "2025-12-15T08:00:00Z one\n2025-12-15T08:00:00Z two\n"
+    );
+    assert_eq!(read("war--spawns.log"), "2025-12-15T08:00:00Z three\n");
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn now_is_the_servers_clock() {
+    let mut w = tiny_world(ROOMS);
+    scripted(
+        &mut w,
+        &[(
+            "packs/war/war.lua",
+            "sm.on('login', function() log = { tostring(sm.now()) } end)",
+        )],
+    )
+    .expect("scripts start");
+    w.wall = 1_765_785_600;
+    login(&mut w);
+    assert_eq!(log(&w), vec!["1765785600"]);
 }
