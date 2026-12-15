@@ -252,6 +252,8 @@ sm.on('war:front_moved', function(front) ... end)
 - **`returns`:** `'none'` (the default) ignores what subscribers return; `'first'` stops at the first one that returns something other than nil and gives that back; `'edit'` calls every subscriber with tables they change in place, as `fighter` does. An event nobody subscribes to returns nil at once.
 - **A subscriber that fails** is logged and skipped, and the rest still run. Subscribers run inside the hook that fired the event, under its budget and tier.
 - **Nesting:** an event fired from inside a subscriber is fine, to a depth of 8; deeper, it isn't fired and a warning is logged.
+- **Discovery:** `sm.events()` lists every declared pack event, and `sm.events('war')` only one pack's, sorted by name. Each entry has `name` (`'war:front_moved'`), `pack`, `event` (`'front_moved'`) and `returns`. Events are listed once their pack has loaded.
+- **`sm.listening(event)`** says whether anything subscribes to an event, a pack's or the engine's (`'login'`). It's cheap: check it before building text or tables nobody will see.
 
 ### Roll hooks
 
