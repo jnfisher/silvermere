@@ -145,12 +145,19 @@ impl Record {
         });
     }
 
-    /// The records it added or changed, as `table:key`.
+    /// The records it added or changed, as `table:key`. Action names are case-insensitive
+    /// in the schema, so their key is folded here.
     pub fn touched(&self) -> BTreeSet<String> {
         self.changes
             .iter()
             .filter(|c| matches!(c.kind, ChangeKind::Added | ChangeKind::Updated))
-            .map(|c| format!("{}:{}", c.table, c.key))
+            .map(|c| {
+                let key = match c.table {
+                    ModTable::Actions => c.key.trim().to_ascii_lowercase(),
+                    _ => c.key.clone(),
+                };
+                format!("{}:{key}", c.table)
+            })
             .collect()
     }
 
@@ -653,17 +660,23 @@ impl Installer {
         }
         if !force {
             let mine = rec.touched();
-            let later: Vec<String> = self
-                .records()
-                .into_iter()
-                .filter(|r| r.status == Status::Applied && r.at > rec.at)
-                .filter(|r| !r.touched().is_disjoint(&mine))
-                .map(|r| r.id)
-                .collect();
+            let mut later = Vec::new();
+            let mut records = BTreeSet::new();
+            for r in self.records() {
+                if r.status != Status::Applied || r.at <= rec.at {
+                    continue;
+                }
+                let common: BTreeSet<String> = mine.intersection(&r.touched()).cloned().collect();
+                if !common.is_empty() {
+                    later.push(r.id);
+                    records.extend(common);
+                }
+            }
             if !later.is_empty() {
                 let why = format!(
-                    "a later mod changed some of the same records ({}); undo it first, or force",
-                    later.join(", ")
+                    "a later mod changed some of the same records ({}; overlapping: {}); undo it first, or force",
+                    later.join(", "),
+                    records.into_iter().collect::<Vec<_>>().join(", ")
                 );
                 return Err(Failure::new(StatusCode::CONFLICT, "later_mods", rec, why));
             }
