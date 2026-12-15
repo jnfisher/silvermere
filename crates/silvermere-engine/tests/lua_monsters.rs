@@ -13,7 +13,7 @@ use silvermere_script::{IdLock, Tier};
 use silvermere_types::enums::{Alignment, MonsterType};
 use silvermere_types::ids::{ActiveMonsterId, MonsterNo, RoomKey};
 
-use crate::casting::{ROOM, druid, world};
+use crate::casting::{ROOM, druid, lines, world};
 
 const THIEF: MonsterNo = MonsterNo(9000);
 
@@ -23,7 +23,11 @@ const PACK: &str = "
       desc = 'A wiry orc in a patched leather jerkin, its eyes always on your purse.',
       gender = 'he', alignment = 'chaotic evil',
       level = 4, exp = 30, maxhp = 38, energy = 900, ac = 12, dr = 2,
+      attacks = { { pct = 100, accuracy = 200, min = 4, max = 4, energy = 300,
+                    hitmsg = sm.id.message('stab') } },
     }
+    sm.define.message{ id = 'stab',
+      texts = { '%s stabs you for %d damage!', '%s stabs %s for %s damage!', '' } }
     sm.on('spawn_thief', function(map, room)
       local m = sm.room.spawn(map, room, { monster = sm.id.monster('orc_thief') })
       return m and m.id or false
@@ -94,6 +98,44 @@ fn a_pack_monster_spawns_and_dies_like_a_stock_one() {
     assert!(
         !wrote_state,
         "a pack monster's kill isn't written to the database"
+    );
+    lua::stop();
+}
+
+#[test]
+fn a_pack_monster_attacks_with_its_own_attack_and_words() {
+    use silvermere_engine::combat::attack_monster_user;
+
+    let mut w = scripted();
+    let id = druid(&mut w, "Ayla", 5);
+    w.rooms.get_mut(&RoomKey::new(1, ROOM)).unwrap().maxmonsters = 2;
+    let got = lua::fire(&mut w, "spawn_thief", Tier::Action, |_, lua| {
+        (1, ROOM).into_lua_multi(lua)
+    });
+    let Some(Value::Integer(n)) = got.into_iter().next() else {
+        panic!("no orc thief spawned")
+    };
+    let mon = ActiveMonsterId(n as i32);
+    lines(&mut w, id);
+    // accuracy 200 hits nearly always; a few rounds make sure of one
+    let mut seen = Vec::new();
+    for _ in 0..10 {
+        if let Some(m) = w.active_monsters.values_mut().find(|m| m.number == mon) {
+            m.energy = m.maxenergy as u16;
+        }
+        attack_monster_user(&mut w, mon, id);
+        seen.extend(lines(&mut w, id));
+        if seen
+            .iter()
+            .any(|l| *l == "Orc thief stabs you for 4 damage!")
+        {
+            break;
+        }
+    }
+    assert!(
+        seen.iter()
+            .any(|l| *l == "Orc thief stabs you for 4 damage!"),
+        "{seen:?}"
     );
     lua::stop();
 }

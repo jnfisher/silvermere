@@ -166,8 +166,25 @@ sm.define.room{ change = { map = 1, room = 47 }, exits = { west = 'road_1' } }
 | `weapon`, `wornitem` | 0 | Items, from the world or defined by a script: its weapon, and an item whose abilities it has. |
 | `abilities` | none | Up to 10, as for classes. |
 | `tags` | none | Script-only labels. |
+| `attacks` | none | Up to 5 attacks, below. |
 
-Attacks, carried items and coins, arrival and death messages, ASK text, random names, spells and groups aren't supported yet: a definition that gives them (`attacks`, `items`, `cash`, `arrivemsg`, `deathmsg`, `talktext`, `namelist`, `spells`, `group`, ...) is refused with a clear error, not silently cut down.
+```lua
+sm.define.message{ id = 'stab',
+  texts = { '%s stabs you for %d damage!', '%s stabs %s for %s damage!', '' } }
+sm.define.monster{ id = 'orc_thief', name = 'orc thief', level = 4, maxhp = 38,
+  attacks = {
+    { pct = 70, accuracy = 20, min = 2, max = 7, energy = 300, hitmsg = sm.id.message('stab') },
+    { pct = 30, min = 1, max = 3, energy = 200 },
+  } }
+```
+
+- **`pct`** (required) is the attack's own percent chance of being the one used for a blow. The attacks' `pct` must add up to 100.
+- **`energy`** (required) is what one blow costs, out of the monster's `energy` a round.
+- **`min`, `max`** are the damage range (0 by default), and **`accuracy`** its accuracy (0).
+- **`hitmsg`, `defmsg`, `missmsg`** name messages (`sm.define.message`, or stock ones) for a hit, a blow armour deflects or the player dodges, and a miss. Without them the game uses its own wording. A hit message's first text goes to the player (`%s` the monster, `%d` the damage), its second to the room (`%s` the monster, `%s` the player, `%s` the damage).
+- **`kind`** is `normal`, the default and the only kind for now: spell and rob attacks are refused until monster spells are planned.
+
+Carried items and coins, arrival and death messages, ASK text, random names, spells and groups aren't supported yet: a definition that gives them (`items`, `cash`, `arrivemsg`, `deathmsg`, `talktext`, `namelist`, `spells`, `group`, ...) is refused with a clear error, not silently cut down.
 
 A script's monster is in the world, not the database: its count alive and last kill time aren't saved, and start fresh each time the server starts. Remove the pack and the kind is gone at the next start.
 
