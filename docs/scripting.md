@@ -351,6 +351,7 @@ A clause that returns `false` stops the line, as a failed check does.
   - **Methods:**
     - `p:tell(text)` and `p:say_room(text)`: one line to the player, or to the others in the room.
     - `p:tell(text, colour)` and `p:say_room(text, colour)`: the line in `'red'` (as the game's refusals and your blows' damage are), `'yellow'`, `'green'`, `'cyan'` or `'white'`. The colour ends with the line. Any other colour is an error.
+    - `p:tell(text, { tag = 'dbg', colour = 'cyan' })`: a tagged line, which starts with `[dbg] ` exactly, for a client trigger to match (to hide it, or log it apart). A tag is 1-16 lower-case letters, digits and `_`; `colour` is as above and may be left out.
     - `p:wearing(location)`: the item worn there (`'OffHand'`, `'Head'`, ...) or nil.
     - `p:carries()`: a list of item numbers in the pack.
     - `p:give(item)`: to the pack, or to the floor when the pack is full. Returns `'pack'`, `'floor'`, or `'none'` for a limited item with no copy free.
