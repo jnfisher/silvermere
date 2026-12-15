@@ -245,6 +245,10 @@ pub struct MonsterDef {
     pub wornitem: i32,
     pub abilities: Vec<(Ability, i16)>,
     pub attacks: Vec<MonsterAttackDef>,
+    /// Items it may carry, each by its own chance: (item, uses, percent).
+    pub items: Vec<(i32, i16, u8)>,
+    /// The most coins of each kind it carries; each is rolled from 0 to this.
+    pub cash: Coins,
 }
 
 /// One of a defined monster's attacks: a normal (weapon) attack.
@@ -709,6 +713,36 @@ fn names_of<T: std::fmt::Debug>(all: &[T]) -> String {
         .map(|v| format!("{v:?}"))
         .collect::<Vec<_>>()
         .join(", ")
+}
+
+/// A monster's `cash`: the most of each coin, `{ gold = 3, silver = 20 }`.
+fn monster_cash(t: &Table, w: &str) -> mlua::Result<Coins> {
+    let Some(c) = opt::<Table>(t, w, "cash")? else {
+        return Ok(Coins::default());
+    };
+    for pair in c.pairs::<Value, Value>() {
+        let (k, _) = pair?;
+        let ok = matches!(&k, Value::String(s)
+            if matches!(s.to_str().as_deref(), Ok("copper" | "silver" | "gold" | "platinum" | "runic")));
+        if !ok {
+            return Err(err(
+                w,
+                format!(
+                    "`cash` takes copper, silver, gold, platinum and runic, not `{}`",
+                    k.to_string().unwrap_or_default()
+                ),
+            ));
+        }
+    }
+    let at = format!("{w} cash");
+    let most = i64::from(u32::MAX);
+    Ok(Coins {
+        copper: ranged(&c, &at, "copper", 0, most, 0)?,
+        silver: ranged(&c, &at, "silver", 0, most, 0)?,
+        gold: ranged(&c, &at, "gold", 0, most, 0)?,
+        platinum: ranged(&c, &at, "platinum", 0, most, 0)?,
+        runic: ranged(&c, &at, "runic", 0, most, 0)?,
+    })
 }
 
 /// A whole number field in `lo..=hi`, or `default` when not given.
@@ -1216,6 +1250,40 @@ impl Collector {
         Ok(out)
     }
 
+    /// A monster's `items`: up to 10, each `{ item = n, pct = p, uses = u }`.
+    fn monster_items(&self, t: &Table, w: &str) -> mlua::Result<Vec<(i32, i16, u8)>> {
+        let Some(list) = opt::<Table>(t, w, "items")? else {
+            return Ok(Vec::new());
+        };
+        let mut out = Vec::new();
+        for (i, e) in list.sequence_values::<Table>().enumerate() {
+            let e = e.map_err(|_| err(w, "each item is a table: { item = n, pct = p }"))?;
+            let at = format!("{w} item {}", i + 1);
+            let item: i32 = opt(&e, &at, "item")?.ok_or_else(|| err(&at, "give `item`"))?;
+            let n = i64::from(item);
+            if !self.0.borrow().stock.has(Kind::Item, n)
+                && !self.defined_number(Kind::Item, n)
+                && !self.named_number(Kind::Item, n)
+            {
+                return Err(err(&at, format!("item = {item}: no such item")));
+            }
+            let pct: i64 = opt(&e, &at, "pct")?
+                .ok_or_else(|| err(&at, "give `pct`, the percent chance it carries the item"))?;
+            if !(1..=100).contains(&pct) {
+                return Err(err(&at, format!("`pct` is 1 to 100, not {pct}")));
+            }
+            let uses: i16 = ranged(&e, &at, "uses", 0, i64::from(i16::MAX), 0)?;
+            out.push((item, uses, pct as u8));
+        }
+        if out.len() > silvermere_types::NMONITEMS {
+            return Err(err(
+                w,
+                format!("at most {} items", silvermere_types::NMONITEMS),
+            ));
+        }
+        Ok(out)
+    }
+
     fn monster(&self, t: &Table) -> mlua::Result<()> {
         let w = "monster";
         if opt::<Value>(t, w, "change")?.is_some() {
@@ -1229,8 +1297,6 @@ impl Collector {
         };
         // the parts of a monster later steps add: refused clearly, not dropped
         for key in [
-            "items",
-            "cash",
             "spells",
             "createspell",
             "deathspell",
@@ -1347,6 +1413,8 @@ impl Collector {
             wornitem: item("wornitem")?,
             abilities: abilities(t, w, silvermere_types::NRECABILS)?,
             attacks: self.monster_attacks(t, w)?,
+            items: self.monster_items(t, w)?,
+            cash: monster_cash(t, w)?,
         };
         self.tags(t, w, Kind::Monster, number)?;
         self.0.borrow_mut().defs.monsters.push(def);
@@ -2092,6 +2160,17 @@ impl Definitions {
             rec.genindex = m.genindex;
             rec.weapon = ItemNo(m.weapon);
             rec.wornitem = ItemNo(m.wornitem);
+            for (slot, &(item, uses, pct)) in rec.items.iter_mut().zip(&m.items) {
+                if !w.items.iter().any(|x| x.number.0 == item) {
+                    problems.push(format!("monster {n}: item {item} is not in the world"));
+                }
+                *slot = MonsterItem {
+                    item: ItemNo(item),
+                    uses,
+                    pct,
+                };
+            }
+            rec.cash = m.cash;
             // the game picks an attack by cumulative percent: each slot holds the running total
             let mut upto = 0u8;
             for (slot, a) in rec.attacks.iter_mut().zip(&m.attacks) {

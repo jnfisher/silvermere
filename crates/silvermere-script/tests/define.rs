@@ -819,8 +819,8 @@ fn bad_monsters_are_refused_with_the_reason() {
             "weapon = 4444: no such item",
         ),
         (
-            "sm.define.monster{ id = 'x', name = 'x', level = 1, maxhp = 5, items = {} }",
-            "`items` isn't supported yet",
+            "sm.define.monster{ id = 'x', name = 'x', level = 1, maxhp = 5, spells = {} }",
+            "`spells` isn't supported yet",
         ),
         (
             "sm.define.monster{ id = 'x', name = 'x', level = 1, maxhp = 5, desc = string.rep('word ', 70) }",
@@ -926,5 +926,66 @@ fn bad_attacks_are_refused_with_the_reason() {
     ] {
         let e = define(&w, IdLock::default(), &at(attacks)).unwrap_err();
         assert!(e.contains(want), "{attacks}: {e}");
+    }
+}
+
+#[test]
+fn a_monster_carries_items_by_chance_and_up_to_its_coins() {
+    let mut w = world();
+    let (d, _) = define(
+        &w,
+        IdLock::default(),
+        "sm.define.item{ id = 'stolen_purse', like = 68, name = 'stolen purse' }
+         sm.define.monster{ id = 'orc_thief', name = 'orc thief', level = 4, maxhp = 38,
+           items = { { item = 68, pct = 50, uses = 3 }, { item = sm.id.item('stolen_purse'), pct = 100 } },
+           cash = { silver = 20, gold = 2 } }",
+    )
+    .unwrap();
+    apply(&mut w, &d).unwrap();
+    let m = w.monsters.iter().find(|m| m.name == "orc thief").unwrap();
+    assert_eq!(
+        (m.items[0].item, m.items[0].uses, m.items[0].pct),
+        (ItemNo(68), 3, 50)
+    );
+    assert_eq!(
+        (m.items[1].item, m.items[1].uses, m.items[1].pct),
+        (ItemNo(9000), 0, 100)
+    );
+    assert_eq!(m.items[2].item, ItemNo(0));
+    assert_eq!(
+        m.cash,
+        Coins {
+            silver: 20,
+            gold: 2,
+            ..Coins::default()
+        }
+    );
+}
+
+#[test]
+fn bad_drops_are_refused_with_the_reason() {
+    let w = world();
+    let mk = |rest: &str| {
+        format!("sm.define.monster{{ id = 'x', name = 'x', level = 1, maxhp = 5, {rest} }}")
+    };
+    for (rest, want) in [
+        ("items = { { pct = 10 } }", "item 1: give `item`"),
+        ("items = { { item = 68 } }", "give `pct`"),
+        (
+            "items = { { item = 4444, pct = 10 } }",
+            "item = 4444: no such item",
+        ),
+        (
+            "items = { { item = 68, pct = 0 } }",
+            "`pct` is 1 to 100, not 0",
+        ),
+        (
+            "cash = { gems = 3 }",
+            "`cash` takes copper, silver, gold, platinum and runic, not `gems`",
+        ),
+        ("cash = { gold = -1 }", "`gold` is 0 to"),
+    ] {
+        let e = define(&w, IdLock::default(), &mk(rest)).unwrap_err();
+        assert!(e.contains(want), "{rest}: {e}");
     }
 }
