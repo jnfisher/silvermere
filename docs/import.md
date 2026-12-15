@@ -313,8 +313,9 @@ monster from appearing. NMR's rule for an experience award over 2,147,483,646 (i
 
 **Refusals.** As a live import, it is refused over a database that already holds a world
 unless `--reset-state` (replace the game state) or `--content-only` (keep it) says what becomes
-of the state there; `--live` with a database is an error. A file with none of NMR's `Items`,
-`Monsters`, `Rooms` or `Spells` tables is not an NMR export.
+of the state there; `--live` with a database is an error. A file with none of NMR's content
+tables (`Items`, `Rooms`, `Spells`, `Monsters`, `Shops`, `Classes`, `Races`, `Actions`,
+`Messages` or `Textblocks`) is not an NMR export.
 
 **Mod packs.** The smaller `.mdb` files sysops share as mods (a spell set, a quest, a shop)
 are applied with `silvermere mod apply` instead, over the world the server has, with a
