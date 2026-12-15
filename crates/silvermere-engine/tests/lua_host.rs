@@ -382,3 +382,34 @@ fn a_tell_can_be_coloured() {
     assert_eq!(raw(&mut w, id), "");
     lua::stop();
 }
+
+// p:tell(text, { tag, colour }): the line starts `[tag] ` exactly, coloured as asked; a
+// bad tag is the script's error and nothing is told.
+#[test]
+fn a_tell_can_be_tagged() {
+    use crate::combat_flow::{kang, lines, raw, world};
+    let mut w = world();
+    scripted(
+        &mut w,
+        &[(
+            "t.lua",
+            "sm.on('ping', function(p, tag, colour) p:tell('spawn ok', { tag = tag, colour = colour }) end)",
+        )],
+    );
+    let id = kang(&mut w, "Kasimir", MessageLevel::High);
+    lines(&mut w, id);
+    let ping = |w: &mut World, tag: Option<&'static str>, colour: Option<&'static str>| {
+        lua::fire(w, "ping", Tier::Event, |h, lua| {
+            (h.player(id)?, tag, colour).into_lua_multi(lua)
+        })
+    };
+    ping(&mut w, Some("dbg"), Some("cyan"));
+    assert_eq!(raw(&mut w, id), "\x1b[0;36m[dbg] spawn ok\x1b[0;37;40m\r\n");
+    ping(&mut w, Some("mark"), None);
+    assert_eq!(raw(&mut w, id), "[mark] spawn ok\r\n");
+    ping(&mut w, None, None);
+    assert_eq!(raw(&mut w, id), "spawn ok\r\n");
+    ping(&mut w, Some("Bad Tag"), None);
+    assert_eq!(raw(&mut w, id), "");
+    lua::stop();
+}

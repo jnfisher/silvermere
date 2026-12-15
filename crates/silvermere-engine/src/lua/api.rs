@@ -105,7 +105,22 @@ local player_mt = {
 local function player(id) return setmetatable({ id = id }, player_mt) end
 sm.player = player
 
-function Player.tell(p, text, colour) op('tell', rawget(p, 'id'), tostring(text), colour) end
+-- p:tell(text, colour) or p:tell(text, { tag = 'dbg', colour = 'cyan' }): a tagged line
+-- starts `[tag] ` exactly, for a client to match (design/debug-plan.md, E4)
+function Player.tell(p, text, colour)
+  text = tostring(text)
+  if type(colour) == 'table' then
+    local tag = colour.tag
+    if tag ~= nil then
+      if type(tag) ~= 'string' or not tag:match('^[a-z][a-z0-9_]*$') or #tag > 16 then
+        error('tell: a tag is 1-16 lower-case letters, digits and _', 2)
+      end
+      text = '[' .. tag .. '] ' .. text
+    end
+    colour = colour.colour
+  end
+  op('tell', rawget(p, 'id'), text, colour)
+end
 function Player.wearing(p, location) return op('wearing', rawget(p, 'id'), location) end
 function Player.carries(p) return op('carried', rawget(p, 'id')) end
 
