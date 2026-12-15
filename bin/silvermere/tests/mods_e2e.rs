@@ -334,6 +334,131 @@ async fn a_refused_reload_is_rolled_back() {
     );
 }
 
+/// An undo whose reload is refused rolls back to the world as it was immediately before the
+/// undo, including a later non-mod edit of the same record (not the older apply snapshot).
+#[tokio::test]
+async fn a_failed_undo_rolls_back_to_the_current_world() {
+    let (_dir, url) = common::stock::fresh_db();
+    let data = folder_of(&url);
+    let db = Arc::new(silvermere_db::Db::connect(&url).await.unwrap());
+    let mut cfg = silvermere::config::Config::default();
+    cfg.database.url = url.clone();
+    cfg.data_dir = data.clone();
+    let installer = silvermere::mods::Installer::new(cfg, db.clone());
+    let bytes = fixture("Repent_System_v1.0.zip");
+    let src = silvermere_import::nmr::source::ModSource::from_bytes(
+        "Repent_System_v1.0.zip",
+        &bytes,
+        &data,
+        &[],
+    )
+    .unwrap();
+    let applied = installer
+        .apply(&src, Some(&bytes), &Default::default(), "test", None)
+        .await
+        .expect("applied");
+    let id = applied.id.clone();
+
+    // Play (or a later editor) changes a record this mod had changed.
+    let key = silvermere_types::ids::RoomKey::new(1, 1326);
+    let mut room = db.rooms().get(key).await.unwrap().unwrap();
+    room.name = "Changed after the mod".into();
+    db.rooms().put_content(&room).await.unwrap();
+    let before_undo = silvermere_import::nmr::modpack::WorldContent::read(&db)
+        .await
+        .unwrap();
+
+    let reloads = Arc::new(AtomicU32::new(0));
+    let seen = reloads.clone();
+    let game = silvermere_api::mods::Game {
+        hold: Arc::new(|| Box::pin(async { Ok(Box::new(()) as silvermere_api::mods::Hold) })),
+        reload: Arc::new(move || {
+            let n = seen.fetch_add(1, Ordering::SeqCst);
+            Box::pin(async move {
+                if n == 0 {
+                    Err("the game refused the undone world".to_owned())
+                } else {
+                    Ok(serde_json::json!({ "rooms": 1 }))
+                }
+            })
+        }),
+    };
+    let failed = installer
+        .undo(&id, "test", false, Some(&game))
+        .await
+        .expect_err("the undo reload was refused");
+    assert_eq!(failed.record.status, silvermere::mods::Status::Applied);
+    assert_eq!(reloads.load(Ordering::SeqCst), 2, "the old world reloaded");
+    let after = silvermere_import::nmr::modpack::WorldContent::read(&db)
+        .await
+        .unwrap();
+    assert_eq!(
+        after.rooms.iter().find(|r| r.key == key).unwrap().name,
+        "Changed after the mod",
+        "the undo rollback kept the current world, not the apply-time snapshot"
+    );
+    assert_eq!(after.spells, before_undo.spells);
+}
+
+/// A missing or corrupt `apply.json` must not turn a refused undo's rollback into a no-op:
+/// the pre-undo world is restored from the snapshot taken under the hold.
+#[tokio::test]
+async fn a_failed_undo_rolls_back_without_apply_json() {
+    let (_dir, url) = common::stock::fresh_db();
+    let data = folder_of(&url);
+    let db = Arc::new(silvermere_db::Db::connect(&url).await.unwrap());
+    let mut cfg = silvermere::config::Config::default();
+    cfg.database.url = url.clone();
+    cfg.data_dir = data.clone();
+    let installer = silvermere::mods::Installer::new(cfg, db.clone());
+    let bytes = fixture("Repent_System_v1.0.zip");
+    let src = silvermere_import::nmr::source::ModSource::from_bytes(
+        "Repent_System_v1.0.zip",
+        &bytes,
+        &data,
+        &[],
+    )
+    .unwrap();
+    let applied = installer
+        .apply(&src, Some(&bytes), &Default::default(), "test", None)
+        .await
+        .expect("applied");
+    let id = applied.id.clone();
+    std::fs::remove_file(data.join("mods").join(&id).join("apply.json")).unwrap();
+    let before_undo = silvermere_import::nmr::modpack::WorldContent::read(&db)
+        .await
+        .unwrap();
+
+    let reloads = Arc::new(AtomicU32::new(0));
+    let seen = reloads.clone();
+    let game = silvermere_api::mods::Game {
+        hold: Arc::new(|| Box::pin(async { Ok(Box::new(()) as silvermere_api::mods::Hold) })),
+        reload: Arc::new(move || {
+            let n = seen.fetch_add(1, Ordering::SeqCst);
+            Box::pin(async move {
+                if n == 0 {
+                    Err("the game refused the undone world".to_owned())
+                } else {
+                    Ok(serde_json::json!({ "rooms": 1 }))
+                }
+            })
+        }),
+    };
+    let failed = installer
+        .undo(&id, "test", false, Some(&game))
+        .await
+        .expect_err("the undo reload was refused");
+    assert_eq!(failed.record.status, silvermere::mods::Status::Applied);
+    assert_eq!(reloads.load(Ordering::SeqCst), 2, "the old world reloaded");
+    let after = silvermere_import::nmr::modpack::WorldContent::read(&db)
+        .await
+        .unwrap();
+    assert!(
+        after == before_undo,
+        "the rollback restored the pre-undo world despite missing apply.json"
+    );
+}
+
 /// `silvermere mod ...` with the server stopped: what is in a pack, a dry run, an apply with
 /// its backup, the list and the undo.
 #[test]

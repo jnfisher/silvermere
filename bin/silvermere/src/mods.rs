@@ -17,7 +17,7 @@
 //! keys of those it added), `apply.json` (what it wrote) and the file as given, so `undo`
 //! can put the world back later and the history survives restarts.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -26,7 +26,7 @@ use axum::http::StatusCode;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use silvermere_api::{Game, ModFailure, ModRequest};
-use silvermere_db::{Db, Dialect};
+use silvermere_db::{ContentKey, Db, Dialect};
 use silvermere_import::nmr::modpack::{
     self, Change, ChangeKind, Existing, ModOptions, ModTable, PackSummary, TableCounts, Undo,
     WorldContent,
@@ -251,6 +251,98 @@ fn verb(k: ChangeKind) -> &'static str {
         ChangeKind::Unchanged => "unchanged",
         ChangeKind::Skipped => "skipped",
     }
+}
+
+/// What a refused reload must put back: the current rows of every record the write will
+/// touch, and the keys the write will create (removed to roll back).
+fn current_undo(world: &WorldContent, put: &WorldContent, remove: &[ContentKey]) -> Undo {
+    fn canonical(key: &ContentKey) -> ContentKey {
+        match key {
+            ContentKey::Action(name) => ContentKey::Action(name.trim().to_ascii_lowercase()),
+            other => other.clone(),
+        }
+    }
+
+    fn table<T: Clone>(
+        world: &[T],
+        put: &[T],
+        remove: &[ContentKey],
+        key: impl Fn(&T) -> ContentKey,
+    ) -> (Vec<T>, Vec<ContentKey>) {
+        let mut touched: HashSet<ContentKey> = put.iter().map(|r| canonical(&key(r))).collect();
+        touched.extend(remove.iter().map(canonical));
+        let mut present = HashSet::new();
+        let mut restore = Vec::new();
+        for row in world {
+            let k = canonical(&key(row));
+            if touched.contains(&k) {
+                restore.push(row.clone());
+                present.insert(k);
+            }
+        }
+        let mut removing = HashSet::new();
+        let mut delete = Vec::new();
+        for row in put {
+            let k = canonical(&key(row));
+            if !present.contains(&k) && removing.insert(k) {
+                delete.push(key(row));
+            }
+        }
+        (restore, delete)
+    }
+
+    let mut back = Undo::default();
+    let (restore, delete) = table(&world.items, &put.items, remove, |d| {
+        ContentKey::Item(d.number)
+    });
+    back.restore.items = restore;
+    back.remove.extend(delete);
+    let (restore, delete) = table(&world.rooms, &put.rooms, remove, |d| {
+        ContentKey::Room(d.key)
+    });
+    back.restore.rooms = restore;
+    back.remove.extend(delete);
+    let (restore, delete) = table(&world.spells, &put.spells, remove, |d| {
+        ContentKey::Spell(d.number)
+    });
+    back.restore.spells = restore;
+    back.remove.extend(delete);
+    let (restore, delete) = table(&world.actions, &put.actions, remove, |d| {
+        ContentKey::Action(d.name.clone())
+    });
+    back.restore.actions = restore;
+    back.remove.extend(delete);
+    let (restore, delete) = table(&world.classes, &put.classes, remove, |d| {
+        ContentKey::Class(d.number)
+    });
+    back.restore.classes = restore;
+    back.remove.extend(delete);
+    let (restore, delete) = table(&world.races, &put.races, remove, |d| {
+        ContentKey::Race(d.number)
+    });
+    back.restore.races = restore;
+    back.remove.extend(delete);
+    let (restore, delete) = table(&world.shops, &put.shops, remove, |d| {
+        ContentKey::Shop(d.number)
+    });
+    back.restore.shops = restore;
+    back.remove.extend(delete);
+    let (restore, delete) = table(&world.monsters, &put.monsters, remove, |d| {
+        ContentKey::Monster(d.number)
+    });
+    back.restore.monsters = restore;
+    back.remove.extend(delete);
+    let (restore, delete) = table(&world.messages, &put.messages, remove, |d| {
+        ContentKey::Message(d.number)
+    });
+    back.restore.messages = restore;
+    back.remove.extend(delete);
+    let (restore, delete) = table(&world.text_blocks, &put.text_blocks, remove, |d| {
+        ContentKey::TextBlock(d.number)
+    });
+    back.restore.text_blocks = restore;
+    back.remove.extend(delete);
+    back
 }
 
 /// A refusal or failure: its status, code and record.
@@ -479,7 +571,7 @@ impl Installer {
             return Err(f);
         }
         let outcome = self
-            .write_and_reload(&mut rec, game, &plan.write, &[], &plan.undo, "write")
+            .write_and_reload(&mut rec, game, &plan.write, &[], "write")
             .await;
         match outcome {
             Ok(()) => {
@@ -536,15 +628,14 @@ impl Installer {
         }
     }
 
-    /// Holds, writes `put`/`remove`, reloads; a refused reload writes `back` and reloads
-    /// again. `what` names the write step.
+    /// Holds, snapshots the world, writes `put`/`remove`, reloads; a refused reload writes
+    /// the snapshot back and reloads again. `what` names the write step.
     async fn write_and_reload(
         &self,
         rec: &mut Record,
         game: Option<&Game>,
         put: &WorldContent,
-        remove: &[silvermere_db::ContentKey],
-        back: &Undo,
+        remove: &[ContentKey],
         what: &str,
     ) -> Result<(), Failure> {
         let hold = match game {
@@ -564,6 +655,24 @@ impl Installer {
                 }
             },
             None => None,
+        };
+        let rollback = if game.is_some() {
+            match WorldContent::read(&self.db).await {
+                Ok(world) => Some(current_undo(&world, put, remove)),
+                Err(e) => {
+                    rec.step("snapshot", false, e.to_string());
+                    return Err(Failure::new(
+                        StatusCode::INTERNAL_SERVER_ERROR,
+                        "store_failed",
+                        rec.clone(),
+                        format!(
+                            "reading the records to restore failed, so nothing was changed: {e}"
+                        ),
+                    ));
+                }
+            }
+        } else {
+            None
         };
         if let Err(e) = modpack::write(&self.db, put, remove).await {
             rec.step(what, false, e.to_string());
@@ -595,6 +704,7 @@ impl Installer {
             }
             Err(e) => {
                 rec.step("reload", false, e.clone());
+                let back = rollback.expect("snapshot taken for a running server");
                 let back_ok = modpack::write(&self.db, &back.restore, &back.remove).await;
                 let error = match back_ok {
                     Ok(()) => {
@@ -681,7 +791,6 @@ impl Installer {
                 ));
             }
         };
-        let redo: Undo = load(&dir.join("apply.json")).unwrap_or_default();
         let mut work = rec.clone();
         work.steps = vec![Step {
             step: "undo".into(),
@@ -689,13 +798,8 @@ impl Installer {
             detail: format!("by {by}"),
         }];
         self.take_backup(&mut work).await?;
-        // a refused reload puts the mod back as it was applied
-        let back = Undo {
-            restore: redo.restore,
-            remove: Vec::new(),
-        };
         match self
-            .write_and_reload(&mut work, game, &undo.restore, &undo.remove, &back, "write")
+            .write_and_reload(&mut work, game, &undo.restore, &undo.remove, "write")
             .await
         {
             Ok(()) => {
