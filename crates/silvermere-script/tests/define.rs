@@ -989,3 +989,34 @@ fn bad_drops_are_refused_with_the_reason() {
         assert!(e.contains(want), "{rest}: {e}");
     }
 }
+
+#[test]
+fn a_monster_names_its_messages_and_text_blocks() {
+    let mut w = world();
+    let (d, _) = define(
+        &w,
+        IdLock::default(),
+        "sm.define.monster{ id = 'orc_thief', name = 'orc thief', level = 4, maxhp = 38,
+           arrivemsg = sm.id.message('thief_arrives'), deathmsg = sm.id.message('thief_dies'),
+           talktext = sm.id.text('thief_talk'), namelist = sm.id.text('thief_names') }
+         sm.define.message{ id = 'thief_arrives', texts = { '%s slinks in from %s.', '', '' } }
+         sm.define.message{ id = 'thief_dies', texts = { '', '', 'The orc thief crumples.' } }
+         sm.define.text{ id = 'thief_talk', text = 'PURSE:9467' }
+         sm.define.text{ id = 'thief_names', text = 'B:sly' }",
+    )
+    .unwrap();
+    apply(&mut w, &d).unwrap();
+    let m = w.monsters.iter().find(|m| m.name == "orc thief").unwrap();
+    assert_eq!(
+        (m.arrivemsg, m.deathmsg),
+        (MessageNo(20000), MessageNo(20001))
+    );
+    assert_eq!((m.talktext, m.namelist), (TextBlockNo(20000), 20001));
+    let e = define(
+        &w,
+        IdLock::default(),
+        "sm.define.monster{ id = 'x', name = 'x', level = 1, maxhp = 5, talktext = 4444 }",
+    )
+    .unwrap_err();
+    assert!(e.contains("talktext = 4444: no such text block"), "{e}");
+}

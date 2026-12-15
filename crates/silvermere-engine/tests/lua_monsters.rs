@@ -176,3 +176,59 @@ fn a_pack_monster_carries_and_drops_what_it_was_given() {
     assert_eq!(st.coins.silver, silver_before + m.cash.silver);
     lua::stop();
 }
+
+#[test]
+fn a_pack_monster_arrives_and_dies_in_its_own_words_and_names() {
+    let mut w = world();
+    w.script_setup = Some(Arc::new(ScriptSetup {
+        sources: vec![(
+            "packs/thieves/thieves.lua".into(),
+            "sm.define.monster{ id = 'orc_thief', name = 'orc thief', level = 4, maxhp = 38,
+               arrivemsg = sm.id.message('thief_arrives'), deathmsg = sm.id.message('thief_dies'),
+               namelist = sm.id.text('thief_names') }
+             sm.define.message{ id = 'thief_arrives', texts = { '%s slinks in from %s.', '', '' } }
+             sm.define.message{ id = 'thief_dies', texts = { '', '', 'The thief crumples, purse and all.' } }
+             sm.define.text{ id = 'thief_names', text = 'B:sly' }
+             sm.on('spawn_thief', function(map, room)
+               local m = sm.room.spawn(map, room, { monster = sm.id.monster('orc_thief') })
+               return m and m.id or false
+             end)"
+                .into(),
+        )],
+        memory: 16 * 1024 * 1024,
+        budgets: Default::default(),
+        lock: IdLock::default(),
+    }));
+    lua::define_into_world(&mut w).expect("the definitions apply");
+    lua::start(&mut w).expect("the pack starts");
+    let id = druid(&mut w, "Ayla", 5);
+    w.rooms.get_mut(&RoomKey::new(1, ROOM)).unwrap().maxmonsters = 2;
+    lines(&mut w, id);
+    let got = lua::fire(&mut w, "spawn_thief", Tier::Action, |_, lua| {
+        (1, ROOM).into_lua_multi(lua)
+    });
+    let Some(Value::Integer(n)) = got.into_iter().next() else {
+        panic!("no orc thief spawned")
+    };
+    let mon = ActiveMonsterId(n as i32);
+    assert_eq!(w.active_monsters.peek(mon).unwrap().name, "sly orc thief");
+    let seen = lines(&mut w, id);
+    assert!(
+        seen.iter()
+            .any(|l| l == "sly orc thief slinks in from nowhere."),
+        "{seen:?}"
+    );
+    w.active_monsters
+        .values_mut()
+        .find(|m| m.number == mon)
+        .unwrap()
+        .hp = 0;
+    assert!(check_kill_monster(&mut w, mon, Some(id)));
+    let seen = lines(&mut w, id);
+    assert!(
+        seen.iter()
+            .any(|l| l == "The thief crumples, purse and all."),
+        "{seen:?}"
+    );
+    lua::stop();
+}
