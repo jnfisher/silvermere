@@ -173,3 +173,43 @@ wanted later.
 templates are `{text}\r`. The arrival is the exception, with its own blank form. So a pack's
 message must fill every text its use reads.
 
+## 7. Deferred idea: monster lines without hand-built messages (2026-12-15)
+
+**Status:** parked. Jeff will write some monsters with the three-text messages as they are, to
+see the shape of the data, before deciding. The docs explain each text in the meantime.
+
+**The problem.** A pack writing a monster's lines has to build three-text messages and leave
+the unread texts as `''`. Which texts are read depends on the use (section 6), and `defmsg` and
+`missmsg` split a dodge between them. Read texts can't default to `''`, because an empty read
+text goes out as a blank line.
+
+**The proposal.** Monster fields take the words, and the definitions code builds the hidden
+messages:
+
+```lua
+sm.define.monster{ id = 'orc_thief', ...,
+  arrivemsg = '%s slinks in from %s, one hand on a dagger.',    -- one string, put in text 1
+  deathmsg  = 'The orc thief crumples.',                        -- one string, put in text 3
+  attacks = {
+    { pct = 80, ..., verb = 'stabs' },                          -- one word: all 8 lines
+    { pct = 20, ..., verb = 'kicks', hit = 'kicks you in the shin for %d damage!' },
+  } }
+```
+
+- **`arrivemsg`, `deathmsg` as strings:** each fills the one text its use reads. The unread ones
+  are left empty.
+- **`verb`:** writes the hit, no-damage, dodge and miss lines, each to the player and to the room,
+  in the game's own built-in pattern ("Orc thief stabs you for 4 damage!", "Orc thief stabs at
+  you and misses."). No read text is left empty, and a weaponless monster needs only this.
+- **Overrides,** each optional, one line each: `hit`, `armour`, `dodge`, `miss` (to the
+  player), `room_hit` and the others (to the room), and `miss_verb` where "<verb> at" reads
+  badly.
+- **Numbers keep working:** `hitmsg = sm.id.message(...)` and the rest stay, for stock messages
+  and full control.
+- **Stable numbers:** the hidden messages are named in `ids.lock` (`orc_thief.attack1`), so they
+  keep their numbers.
+
+**To decide when it's picked up:** whether `verb` covers real monsters well, judged from the
+ones written by then; the override names; and whether the stock pattern of one record shared by
+hit and death (section 6) should be offered too.
+
