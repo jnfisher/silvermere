@@ -2,6 +2,8 @@
 
 Status: design, for review. Nothing here is built yet, except the classes repo (see [Moving the classes out](#moving-the-classes-out-of-silvermere-lua)).
 
+Packs named by their origin, so two authors' packs with the same name can be installed together, are designed in [pack-namespaces.md](pack-namespaces.md).
+
 ## Why
 
 Lua scripts add classes, items, loot and more without changing silvermere's Rust. Today a sysop installs them by copying `.lua` files into `scripts/`. This design adds **packs**: script folders a sysop installs, updates and removes with one command, straight from GitHub, GitLab, Bitbucket, a self-hosted Gitea or Forgejo, or any archive link.
