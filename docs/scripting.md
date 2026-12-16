@@ -256,7 +256,7 @@ silvermere scripts search arm        # every pack with "arm" in its name
 silvermere scripts search "war*mage"
 ```
 
-`scripts search` looks through the module registries and prints each matching pack with the source that installs it. A **registry** is a git repository whose packs sit in category folders: `abilities`, `classes`, `items`, `monsters`, `quests`, `systems`, `tools` and `zones`, each pack a folder with a `pack.toml` (`classes/armsman/pack.toml`). Other top-level folders are ignored. Each registry is read at the ref `install` would use: its newest release tag, else its default branch.
+`scripts search` looks through the module registries and prints each matching pack with the source that installs it. A **registry** is a git repository whose packs sit in category folders: `abilities`, `classes`, `items`, `monsters`, `quests`, `races`, `systems`, `tools` and `zones`, each pack a folder with a `pack.toml` (`classes/armsman/pack.toml`). Other top-level folders are ignored. Each registry is read at the ref `install` would use: its newest release tag, else its default branch.
 
 The registries are listed in `module_registries.toml`, in the folder holding `silvermere.toml`, and searched in that order:
 

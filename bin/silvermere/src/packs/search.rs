@@ -24,12 +24,13 @@ pub const DEFAULT_REGISTRY: (&str, &str) = (
 );
 
 /// A registry's top-level folders that hold packs; any other is ignored.
-pub const CATEGORIES: [&str; 8] = [
+pub const CATEGORIES: [&str; 9] = [
     "abilities",
     "classes",
     "items",
     "monsters",
     "quests",
+    "races",
     "systems",
     "tools",
     "zones",
@@ -282,9 +283,10 @@ mod tests {
             file("pack.toml", &manifest("root", "")),
             file("items/axes/deep/pack.toml", &manifest("deep", "")),
             file("items/axes/pack.toml", b"not = [toml"),
+            file("races/gnome/pack.toml", &manifest("gnome", "")),
         ];
         let found = packs_in(&files);
-        assert_eq!(found.len(), 2, "{found:?}");
+        assert_eq!(found.len(), 3, "{found:?}");
         assert_eq!(
             (found[0].category.as_str(), found[0].folder.as_str()),
             ("classes", "armsman")
@@ -295,6 +297,10 @@ mod tests {
         );
         assert_eq!(found[1].folder, "axes");
         assert!(found[1].manifest.is_err());
+        assert_eq!(
+            (found[2].category.as_str(), found[2].folder.as_str()),
+            ("races", "gnome")
+        );
     }
 
     #[test]
