@@ -334,6 +334,53 @@ async fn a_refused_reload_is_rolled_back() {
     );
 }
 
+/// Records are matched by action name ignoring case, and the conflict error names the
+/// overlapping records as well as the later mod IDs.
+#[tokio::test]
+async fn later_mods_match_actions_by_case_and_name_the_records() {
+    let (_dir, url) = common::stock::fresh_db();
+    let data = folder_of(&url);
+    let db = Arc::new(silvermere_db::Db::connect(&url).await.unwrap());
+    let mut cfg = silvermere::config::Config::default();
+    cfg.database.url = url.clone();
+    cfg.data_dir = data.clone();
+    let installer = silvermere::mods::Installer::new(cfg, db);
+    for (id, at, key) in [
+        ("early", "2026-01-01T00:00:00Z", "Bow"),
+        ("late", "2026-01-01T00:01:00Z", " bow "),
+    ] {
+        let dir = data.join("mods").join(id);
+        std::fs::create_dir_all(&dir).unwrap();
+        let rec = serde_json::json!({
+            "id": id,
+            "source": format!("{id}.zip"),
+            "status": "applied",
+            "at": at,
+            "by": "test",
+            "existing": "update",
+            "packs": [],
+            "counts": {},
+            "changes": [{"table": "actions", "key": key, "name": "bow", "kind": "updated"}]
+        });
+        std::fs::write(dir.join("record.json"), serde_json::to_vec(&rec).unwrap()).unwrap();
+    }
+    assert!(
+        installer
+            .get("late")
+            .unwrap()
+            .touched()
+            .contains("actions:bow")
+    );
+    let failed = installer
+        .undo("early", "test", false, None)
+        .await
+        .expect_err("the later mod conflicts");
+    assert_eq!(failed.code, "later_mods");
+    let why = failed.record.error.as_deref().unwrap_or_default();
+    assert!(why.contains("late"), "{why}");
+    assert!(why.contains("actions:bow"), "{why}");
+}
+
 /// An undo whose reload is refused rolls back to the world as it was immediately before the
 /// undo, including a later non-mod edit of the same record (not the older apply snapshot).
 #[tokio::test]
