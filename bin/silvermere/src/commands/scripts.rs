@@ -36,10 +36,11 @@ pub enum ScriptsCmd {
     /// List the installed script packs.
     List,
     /// Search the module registries (module_registries.toml beside silvermere.toml, else
-    /// jyurkiw/silvermere-modules) for packs whose name matches PATTERN.
+    /// jyurkiw/silvermere-modules) for packs whose name matches PATTERN; with none, list
+    /// every pack in them.
     Search {
         /// Part of a pack's name, case ignored; `*` stands for any run of characters.
-        pattern: String,
+        pattern: Option<String>,
     },
     /// Update one installed pack, or all of them, to its newest release: shows what would
     /// change and asks first.
@@ -158,7 +159,7 @@ pub fn run(cfg: &Config, action: &ScriptsCmd, base: &Path) -> anyhow::Result<Exi
             let registries = crate::packs::search::registries(base)?;
             let all_read = crate::packs::search::search(
                 &registries,
-                pattern,
+                pattern.as_deref(),
                 &cfg.scripts.packs,
                 &crate::packs::fetch::Fetcher::default(),
                 &mut std::io::stdout(),

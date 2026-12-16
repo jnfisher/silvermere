@@ -140,17 +140,17 @@ pub fn packs_in(files: &[(String, Vec<u8>)]) -> Vec<Found> {
     out
 }
 
-/// Searches each registry for packs whose folder or `pack.toml` name matches `pattern`, and
-/// writes what it finds with the source that installs each. A registry that can't be
+/// Searches each registry for packs whose folder or `pack.toml` name matches `pattern` (every
+/// pack when there's none), and writes what it finds with the source that installs each. A registry that can't be
 /// read is named and skipped. Returns whether every registry was read.
 pub fn search(
     registries: &[(String, String)],
-    pattern: &str,
+    pattern: Option<&str>,
     cfg: &PacksCfg,
     fetcher: &Fetcher,
     out: &mut dyn Write,
 ) -> anyhow::Result<bool> {
-    let pattern_m = Pattern::new(pattern);
+    let pattern_m = Pattern::new(pattern.unwrap_or(""));
     let mut all_read = true;
     let mut total = 0;
     for (name, address) in registries {
@@ -190,7 +190,10 @@ pub fn search(
         }
     }
     if total == 0 {
-        writeln!(out, "no packs match `{pattern}`")?;
+        match pattern {
+            Some(p) => writeln!(out, "no packs match `{p}`")?,
+            None => writeln!(out, "no packs found")?,
+        }
     }
     Ok(all_read)
 }
@@ -330,7 +333,7 @@ mod tests {
         let mut out = Vec::new();
         let all = search(
             &regs,
-            "ARM*",
+            Some("ARM*"),
             &PacksCfg::default(),
             &Fetcher::default(),
             &mut out,
@@ -360,12 +363,28 @@ mod tests {
         let mut out = Vec::new();
         search(
             &regs[..1],
-            "zzz",
+            Some("zzz"),
             &PacksCfg::default(),
             &Fetcher::default(),
             &mut out,
         )
         .unwrap();
         assert_eq!(String::from_utf8(out).unwrap(), "no packs match `zzz`\n");
+
+        // no pattern lists every pack in the category folders
+        let mut out = Vec::new();
+        search(
+            &regs[..1],
+            None,
+            &PacksCfg::default(),
+            &Fetcher::default(),
+            &mut out,
+        )
+        .unwrap();
+        let out = String::from_utf8(out).unwrap();
+        for pack in ["classes/armsman", "classes/war_mage", "items/arms"] {
+            assert!(out.contains(&format!("  {pack} ")), "{out}");
+        }
+        assert!(!out.contains("armour"), "{out}");
     }
 }

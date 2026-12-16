@@ -252,6 +252,7 @@ silvermere scripts remove armsman
 #### Finding packs
 
 ```bash
+silvermere scripts search            # every pack in the registries
 silvermere scripts search arm        # every pack with "arm" in its name
 silvermere scripts search "war*mage"
 ```
