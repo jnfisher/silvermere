@@ -63,8 +63,18 @@ fn a_manifest_reads_and_refuses_what_it_should() {
     assert_eq!(m.name, "armsman");
     assert_eq!(m.depends[0], Depend::Name("armsman-weapons".into()));
     assert_eq!(m.depends[1].name(), "extra");
-    // description and depends may be left out
+    assert_eq!(m.origin, None);
+    // description, depends and origin may be left out
     assert!(Manifest::parse("name = \"a\"\nversion = \"1\"\nrequires = \">=1\"").is_ok());
+    // every silvermere-modules pack names its origin
+    let m = Manifest::parse(
+        "name = \"a\"\nversion = \"1\"\nrequires = \">=1\"\norigin = \"github.com/jyurkiw/silvermere-modules\"",
+    )
+    .unwrap();
+    assert_eq!(
+        m.origin.as_deref(),
+        Some("github.com/jyurkiw/silvermere-modules")
+    );
     for (text, why) in [
         ("version = \"1\"\nrequires = \">=1\"", "name"),
         (
