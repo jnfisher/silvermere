@@ -12,6 +12,7 @@
 //! description = "The Armsman: tactics and maneuvers"
 //! requires = ">=1"
 //! depends = ["armsman-weapons"]
+//! origin = "github.com/jyurkiw/silvermere-modules"   # the repository that publishes it
 //!
 //! [settings]                      # the pack's own settings, read with sm.settings()
 //! change_rounds = 5
@@ -56,6 +57,10 @@ pub struct Manifest {
     pub requires: Requires,
     /// The packs it needs.
     pub depends: Vec<Depend>,
+    /// The repository that publishes the pack, `host/path` (`github.com/owner/repo`), when
+    /// the manifest says. Recorded only for now: packs named by their origin are designed in
+    /// design/pack-namespaces.md.
+    pub origin: Option<String>,
     /// `[settings]`: the pack's own settings, which its scripts read with `sm.settings()`
     /// and a sysop may change.
     pub settings: toml::Table,
@@ -137,6 +142,8 @@ struct RawManifest {
     #[serde(default)]
     depends: Vec<Depend>,
     #[serde(default)]
+    origin: Option<String>,
+    #[serde(default)]
     settings: toml::Table,
 }
 
@@ -161,6 +168,7 @@ impl Manifest {
             version: raw.version,
             description: raw.description,
             depends: raw.depends,
+            origin: raw.origin,
             settings: raw.settings,
         })
     }

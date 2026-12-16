@@ -108,21 +108,33 @@ impl Pattern {
 pub struct Found {
     /// Its category folder, one of [`CATEGORIES`].
     pub category: String,
-    /// Its folder in the category.
+    /// Its folder under the category, which may be deeper than one level
+    /// (`spells/invisibility`).
     pub folder: String,
     /// Its `pack.toml`: name, version and description, or why it can't be read.
     pub manifest: Result<(String, String, String), String>,
 }
 
 /// The packs in a registry's files (paths with the archive's top folder dropped): every
-/// `CATEGORY/FOLDER/pack.toml`, sorted by category and folder.
+/// `pack.toml` in a folder under a category, at any depth (`abilities/spells/invisibility`),
+/// except one inside another pack's folder. Sorted by category and folder.
 pub fn packs_in(files: &[(String, Vec<u8>)]) -> Vec<Found> {
+    // each manifest's folder, `CATEGORY/...`
+    let dirs: Vec<&str> = files
+        .iter()
+        .filter_map(|(path, _)| path.strip_suffix("/pack.toml"))
+        .collect();
+    let inside_another = |dir: &str| {
+        dir.match_indices('/')
+            .skip(1)
+            .any(|(at, _)| dirs.contains(&&dir[..at]))
+    };
     let mut out: Vec<Found> = files
         .iter()
         .filter_map(|(path, bytes)| {
-            let mut parts = path.split('/');
-            let (category, folder, file) = (parts.next()?, parts.next()?, parts.next()?);
-            if parts.next().is_some() || file != "pack.toml" || !CATEGORIES.contains(&category) {
+            let dir = path.strip_suffix("/pack.toml")?;
+            let (category, folder) = dir.split_once('/')?;
+            if folder.is_empty() || !CATEGORIES.contains(&category) || inside_another(dir) {
                 return None;
             }
             let manifest = std::str::from_utf8(bytes)
@@ -141,8 +153,8 @@ pub fn packs_in(files: &[(String, Vec<u8>)]) -> Vec<Found> {
 }
 
 /// Searches each registry for packs whose folder or `pack.toml` name matches `pattern` (every
-/// pack when there's none), and writes what it finds with the source that installs each. A registry that can't be
-/// read is named and skipped. Returns whether every registry was read.
+/// pack when there's none), and writes what it finds with the source that installs each. A
+/// registry that can't be read is named and skipped. Returns whether every registry was read.
 pub fn search(
     registries: &[(String, String)],
     pattern: Option<&str>,
@@ -216,7 +228,8 @@ fn search_one(
     let found = packs_in(&files)
         .into_iter()
         .filter(|f| {
-            pattern.matches(&f.folder)
+            // the pack's own folder, not the folders above it
+            pattern.matches(f.folder.rsplit('/').next().unwrap_or(&f.folder))
                 || f.manifest
                     .as_ref()
                     .is_ok_and(|(name, ..)| pattern.matches(name))
@@ -276,7 +289,7 @@ mod tests {
     }
 
     #[test]
-    fn only_category_folders_with_a_manifest_are_packs() {
+    fn packs_are_manifests_under_a_category_not_inside_another_pack() {
         let file = |p: &str, b: &[u8]| (p.to_string(), b.to_vec());
         let files = vec![
             file("classes/armsman/pack.toml", &manifest("armsman", "")),
@@ -287,23 +300,32 @@ mod tests {
             file("items/axes/deep/pack.toml", &manifest("deep", "")),
             file("items/axes/pack.toml", b"not = [toml"),
             file("races/gnome/pack.toml", &manifest("gnome", "")),
+            // a deeper folder of a category, as silvermere-modules keeps its spells
+            file(
+                "abilities/spells/invisibility/pack.toml",
+                &manifest("invisibility", ""),
+            ),
+            file("abilities/pack.toml", &manifest("category", "")),
         ];
         let found = packs_in(&files);
-        assert_eq!(found.len(), 3, "{found:?}");
+        let at: Vec<(&str, &str)> = found
+            .iter()
+            .map(|f| (f.category.as_str(), f.folder.as_str()))
+            .collect();
         assert_eq!(
-            (found[0].category.as_str(), found[0].folder.as_str()),
-            ("classes", "armsman")
+            at,
+            [
+                ("abilities", "spells/invisibility"),
+                ("classes", "armsman"),
+                ("items", "axes"),
+                ("races", "gnome"),
+            ]
         );
         assert_eq!(
-            found[0].manifest,
+            found[1].manifest,
             Ok(("armsman".into(), "1.2.0".into(), String::new()))
         );
-        assert_eq!(found[1].folder, "axes");
-        assert!(found[1].manifest.is_err());
-        assert_eq!(
-            (found[2].category.as_str(), found[2].folder.as_str()),
-            ("races", "gnome")
-        );
+        assert!(found[2].manifest.is_err());
     }
 
     #[test]
@@ -316,6 +338,10 @@ mod tests {
                 ("classes/war_mage/pack.toml", &manifest("war_mage", "")),
                 ("items/arms/pack.toml", &manifest("arms", "")),
                 ("misc/armour/pack.toml", &manifest("armour", "")),
+                (
+                    "abilities/spells/invisibility/pack.toml",
+                    &manifest("invisibility", ""),
+                ),
             ],
         );
         let h = host(vec![
@@ -382,9 +408,33 @@ mod tests {
         )
         .unwrap();
         let out = String::from_utf8(out).unwrap();
-        for pack in ["classes/armsman", "classes/war_mage", "items/arms"] {
+        for pack in [
+            "abilities/spells/invisibility",
+            "classes/armsman",
+            "classes/war_mage",
+            "items/arms",
+        ] {
             assert!(out.contains(&format!("  {pack} ")), "{out}");
         }
         assert!(!out.contains("armour"), "{out}");
+        assert!(
+            out.contains(&format!(
+                "install: silvermere scripts install {}/jeff/mods:abilities/spells/invisibility\n",
+                h.base
+            )),
+            "{out}"
+        );
+
+        // a pattern matches the pack's own folder, not the folders above it
+        let mut out = Vec::new();
+        search(
+            &regs[..1],
+            Some("spells"),
+            &PacksCfg::default(),
+            &Fetcher::default(),
+            &mut out,
+        )
+        .unwrap();
+        assert_eq!(String::from_utf8(out).unwrap(), "no packs match `spells`\n");
     }
 }

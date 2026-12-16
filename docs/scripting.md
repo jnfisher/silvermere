@@ -213,6 +213,7 @@ version = "1.2.0"
 description = "The Armsman: tactics and maneuvers"
 requires = ">=1"               # the script API versions it works with; ">=1, <3" for a range
 depends = ["armsman-weapons"]  # other packs it needs
+origin = "github.com/jyurkiw/silvermere-modules"  # the repository that publishes it
 
 [settings]                     # the pack's own settings, any TOML
 change_rounds = 5
@@ -220,6 +221,8 @@ change_rounds = 5
 per_level_pct = 4
 ```
 
+- **Its origin:** `origin` names the repository that publishes the pack, as `host/path` with no scheme (`github.com/jyurkiw/silvermere-modules`, `bitbucket.org/them/their-mods`). It's optional, and for now only recorded: [design/pack-namespaces.md](../design/pack-namespaces.md) plans to name packs by it.
+- **Fields and server versions:** a `pack.toml` field this build doesn't know is refused, naming the field, so a pack that adds a new field needs a silvermere that knows it. `origin` is read from the release after 1.2.0; silvermere 1.2.0 and earlier refuse a pack that has it (`unknown field origin`).
 - **Its settings:** `sm.settings()` returns the calling pack's `[settings]` as a Lua table: strings, numbers, booleans, lists (arrays) and tables, with dates as text. A sysop changes a pack's numbers there without touching its scripts. Each call returns a fresh copy, so changing it changes nothing. It works at load time and in hooks. A loose script gets an empty table. `sm.settings('armsman')` reads another pack's settings. The settings are read at start, with the scripts, so a change takes a restart (or a script reload).
 - **Its own names:** `sm.id.item('throwing_axe')` in a file of the `armsman-weapons` pack is `armsman-weapons:throwing_axe` in `ids.lock`. Two packs can each name a record the same. A pack names another's record in full: `sm.id.item('armsman-weapons:mjolnir')`. A script's pack is the folder it's in, worked out at each call, so a hook that names a record during play gets its own pack too.
 - **Moving a loose script into a pack** keeps its numbers. The first time a pack asks for a name the lock only has bare (`class armsman = 21`), the pack takes it over (`class armsman:armsman = 21`), so characters keep their class and items. A bare name a loose script still uses stays with it.
@@ -257,7 +260,7 @@ silvermere scripts search arm        # every pack with "arm" in its name
 silvermere scripts search "war*mage"
 ```
 
-`scripts search` looks through the module registries and prints each matching pack with the source that installs it. A **registry** is a git repository whose packs sit in category folders: `abilities`, `classes`, `items`, `monsters`, `quests`, `races`, `systems`, `tools` and `zones`, each pack a folder with a `pack.toml` (`classes/armsman/pack.toml`). Other top-level folders are ignored. Each registry is read at the ref `install` would use: its newest release tag, else its default branch.
+`scripts search` looks through the module registries and prints each matching pack with the source that installs it. A **registry** is a git repository whose packs sit in category folders: `abilities`, `classes`, `items`, `monsters`, `quests`, `races`, `systems`, `tools` and `zones`, each pack a folder with a `pack.toml` (`classes/armsman/pack.toml`). A pack may sit deeper in its category (`abilities/spells/invisibility/pack.toml`), but not inside another pack's folder. Other top-level folders are ignored. A pattern matches the pack's own folder name and its `pack.toml` name, not the folders above it. Each registry is read at the ref `install` would use: its newest release tag, else its default branch.
 
 The registries are listed in `module_registries.toml`, in the folder holding `silvermere.toml`, and searched in that order:
 
