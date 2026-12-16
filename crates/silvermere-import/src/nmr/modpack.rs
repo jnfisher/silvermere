@@ -110,7 +110,11 @@ impl ModTable {
         let s = s.trim().to_ascii_lowercase().replace(['_', '-', ' '], "");
         Self::ALL.into_iter().find(|t| {
             let n = t.name().replace('_', "");
-            s == n || s == n.trim_end_matches('s')
+            let singular = n
+                .strip_suffix("es")
+                .filter(|p| p.ends_with('s'))
+                .or_else(|| n.strip_suffix('s'));
+            s == n || singular == Some(s.as_str())
         })
     }
 }
@@ -996,4 +1000,28 @@ pub async fn write(db: &Db, content: &WorldContent, remove: &[ContentKey]) -> Re
     tx.messages(&content.messages).await?;
     tx.text_blocks(&content.text_blocks).await?;
     tx.commit_edit().await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::ModTable;
+
+    #[test]
+    fn table_names_parse_singular_and_plural() {
+        for (singular, plural, table) in [
+            ("item", "items", ModTable::Items),
+            ("room", "rooms", ModTable::Rooms),
+            ("spell", "spells", ModTable::Spells),
+            ("action", "actions", ModTable::Actions),
+            ("class", "classes", ModTable::Classes),
+            ("race", "races", ModTable::Races),
+            ("shop", "shops", ModTable::Shops),
+            ("monster", "monsters", ModTable::Monsters),
+            ("message", "messages", ModTable::Messages),
+            ("textblock", "text_blocks", ModTable::TextBlocks),
+        ] {
+            assert_eq!(ModTable::parse(singular), Some(table), "{singular}");
+            assert_eq!(ModTable::parse(plural), Some(table), "{plural}");
+        }
+    }
 }
