@@ -6,7 +6,7 @@
 //! and say so. New record names are written to `ids.lock` as at start.
 //!
 //! `scripts install`, `scripts list`, `scripts update` and `scripts remove` manage script
-//! packs (see `crate::packs`).
+//! packs (see `crate::packs`); `scripts search` finds packs in the module registries.
 
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -35,6 +35,13 @@ pub enum ScriptsCmd {
     },
     /// List the installed script packs.
     List,
+    /// Search the module registries (module_registries.toml beside silvermere.toml, else
+    /// jyurkiw/silvermere-modules) for packs whose name matches PATTERN; with none, list
+    /// every pack in them.
+    Search {
+        /// Part of a pack's name, case ignored; `*` stands for any run of characters.
+        pattern: Option<String>,
+    },
     /// Update one installed pack, or all of them, to its newest release: shows what would
     /// change and asks first.
     Update {
@@ -55,8 +62,9 @@ pub enum ScriptsCmd {
     },
 }
 
-/// Runs a `scripts` subcommand.
-pub fn run(cfg: &Config, action: &ScriptsCmd) -> anyhow::Result<ExitCode> {
+/// Runs a `scripts` subcommand. `base` is the folder holding `silvermere.toml`, where
+/// `module_registries.toml` is looked for.
+pub fn run(cfg: &Config, action: &ScriptsCmd, base: &Path) -> anyhow::Result<ExitCode> {
     match action {
         ScriptsCmd::Check { dir } => {
             let dir = dir.clone().unwrap_or_else(|| cfg.scripts.dir.clone());
@@ -146,6 +154,21 @@ pub fn run(cfg: &Config, action: &ScriptsCmd) -> anyhow::Result<ExitCode> {
                     Ok(ExitCode::from(1))
                 }
             }
+        }
+        ScriptsCmd::Search { pattern } => {
+            let registries = crate::packs::search::registries(base)?;
+            let all_read = crate::packs::search::search(
+                &registries,
+                pattern.as_deref(),
+                &cfg.scripts.packs,
+                &crate::packs::fetch::Fetcher::default(),
+                &mut std::io::stdout(),
+            )?;
+            Ok(if all_read {
+                ExitCode::SUCCESS
+            } else {
+                ExitCode::from(1)
+            })
         }
         ScriptsCmd::List => {
             crate::packs::install::list(&cfg.scripts.dir, &mut std::io::stdout())?;

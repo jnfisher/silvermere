@@ -249,6 +249,25 @@ silvermere scripts remove armsman
 - **`scripts remove`** deletes a pack's folder and its `packs.lock` entry. It refuses while another installed pack depends on it, and while characters in the database have its classes, carry, wear or wield its items, or have an account at its banks; it names them. `--force` removes it anyway, and those characters keep numbers that point at nothing. It also refuses when the scripts left would fail the start check, such as a loose script naming one of its records. Its numbers stay in `ids.lock`, so installing it again gives characters back what they had.
 - A pack can still be copied into `scripts/packs/` by hand, and `scripts remove` removes one of those too.
 
+#### Finding packs
+
+```bash
+silvermere scripts search            # every pack in the registries
+silvermere scripts search arm        # every pack with "arm" in its name
+silvermere scripts search "war*mage"
+```
+
+`scripts search` looks through the module registries and prints each matching pack with the source that installs it. A **registry** is a git repository whose packs sit in category folders: `abilities`, `classes`, `items`, `monsters`, `quests`, `races`, `systems`, `tools` and `zones`, each pack a folder with a `pack.toml` (`classes/armsman/pack.toml`). Other top-level folders are ignored. Each registry is read at the ref `install` would use: its newest release tag, else its default branch.
+
+The registries are listed in `module_registries.toml`, in the folder holding `silvermere.toml`, and searched in that order:
+
+```toml
+silvermere-modules = "https://github.com/jyurkiw/silvermere-modules"
+home = "http://pi.lan:3000/jeff/modules"
+```
+
+With no such file, `https://github.com/jyurkiw/silvermere-modules` is searched. Hosts are handled as for `install`, so a self-hosted one or a private repository may need `[scripts.packs.hosts]`. Packs with the same name in two registries are both listed; the pattern matches names only, and nothing checks whether a pack suits this server until it's installed.
+
 ## Hooks
 
 `sm.on(event, function ... end)` registers a hook. Hooks run in the order they registered.
