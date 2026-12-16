@@ -171,3 +171,4 @@ Settled:
   registries = ["http://pi.lan:3000/jeff/registry", "https://github.com/jyurkiw/silvermere-registry"]
   ```
   The first registry that knows the name wins, and `install` says which one it used. Until then, every install names its source.
+  `scripts search PATTERN` came first and reads its registries from `module_registries.toml` beside silvermere.toml (`name = "address"`, default `jyurkiw/silvermere-modules`), not from `[scripts.packs]`. A registry there is a repository of category folders (`classes/armsman/pack.toml`). Install-by-name should read the same file.
