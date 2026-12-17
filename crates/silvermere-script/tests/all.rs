@@ -4,6 +4,7 @@
 
 mod budget;
 mod define;
+mod exits;
 mod host;
 mod load;
 mod memory;
