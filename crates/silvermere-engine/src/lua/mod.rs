@@ -220,6 +220,7 @@ pub fn define_into_world(world: &mut World) -> Result<(), String> {
         .iter()
         .map(|m| silvermere_types::ids::MonsterNo(m.number as i32))
         .collect();
+    world.exit_search_bonus = defs.exit_search_bonuses();
     crate::monsters::quickref::rebuild(world);
     world.classes = classes.into_iter().map(|r| (r.number, r)).collect();
     world.items = items.into_iter().map(|r| (r.number, r)).collect();

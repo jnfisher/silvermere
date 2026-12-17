@@ -149,7 +149,7 @@ sm.define.room{ change = { map = 1, room = 47 }, exits = { west = 'road_1' } }
   | `item` | `item` (needed), `refused` (message without it), `message` (message with it) |
   | `toll` | `gold` |
   | `action` | `message` |
-  | `hidden` | `search` (`true`: found by searching), `blocks` (0 to 10: blocks a remote action takes away), `any_order` (`true`: they go in any order), `opened` (message when the last block goes), `name` (message naming it among the exits) |
+  | `hidden` | `search` (`true`: found by searching), `search_bonus` (-100 to 100, below), `blocks` (0 to 10: blocks a remote action takes away), `any_order` (`true`: they go in any order), `opened` (message when the last block goes), `name` (message naming it among the exits) |
   | `trap` | `damage`, `state`, `message` (when it springs), `disarm_failed` |
   | `spell_trap` | `spell` (needed), `state`, `disarmed` (message), `message` (when it springs) |
   | `text` | `words` (needed: the message whose texts are the words that work), `message` (on the way through) |
@@ -163,6 +163,8 @@ sm.define.room{ change = { map = 1, room = 47 }, exits = { west = 'road_1' } }
   | `ability` | `ability` (needed, by name: `'stealth'`), `min`, `max`, `refused` (message) |
 
   `lock` is `'open'`, `'closed'` or `'locked'`. A trap's `state` is `'armed'`, `'disarmed'`, `'hidden'`, `'armed_throws'` or `'disarmed_throws'`; a timed exit's is `'open'` or `'closed'`. Only a plain or `map_change` exit leads to another map.
+
+  `SEARCH <direction>` finds a hidden exit with `search = true` when a roll of 0 to 100 comes under the searcher's perception less 15, plus the exit's `search_bonus`, and never less than 3 in 100. A negative bonus hides it better: −30 for a well-hidden door, −100 for one found only by that 3 in 100. 0, the default and every stock exit's, keeps the usual chance. The bonus is kept beside the room's record rather than in it, so it holds for the defined room alone.
 
   A door or gate is one door seen from two rooms: the far room needs the matching door back, so that opening, locking and picking it changes both sides. A remote action's `to` is the room whose exit it works on, often its own room:
 

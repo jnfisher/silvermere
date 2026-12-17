@@ -412,3 +412,43 @@ fn bad_exit_settings_are_refused_with_the_exit_named() {
         assert!(e.contains(why), "{exit}: {e}");
     }
 }
+
+// issue #81: a hidden exit's search bonus has no place in the record, so the definitions
+// hand it to the engine by room and exit
+#[test]
+fn a_hidden_exits_search_bonus_is_kept_beside_the_record() {
+    let (d, _) = run("sm.define.room{ change = { map = 9, room = 724 }, exits = {
+           north = { to = { map = 9, room = 725 }, type = 'hidden', search = true,
+                     search_bonus = -30, opened = 66, name = 1748 },
+           east = { to = { map = 9, room = 798 }, type = 'hidden', search = true } } }")
+    .unwrap();
+    let bonuses = d.exit_search_bonuses();
+    assert_eq!(
+        bonuses.into_iter().collect::<Vec<_>>(),
+        [((RoomKey::new(9, 724), 0), -30)]
+    );
+    // the record is as without it
+    let rooms = built(
+        "sm.define.room{ change = { map = 9, room = 724 }, exits = {
+           north = { to = { map = 9, room = 725 }, type = 'hidden', search = true,
+                     search_bonus = -30, opened = 66, name = 1748 } } }",
+    );
+    assert_eq!(
+        exit(&rooms, 9, 724, 0),
+        stock_exit(725, ExitType::Hidden, (2, 0, 66, 1748))
+    );
+}
+
+#[test]
+fn a_search_bonus_is_for_hidden_exits_and_within_100() {
+    let error = |exit: &str| -> String {
+        run(&format!(
+            "sm.define.room{{ change = {{ map = 1, room = 1 }}, exits = {{ north = {exit} }} }}"
+        ))
+        .unwrap_err()
+    };
+    let e = error("{ to = { map = 1, room = 2 }, type = 'door', search_bonus = 10 }");
+    assert!(e.contains("a door exit takes"), "{e}");
+    let e = error("{ to = { map = 1, room = 2 }, type = 'hidden', search_bonus = -101 }");
+    assert!(e.contains("`search_bonus` is -100 to 100"), "{e}");
+}

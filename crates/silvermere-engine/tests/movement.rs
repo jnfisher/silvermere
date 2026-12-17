@@ -633,6 +633,55 @@ fn search_finds_the_slum_hidden_exit() {
     );
 }
 
+// A hidden exit's search bonus from a script (`World::exit_search_bonus`) moves the chance a
+// search finds it: 0 keeps perception less 15, -100 leaves only the floor of 3, +100 always.
+#[test]
+fn a_hidden_exits_search_bonus_moves_the_chance_of_finding_it() {
+    let mut h = Harness::new();
+    let id = h.playing("Aldric", SLUM);
+    let west = (RoomKey::new(1, SLUM), Direction::West.code() as u8);
+    let east = (RoomKey::new(1, SLUM), Direction::East.code() as u8);
+    edit(h.w(), id, |c| c.perception = 50);
+    let mut found_with = |bonus: &[((RoomKey, u8), i16)]| {
+        h.w().exit_search_bonus = bonus.iter().copied().collect();
+        times_found(h.w(), id, 2000)
+    };
+    // perception 50: 35 in 100
+    let stock = found_with(&[]);
+    assert!((550..850).contains(&stock), "{stock} of 2000 at bonus 0");
+    // -100: the floor, 3 in 100
+    let hard = found_with(&[(west, -100)]);
+    assert!((20..130).contains(&hard), "{hard} of 2000 at bonus -100");
+    // +100: certain
+    assert_eq!(found_with(&[(west, 100)]), 2000);
+    // a bonus on another exit leaves this one at the stock chance
+    let other = found_with(&[(east, 100)]);
+    assert!(
+        (550..850).contains(&other),
+        "{other} of 2000 with a bonus on east"
+    );
+}
+
+/// How many of `tries` searches west in the slum find its hidden exit, hiding it again
+/// after each find.
+fn times_found(w: &mut World, id: SessionId, tries: u32) -> u32 {
+    use silvermere_engine::movement::exits::set_exit_state;
+    use silvermere_engine::movement::search::search_for_hidden_exits;
+    use silvermere_types::records::ExitParams;
+    let key = RoomKey::new(1, SLUM);
+    let hidden = live_exit(w, key, Direction::West).unwrap().params();
+    let mut n = 0;
+    for _ in 0..tries {
+        search_for_hidden_exits(w, id, Direction::West);
+        let p = live_exit(w, key, Direction::West).unwrap().params();
+        if matches!(p, ExitParams::Hidden(x) if x.flags.contains(ExitFlags::VISSEARCHED)) {
+            n += 1;
+            set_exit_state(w, key, Direction::West, hidden);
+        }
+    }
+    n
+}
+
 // cmd_search: the player's lines follow his colour reset on every path; the room gets
 // its line alone.
 #[test]

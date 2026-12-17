@@ -283,6 +283,9 @@ pub struct World {
     /// The monster kinds scripts defined (`sm.define.monster`): in `monsters` but not in
     /// the database, so their live part (alive now, last killed) isn't written back.
     pub script_monsters: std::collections::BTreeSet<MonsterNo>,
+    /// The search bonus of each hidden exit a script defined with one, by room and exit
+    /// slot (`sm.define.room`'s `search_bonus`). A stock exit has none: 0.
+    pub exit_search_bonus: std::collections::BTreeMap<(RoomKey, u8), i16>,
     /// Standing changes scripts make to a character, by user-id (`p:set_mod`), read where
     /// the game works out the numbers they change. Lost at a restart: scripts set them
     /// again at login.
@@ -461,6 +464,7 @@ impl World {
             script_store_limits: Default::default(),
             script_debug: None,
             script_monsters: Default::default(),
+            exit_search_bonus: Default::default(),
             script_mods: BTreeMap::new(),
             owners: BTreeMap::new(),
             owned_left_behind: BTreeMap::new(),
