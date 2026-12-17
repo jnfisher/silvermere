@@ -42,6 +42,12 @@ Stated here so they are not read as differences from a stock install.
 
 ## Changed on purpose
 
+- **Uppercased words in the text.** The original prints `After a LONG thought, you take
+  your own life`, `Life for this CHAR` (the `set` screen), `That name is too LONG.` and
+  `The name you have chosen is too LONG:`. A find-and-replace that turned the C keywords
+  `long` and `char` into Worldgroup NT's `LONG` and `CHAR` type macros also changed them
+  inside strings. silvermere prints those words in lowercase.
+
 - **GMCP.** Telnet clients are offered GMCP (`net.gmcp`): room data for Mudlet's mapper and
   health, mana and status for its gauges. A client that agrees also gets the direction names
   without their hidden anti-script letter, which it would otherwise show, since such clients

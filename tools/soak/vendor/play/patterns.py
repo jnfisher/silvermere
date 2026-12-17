@@ -280,7 +280,7 @@ STATIC = [
     ("system", "ambiguous", r"Please be more specific\.  You could have meant any of these:", "Please be more specific.  You could have meant any of these:", "C"),
     ("system", "ambiguous_item", r"-- (?P<name>.+)", "-- short sword", "C"),
     ("system", "settings_statline", r"Statusline:\s+(?P<mode>.+)", "Statusline:         Full", "C"),
-    ("system", "settings_line", r"(?P<key>Life for this CHAR|Display Mode|Broadcast Channel|Talking speed|Follow Mode|Attack Interrupts|Receive Items|Warn on Evil|Allow Telepaths|Block Entrance Msg|Allow Gossip|Allow Auction|View gang members|Keep some exp|Messages|Paging|Talking Responses|Style|Colour Palette):?\s+(?P<val>.+)", "Display Mode:       Verbose", "C"),
+    ("system", "settings_line", r"(?P<key>Life for this (?:char|CHAR)|Display Mode|Broadcast Channel|Talking speed|Follow Mode|Attack Interrupts|Receive Items|Warn on Evil|Allow Telepaths|Block Entrance Msg|Allow Gossip|Allow Auction|View gang members|Keep some exp|Messages|Paging|Talking Responses|Style|Colour Palette):?\s+(?P<val>.+)", "Display Mode:       Verbose", "C"),
     ("system", "statline_options", r"Valid statline options: ON, OFF, FULL, CUSTOM xxx, FULL CUSTOM xxx", "Valid statline options: ...", "C"),
     ("system", "statline_syntax", r"Syntax: STATLINE \{ON/OFF/FULL\}", "Syntax: STATLINE {ON/OFF/FULL}", "C"),
     ("system", "set_confirm", r"You will (?:now|no longer) .+\.", "You will now see game broadcasts such as user entrances and exits.", "C"),
@@ -659,7 +659,7 @@ STATIC = [
     ("death", "body_appears", r"(?P<who>.+) appeared on the floor in the middle of the room\.", "Bob appeared on the floor in the middle of the room.", "C"),
     ("death", "no_lives", r"You have no lives remaining!", "You have no lives remaining!", "C"),
     ("death", "life_ebbing", r"You feel your life-force ebbing\.", "You feel your life-force ebbing.", "C"),
-    ("death", "suicide", r"After a LONG thought, you take your own life\.?|(?P<who>.+) took their own life!", "After a LONG thought, you take your own life.", "C"),
+    ("death", "suicide", r"After a (?:long|LONG) thought, you take your own life\.?|(?P<who>.+) took their own life!", "After a long thought, you take your own life.", "C"),
     ("death", "mortally_wounded", r"You may not do that while you are mortally wounded!", "You may not do that while you are mortally wounded!", "C"),
 
     # ---- errors / generic ----------------------------------------------------------------------

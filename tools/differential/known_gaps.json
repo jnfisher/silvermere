@@ -37,6 +37,26 @@
    "unknown_lines": [
     "^Newhaven, [A-Za-z' ]+ Shop$"
    ]
+  },
+  {
+   "card": "text:nt-keywords",
+   "why": "The original's text has C type keywords uppercased by a Worldgroup NT find-and-replace that also hit string literals: `After a LONG thought`, `Life for this CHAR`, `too LONG`. silvermere prints them in lowercase on purpose (docs/differences.md). The settings line's key is normalised on the original's side and the words are removed from both sides' bytes, so the rest of each line is still compared.",
+   "side": "both",
+   "field_subs": {
+    "settings_line": {
+     "key": [
+      [
+       "^Life for this CHAR$",
+       "Life for this char"
+      ]
+     ]
+    }
+   },
+   "byte_patterns": [
+    "(?<=After a )(?:LONG|long)(?= thought)",
+    "(?<=Life for this )(?:CHAR|char)(?=  )",
+    "(?<=too )(?:LONG|long)(?=[.:])"
+   ]
   }
  ]
 }

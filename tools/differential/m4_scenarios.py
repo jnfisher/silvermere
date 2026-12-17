@@ -526,8 +526,9 @@ for name, base, setup in [("quest", "m4-quest", aldric), ("sysop", "m4_sysop", [
                               r"A - Addon module activation codes)[^\r\n]*\r?\n?"]}]
         # GOD INFO's play time: the minutes Sysadm spent in the realm over the earlier
         # scenarios (sesstime/2 + lifemins), the two servers' timing
-        o["value_masks"] = [{"event": "settings_line", "where": {"key": "Life for this CHAR"},
-                             "fields": ["val"]}]
+        # (the original's label reads `CHAR`, silvermere's `char`: docs/differences.md)
+        o["value_masks"] = [{"event": "settings_line", "where": {"key": key}, "fields": ["val"]}
+                            for key in ("Life for this CHAR", "Life for this char")]
         # CONFIGURE SHOW's pollrate, initrate and Logfile: the labels exist on both sides, the
         # values do not (no record caches or log file here; docs/differences.md)
         o["unknown_value_masks"] = [r"^(Current pollrate:\s+)\S+\s*$",
