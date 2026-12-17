@@ -398,6 +398,7 @@ fn place(w: &mut World, n: i32) -> ActiveMonsterId {
         owner: None,
         ally: false,
         force: true,
+        reason: silvermere_engine::monsters::generate::Reason::Script,
     };
     let m = generate_monster(w, RoomKey::new(1, ARENA), req).expect("placed");
     w.active_monsters.by_number_mut(m).unwrap().grouprole = GroupRole::Solo;

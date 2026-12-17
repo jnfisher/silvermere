@@ -14,6 +14,9 @@
 //! - `after_exit` and `after_enter` run once the event's move is over, after the rooms and
 //!   lines the move shows, every way in and out.
 //! - `tick` runs each combat round for each hooked room with a player or a monster in it.
+//! - `before_spawn` runs before a monster is made in a room, once the spawn's own rules let
+//!   it. It sees why (`ctx.reason`) and the kind (`ctx.monster`), and may set the arrival line
+//!   (`ctx.arrive`). A `who` filter takes it as a monster's.
 //!
 //! A hook that moves someone sets off the hooks of the rooms involved in turn. Past
 //! [`MAX_DEPTH`] the move goes ahead without hooks and the server logs it, so two rooms
@@ -23,7 +26,7 @@ use silvermere_script::Tier;
 use silvermere_script::mlua::{Function, IntoLuaMulti, Lua, Table, Value};
 use silvermere_text::Msg;
 use silvermere_types::enums::Direction;
-use silvermere_types::ids::{ActiveMonsterId, RoomKey};
+use silvermere_types::ids::{ActiveMonsterId, MonsterNo, RoomKey};
 
 use super::{Host, call_one, host};
 use crate::tell::tell_user;
@@ -263,6 +266,86 @@ fn run(world: &mut World, c: &Ctx<'_>, occupants: Occupants) -> Vec<Value> {
     world.room_hooks.depth -= 1;
     world.room_hooks.before -= u32::from(before);
     out
+}
+
+/// Whether any `before_spawn` hook names `room`'s map: the cheap test before
+/// [`before_spawn`], so a spawn with no hooks costs a lookup.
+pub fn spawn_hooked(room: RoomKey) -> bool {
+    host().is_some_and(|h| hooked(&h, "before_spawn", room.map.0))
+}
+
+/// The `before_spawn` hooks for a monster of kind `kind` about to be made in `room` (`reason`:
+/// `pass`, `lair`, `specmon`, `preload`, `script`, `summon`, `sysop` or `action`). Each hook
+/// gets the same `ctx`, so a later one sees what an earlier one set. Returns the arrival line
+/// they left in `ctx.arrive`, if it's a string; anything else there is ignored and logged.
+pub fn before_spawn(
+    world: &mut World,
+    room: RoomKey,
+    reason: &'static str,
+    kind: MonsterNo,
+) -> Option<String> {
+    let h = host()?;
+    if world.room_hooks.depth >= MAX_DEPTH {
+        tracing::warn!(
+            target: "silvermere::script",
+            event = "before_spawn",
+            map = room.map.0,
+            room = room.room.0,
+            "room hooks nested {MAX_DEPTH} deep: this one is skipped"
+        );
+        return None;
+    }
+    // the monster isn't made yet: a `who = 'monster'` filter takes it, `who = 'player'` doesn't
+    let occupants = Occupants {
+        players: false,
+        monsters: true,
+    };
+    let hooks = matching(&h, world, "before_spawn", room, None, occupants);
+    if hooks.is_empty() {
+        return None;
+    }
+    let c = Ctx {
+        event: "before_spawn",
+        room,
+        who: None,
+        from: None,
+        to: None,
+        how: "",
+        dir: None,
+        forced: false,
+    };
+    let ctx = ctx_table(h.vm.lua(), &c).ok()?;
+    ctx.raw_set("reason", reason).ok()?;
+    ctx.raw_set("monster", i64::from(kind.0)).ok()?;
+    world.room_hooks.depth += 1;
+    world.room_hooks.before += 1;
+    for (f, file) in hooks {
+        call_one(
+            world,
+            &file,
+            "room:before_spawn",
+            Tier::Action,
+            &f,
+            |_, lua| (ctx.clone(), Value::Nil).into_lua_multi(lua),
+        );
+    }
+    world.room_hooks.depth -= 1;
+    world.room_hooks.before -= 1;
+    match ctx.raw_get::<Value>("arrive") {
+        Ok(Value::String(line)) => Some(line.to_string_lossy()),
+        Ok(Value::Nil) => None,
+        Ok(other) => {
+            tracing::warn!(
+                target: "silvermere::script",
+                map = room.map.0,
+                room = room.room.0,
+                "before_spawn: ctx.arrive is a {}, not a line: ignored",
+                other.type_name()
+            );
+            None
+        }
+        Err(_) => None,
+    }
 }
 
 /// Whether the answers let the move through; a refusal's lines are told to `id`.

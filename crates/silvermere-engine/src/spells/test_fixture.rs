@@ -364,6 +364,7 @@ pub fn spawn(world: &mut World, n: MonsterNo, room: u32) -> ActiveMonsterId {
             owner: None,
             ally: false,
             force: true,
+            reason: crate::monsters::generate::Reason::Script,
         },
     )
     .expect("the monster is made")

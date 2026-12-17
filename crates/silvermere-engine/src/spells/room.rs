@@ -465,6 +465,7 @@ fn summon(world: &mut World, id: SessionId, n: i32) {
         owner: None,
         ally: false,
         force: true,
+        reason: crate::monsters::generate::Reason::Summon,
     };
     // read into the cache. Fixed: the game set these without marking the monster changed,
     // so one pushed out of the cache, or there at a restart, forgot whom it followed

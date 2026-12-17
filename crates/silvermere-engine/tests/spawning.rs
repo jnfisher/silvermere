@@ -179,6 +179,7 @@ fn place(w: &mut World, n: i32, room: u32) -> ActiveMonsterId {
         owner: None,
         ally: false,
         force: true,
+        reason: silvermere_engine::monsters::generate::Reason::Script,
     };
     let n = generate_monster(w, key(room), req).expect("placed");
     // generate_monster writes the monster to the file only: read it into
@@ -449,6 +450,7 @@ fn regen_delay_blocks_five_minutes_after_a_kill() {
     assert!(generate_monster(&mut w, key(NORMAL), normal).is_none());
     let forced = Request {
         force: true,
+        reason: silvermere_engine::monsters::generate::Reason::Script,
         ..normal
     };
     assert!(generate_monster(&mut w, key(NORMAL), forced).is_some());
@@ -471,6 +473,7 @@ fn unique_monster_respects_regenhrs() {
         owner: None,
         ally: false,
         force: false,
+        reason: silvermere_engine::monsters::generate::Reason::Script,
     };
     for _ in 0..50 {
         assert!(generate_monster(&mut w, key(NORMAL), req).is_none());
@@ -550,6 +553,119 @@ fn arrival_texts_and_directions() {
         text(&mut w, watcher),
         ["lashworm moves into the room from nowhere."]
     );
+}
+
+/// `w` with `source` as its one script, started.
+fn scripted(mut w: World, source: &str) -> World {
+    w.script_setup = Some(std::sync::Arc::new(silvermere_engine::lua::ScriptSetup {
+        sources: vec![("spawn.lua".into(), source.into())],
+        memory: 16 * 1024 * 1024,
+        budgets: Default::default(),
+        lock: silvermere_script::IdLock::default(),
+    }));
+    silvermere_engine::lua::start(&mut w).expect("the script starts");
+    w
+}
+
+/// The first answer of the script's `event` hook, as text.
+fn ask(w: &mut World, event: &str) -> String {
+    use silvermere_script::mlua::{IntoLuaMulti, Value};
+    let v = silvermere_engine::lua::fire(w, event, silvermere_script::Tier::Action, |_, lua| {
+        ().into_lua_multi(lua)
+    });
+    match v.into_iter().next() {
+        Some(Value::String(s)) => s.to_string_lossy(),
+        other => panic!("{other:?}"),
+    }
+}
+
+// issue #79: a room's before_spawn hook sees why and what, and sets the arrival line
+#[test]
+fn a_before_spawn_hook_sets_the_arrival_line_in_its_rooms() {
+    let mut w = scripted(
+        world(),
+        &format!(
+            "local seen = {{}}
+             sm.room.on('before_spawn', {{ map = 1, rooms = {{ {NORMAL} }} }}, function(ctx)
+               seen[#seen + 1] = ctx.reason .. ':' .. ctx.monster .. '@' .. ctx.room.room
+               if ctx.monster == 3 then ctx.arrive = '%s looks up from the carcass, snarling.' end
+             end)
+             -- a later hook sees what an earlier one set
+             sm.room.on('before_spawn', {{ map = 1, rooms = {{ {NORMAL} }} }}, function(ctx)
+               if ctx.arrive then seen[#seen + 1] = 'arrive set' end
+             end)
+             -- never runs: a spawning monster isn't a player
+             sm.room.on('before_spawn', {{ map = 1, who = 'player' }}, function(ctx)
+               seen[#seen + 1] = 'player filter'
+             end)
+             sm.on('seen', function() return table.concat(seen, ',') end)"
+        ),
+    );
+    let id = player(&mut w, "Aldric", ARENA);
+    let watcher = player(&mut w, "Bob", NORMAL);
+    w.rooms.get_mut(&key(NORMAL)).unwrap().exits[2].kind = ExitType::Door;
+    place(&mut w, 3, NORMAL);
+    assert_eq!(
+        text(&mut w, watcher),
+        ["filthbug looks up from the carcass, snarling."]
+    );
+    // another kind in the hooked room keeps its own line
+    place(&mut w, 3 - 2, NORMAL);
+    assert_eq!(
+        text(&mut w, watcher),
+        ["giant rat just arrived from nowhere."]
+    );
+    // a room the filter doesn't name runs no hook
+    place(&mut w, 3, ARENA);
+    let line = text(&mut w, id);
+    assert_eq!(line.len(), 1);
+    assert!(
+        line[0].starts_with("filthbug just arrived from"),
+        "{line:?}"
+    );
+    assert_eq!(
+        ask(&mut w, "seen"),
+        format!("script:3@{NORMAL},arrive set,script:1@{NORMAL}")
+    );
+    silvermere_engine::lua::stop();
+}
+
+// issue #79: a hook that changes the room is checked against the room's limits after
+#[test]
+fn a_spawn_its_hook_made_room_for_no_longer_happens() {
+    let mut s = snapshot();
+    s.monsters
+        .iter_mut()
+        .find(|m| m.number.0 == 3)
+        .unwrap()
+        .maxalive = 1;
+    let mut w = scripted(
+        world_of(s),
+        &format!(
+            "local inside = false
+             sm.room.on('before_spawn', {{ map = 1, rooms = {{ {NORMAL} }} }}, function(ctx)
+               if ctx.reason == 'sysop' and not inside then
+                 inside = true
+                 sm.room.spawn(1, {NORMAL}, {{ monster = 3 }})
+               end
+             end)"
+        ),
+    );
+    let req = Request {
+        areatype: -1,
+        monnum: MonsterNo(3),
+        minlevel: 0,
+        maxlevel: 0,
+        owner: None,
+        ally: false,
+        force: true,
+        reason: silvermere_engine::monsters::generate::Reason::Sysop,
+    };
+    // the hook's own spawn takes the one the kind may have alive, so the sysop's is refused
+    assert!(generate_monster(&mut w, key(NORMAL), req).is_none());
+    assert_eq!(here(&w, NORMAL).len(), 1);
+    assert_eq!(w.monsters[&MonsterNo(3)].curalive, 1);
+    silvermere_engine::lua::stop();
 }
 
 // --- wandering and following -------------------------------------------------------
@@ -1110,6 +1226,7 @@ fn place_uncached(w: &mut World, n: i32, room: u32) -> ActiveMonsterId {
         owner: None,
         ally: false,
         force: true,
+        reason: silvermere_engine::monsters::generate::Reason::Script,
     };
     generate_monster(w, key(room), req).expect("placed")
 }

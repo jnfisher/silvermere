@@ -78,6 +78,7 @@ impl MonsterHooks for Monsters {
             owner: None,
             ally: spec.ally,
             force: spec.force,
+            reason: spec.reason,
         };
         generate::generate_monster(world, room, req).is_some()
     }
@@ -430,6 +431,7 @@ fn specific_monster(
             owner: None,
             ally: false,
             force: false,
+            reason: generate::Reason::Specmon,
         };
         made = generate::generate_monster(world, key, req).is_some();
     }
@@ -452,6 +454,7 @@ fn fill_room(world: &mut World, key: RoomKey) -> u32 {
         owner: None,
         ally: false,
         force: false,
+        reason: generate::Reason::Preload,
     };
     let mut made = 0;
     let mut tries = 0;

@@ -403,12 +403,13 @@ fn wrap_lines(text: &str, width: usize, most: usize, whose: &str) -> Result<Vec<
 }
 
 /// The room events a script can hook (`sm.room.on`, or `on` in `sm.define.room`).
-pub const ROOM_EVENTS: [&str; 5] = [
+pub const ROOM_EVENTS: [&str; 6] = [
     "before_enter",
     "after_enter",
     "before_exit",
     "after_exit",
     "tick",
+    "before_spawn",
 ];
 
 /// The room flags a script may set, by name.

@@ -309,6 +309,7 @@ fn run_clause(
                 maxlevel: 0x7FFF,
                 ally: true,
                 force: true,
+                reason: crate::monsters::generate::Reason::Action,
             };
             if movement::HOOKS.monsters.generate_monster(world, key, spec) {
                 OK
