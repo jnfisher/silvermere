@@ -2,7 +2,7 @@
 source: crates/silvermere-engine/tests/settings.rs
 expression: fresh
 ---
-Life for this CHAR  129 minutes
+Life for this char  129 minutes
 Display Mode:       Brief
 Statusline:         On
 Broadcast Channel:  0

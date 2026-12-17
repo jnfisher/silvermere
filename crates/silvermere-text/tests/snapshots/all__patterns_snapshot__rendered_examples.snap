@@ -1618,10 +1618,10 @@ gang_create_taken
   palette 2: The name you have chosen is already being used!\r\n
   palette 3: The name you have chosen is already being used!\r\n
 gang_create_too_long
-  palette 0: The name you have chosen is too LONG: The Very Long Gang Name\r\n
-  palette 1: The name you have chosen is too LONG: The Very Long Gang Name\r\n
-  palette 2: The name you have chosen is too LONG: The Very Long Gang Name\r\n
-  palette 3: The name you have chosen is too LONG: The Very Long Gang Name\r\n
+  palette 0: The name you have chosen is too long: The Very Long Gang Name\r\n
+  palette 1: The name you have chosen is too long: The Very Long Gang Name\r\n
+  palette 2: The name you have chosen is too long: The Very Long Gang Name\r\n
+  palette 3: The name you have chosen is too long: The Very Long Gang Name\r\n
 gang_created
   palette 0: Gang created.\r\n
   palette 1: Gang created.\r\n
@@ -3708,10 +3708,10 @@ profile_keep_exp
   palette 2: Keep some exp:      No\r\n
   palette 3: Keep some exp:      No\r\n
 profile_life
-  palette 0: \x1b[0;37;40m\x1b[79D\x1b[KLife for this CHAR  125 minutes\r\n
-  palette 1: \x1b[0;37;40m\x1b[79D\x1b[KLife for this CHAR  125 minutes\r\n
-  palette 2: \x1b[0;37;40m\x1b[79D\x1b[KLife for this CHAR  125 minutes\r\n
-  palette 3: \x1b[0;37;40m\x1b[79D\x1b[KLife for this CHAR  125 minutes\r\n
+  palette 0: \x1b[0;37;40m\x1b[79D\x1b[KLife for this char  125 minutes\r\n
+  palette 1: \x1b[0;37;40m\x1b[79D\x1b[KLife for this char  125 minutes\r\n
+  palette 2: \x1b[0;37;40m\x1b[79D\x1b[KLife for this char  125 minutes\r\n
+  palette 3: \x1b[0;37;40m\x1b[79D\x1b[KLife for this char  125 minutes\r\n
 profile_messages
   palette 0: Messages:           High\r\n
   palette 1: Messages:           High\r\n
@@ -4963,10 +4963,10 @@ stun_rise_other
   palette 2: \x1b[79D\x1b[K\x1b[0;33mSlightly dazed the orc rises from the floor.\r\n
   palette 3: \x1b[79D\x1b[K\x1b[0;33mSlightly dazed the orc rises from the floor.\r\n
 suicide_deleted
-  palette 0: \x1b[1;31;40m\r\nAfter a LONG thought, you take your own life\r\n\x1b[0;37;40m
-  palette 1: \x1b[1;31;40m\r\nAfter a LONG thought, you take your own life\r\n\x1b[0;37;40m
-  palette 2: \x1b[1;31;40m\r\nAfter a LONG thought, you take your own life\r\n\x1b[0;37;40m
-  palette 3: \x1b[1;31;40m\r\nAfter a LONG thought, you take your own life\r\n\x1b[0;37;40m
+  palette 0: \x1b[1;31;40m\r\nAfter a long thought, you take your own life\r\n\x1b[0;37;40m
+  palette 1: \x1b[1;31;40m\r\nAfter a long thought, you take your own life\r\n\x1b[0;37;40m
+  palette 2: \x1b[1;31;40m\r\nAfter a long thought, you take your own life\r\n\x1b[0;37;40m
+  palette 3: \x1b[1;31;40m\r\nAfter a long thought, you take your own life\r\n\x1b[0;37;40m
 suicide_enter_new_password
   palette 0: Enter New Password:
   palette 1: Enter New Password:
@@ -4998,10 +4998,10 @@ suicide_item_returned
   palette 2: Your ruby has returned to its rightful place.\r\n
   palette 3: Your ruby has returned to its rightful place.\r\n
 suicide_life_lost
-  palette 0: \x1b[1;31;40m\r\nAfter a LONG thought, you take your own life.\r\nYou now have 2 lives remaining.\r\n
-  palette 1: \x1b[1;31;40m\r\nAfter a LONG thought, you take your own life.\r\nYou now have 2 lives remaining.\r\n
-  palette 2: \x1b[1;31;40m\r\nAfter a LONG thought, you take your own life.\r\nYou now have 2 lives remaining.\r\n
-  palette 3: \x1b[1;31;40m\r\nAfter a LONG thought, you take your own life.\r\nYou now have 2 lives remaining.\r\n
+  palette 0: \x1b[1;31;40m\r\nAfter a long thought, you take your own life.\r\nYou now have 2 lives remaining.\r\n
+  palette 1: \x1b[1;31;40m\r\nAfter a long thought, you take your own life.\r\nYou now have 2 lives remaining.\r\n
+  palette 2: \x1b[1;31;40m\r\nAfter a long thought, you take your own life.\r\nYou now have 2 lives remaining.\r\n
+  palette 3: \x1b[1;31;40m\r\nAfter a long thought, you take your own life.\r\nYou now have 2 lives remaining.\r\n
 suicide_password_changed
   palette 0: \r\nPassword changed\r\n
   palette 1: \r\nPassword changed\r\n
@@ -5398,10 +5398,10 @@ sysop_name_refused
   palette 2: You may not use that name.\r\n
   palette 3: You may not use that name.\r\n
 sysop_name_too_long
-  palette 0: That name is too LONG.\r\n
-  palette 1: That name is too LONG.\r\n
-  palette 2: That name is too LONG.\r\n
-  palette 3: That name is too LONG.\r\n
+  palette 0: That name is too long.\r\n
+  palette 1: That name is too long.\r\n
+  palette 2: That name is too long.\r\n
+  palette 3: That name is too long.\r\n
 sysop_no_add
   palette 0: No add command done.\r\n
   palette 1: No add command done.\r\n

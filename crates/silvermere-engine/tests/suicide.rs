@@ -235,7 +235,7 @@ fn extra_words_are_not_the_command() {
     let id = h.player("Ann");
     for cmd in ["suicide now please", "reroll now"] {
         let out = h.line(id, cmd);
-        assert!(!out.contains("LONG thought"), "{cmd}: {out:?}");
+        assert!(!out.contains("long thought"), "{cmd}: {out:?}");
         assert!(!out.contains("suicide password"), "{cmd}: {out:?}");
     }
     assert_eq!(h.plr(id).lives, 3);
@@ -299,7 +299,7 @@ fn suicide_costs_a_life_and_wakes_up_in_the_reincarnation_room() {
     assert_eq!(
         out,
         format!(
-            "\nAfter a LONG thought, you take your own life.\nYou now have 2 lives remaining.\n{PROMPT}"
+            "\nAfter a long thought, you take your own life.\nYou now have 2 lives remaining.\n{PROMPT}"
         )
     );
     assert!(got.starts_with(&bytes(Msg::SuicideLifeLost { lives: 2 })));
@@ -493,7 +493,7 @@ fn suicide_on_the_last_life_deletes_the_character() {
     let want = deleted_bytes(&h, id);
     let got = h.bytes(id, "suicide");
     assert_eq!(got, want);
-    assert!(plain(&got).starts_with("\nAfter a LONG thought, you take your own life\n"));
+    assert!(plain(&got).starts_with("\nAfter a long thought, you take your own life\n"));
     assert_deleted(&h, id);
 }
 
@@ -629,7 +629,7 @@ fn the_right_password_carries_it_out() {
     assert_eq!(
         out,
         format!(
-            "\nAfter a LONG thought, you take your own life.\nYou now have 2 lives remaining.\n{PROMPT}"
+            "\nAfter a long thought, you take your own life.\nYou now have 2 lives remaining.\n{PROMPT}"
         )
     );
     assert_eq!(h.state(id), SessionState::Playing);
@@ -836,7 +836,7 @@ fn the_lines_typed_behind_it_are_thrown_away() {
     assert_eq!(
         esc(&h.written(mark, ann)),
         esc(format!(
-            "suicide\r\n\x1b[0;37;40m\x1b[1;31;40m\r\nAfter a LONG thought, you take your own life.\r\n\
+            "suicide\r\n\x1b[0;37;40m\x1b[1;31;40m\r\nAfter a long thought, you take your own life.\r\n\
              You now have 2 lives remaining.\r\n{PROMPT_BYTES}"
         )
         .as_bytes())

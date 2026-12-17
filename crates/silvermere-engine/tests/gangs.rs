@@ -421,7 +421,7 @@ mod gang {
         );
         assert_eq!(
             h.line(bob, "create gang The Very Long Gang Name"),
-            "The name you have chosen is too LONG: The Very Long Gang Name\n"
+            "The name you have chosen is too long: The Very Long Gang Name\n"
         );
         assert_eq!(
             h.line(bob, "create gang none"),
