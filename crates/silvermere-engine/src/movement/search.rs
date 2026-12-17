@@ -71,7 +71,8 @@ pub fn cmd_search(world: &mut World, id: SessionId, line: &CommandLine) -> Handl
 }
 
 /// A search for a hidden exit `dir`: the room sees the search; a Hidden exit that needs
-/// searching is found when a 0-100 roll is under perception less 15 (at least 3), marked
+/// searching is found when a 0-100 roll is under perception less 15, plus the exit's search
+/// bonus if a script gave it one (`World::exit_search_bonus`), at least 3; it is marked
 /// found and queued to hide again after one step; a Trap exit is found (reported only) when
 /// the roll comes under the traps skill; otherwise `You notice nothing different ...`.
 pub fn search_for_hidden_exits(world: &mut World, id: SessionId, dir: Direction) {
@@ -94,7 +95,12 @@ pub fn search_for_hidden_exits(world: &mut World, id: SessionId, dir: Direction)
     );
     let found = match exit.params() {
         ExitParams::Hidden(h) if h.flags.contains(ExitFlags::NEEDSEARCH) => {
-            let threshold = i32::from(perception - 15).max(3);
+            let bonus = world
+                .exit_search_bonus
+                .get(&(room, dir.code() as u8))
+                .copied()
+                .unwrap_or(0);
+            let threshold = (i32::from(perception) - 15 + i32::from(bonus)).max(3);
             if world.rng.range(0, 100) < threshold {
                 let flags = ExitFlags::VISSEARCHED;
                 set_exit_state(

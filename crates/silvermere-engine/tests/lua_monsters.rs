@@ -304,3 +304,25 @@ fn a_player_kills_the_orc_thief_and_takes_its_experience_and_loot() {
     );
     lua::stop();
 }
+
+// issue #81: a hidden exit's search bonus reaches the world beside the room's record
+#[test]
+fn a_defined_hidden_exits_search_bonus_reaches_the_world() {
+    let mut w = world();
+    let pack = format!(
+        "sm.define.room{{ change = {{ map = 1, room = {ROOM} }}, exits = {{
+           up = {{ to = {{ map = 1, room = {ROOM} }}, type = 'hidden', search = true,
+                   search_bonus = -40 }} }} }}"
+    );
+    w.script_setup = Some(Arc::new(ScriptSetup {
+        sources: vec![("packs/attic/attic.lua".into(), pack)],
+        memory: 16 * 1024 * 1024,
+        budgets: Default::default(),
+        lock: IdLock::default(),
+    }));
+    lua::define_into_world(&mut w).expect("the definitions apply");
+    assert_eq!(
+        w.exit_search_bonus.into_iter().collect::<Vec<_>>(),
+        [((RoomKey::new(1, ROOM), 8), -40)]
+    );
+}

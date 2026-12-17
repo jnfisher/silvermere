@@ -324,6 +324,7 @@ pub async fn serve_snapshot_in_process(
     if let Some(sw) = &scripted {
         world.script_help = script_world::help(sw);
         world.script_monsters = script_world::monsters(sw);
+        world.exit_search_bonus = sw.defs.exit_search_bonuses();
         world.script_setup = Some(std::sync::Arc::new(script_world::setup(sw)));
         world.script_store_limits = cfg.scripts.store_limits();
         world.script_debug = cfg.scripts.debug_sink(&cfg.data_dir);

@@ -357,12 +357,20 @@ pub struct ExitDef {
     /// Its type and settings; `None` for a plain exit, which is a Map Change when it leads to
     /// another map. A `map_change` exit's map is filled in from `to` when it applies.
     pub params: Option<ExitParams>,
+    /// A hidden exit's `search_bonus`, added to the chance a search finds it. It has no place
+    /// in the record, whose four parameters a hidden exit uses; the engine keeps it beside
+    /// the exit ([`Definitions::exit_search_bonuses`]).
+    pub search_bonus: i16,
 }
 
 impl ExitDef {
     /// A plain exit to `to`.
     pub fn plain(to: ExitTo) -> Self {
-        ExitDef { to, params: None }
+        ExitDef {
+            to,
+            params: None,
+            search_bonus: 0,
+        }
     }
 }
 
@@ -376,7 +384,14 @@ pub const EXIT_TYPES: [(&str, &[&str]); 25] = [
     ("action", &["message"]),
     (
         "hidden",
-        &["search", "blocks", "any_order", "opened", "name"],
+        &[
+            "search",
+            "search_bonus",
+            "blocks",
+            "any_order",
+            "opened",
+            "name",
+        ],
     ),
     ("door", &["lock", "bonus", "open_steps", "key"]),
     ("map_change", &[]),
@@ -1770,9 +1785,12 @@ impl Collector {
                     let Some(to) = opt::<Value>(&k, &at, "to")? else {
                         return Err(err(&at, "give `to`, the room it leads to"));
                     };
+                    let params = self.exit_params(&k, &at)?;
                     ExitDef {
                         to: self.exit_to(to, &at)?,
-                        params: self.exit_params(&k, &at)?,
+                        params,
+                        // only a hidden exit takes it: `exit_params` refuses it on another
+                        search_bonus: ranged(&k, &at, "search_bonus", -100, 100, 0)?,
                     }
                 }
                 v => ExitDef::plain(self.exit_to(v, &format!("{w} exits.{name}"))?),
@@ -2223,6 +2241,21 @@ pub struct WorldRecords<'a> {
 
 impl Definitions {
     /// Builds and puts every defined record into `w`; every problem is listed.
+    /// The `search_bonus` of each defined hidden exit that has one, by room and exit slot.
+    pub fn exit_search_bonuses(&self) -> BTreeMap<(RoomKey, u8), i16> {
+        self.rooms
+            .iter()
+            .flat_map(|r| {
+                r.exits
+                    .iter()
+                    .filter(|(_, e)| e.search_bonus != 0)
+                    .map(move |(slot, e)| {
+                        ((RoomKey::new(r.map, r.room), *slot as u8), e.search_bonus)
+                    })
+            })
+            .collect()
+    }
+
     pub fn apply(&self, w: WorldRecords<'_>) -> Result<(), Vec<String>> {
         let mut problems = Vec::new();
         for m in &self.messages {
