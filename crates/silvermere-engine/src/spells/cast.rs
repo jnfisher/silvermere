@@ -1597,6 +1597,7 @@ fn summon(world: &mut World, id: SessionId, n: i32, what: Summoned) {
         owner: None,
         ally: false,
         force: true,
+        reason: crate::monsters::generate::Reason::Summon,
     };
     let Some(newmon) = crate::monsters::generate::generate_monster(world, key, req) else {
         return;

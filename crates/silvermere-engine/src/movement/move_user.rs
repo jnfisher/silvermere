@@ -686,6 +686,7 @@ pub fn user_allowed_in_room(
                 maxlevel: 0x7FFF,
                 ally: false,
                 force: false,
+                reason: crate::monsters::generate::Reason::Specmon,
             },
         );
     }
@@ -705,6 +706,7 @@ pub fn user_allowed_in_room(
                 maxlevel: rm.maxlevel,
                 ally: false,
                 force: false,
+                reason: crate::monsters::generate::Reason::Lair,
             };
             let mut j = 0;
             while HOOKS.monsters.generate_monster(world, room, spec) && j < 15 {

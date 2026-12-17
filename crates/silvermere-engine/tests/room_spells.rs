@@ -472,6 +472,7 @@ mod spells {
                     owner: None,
                     ally: false,
                     force: true,
+                    reason: silvermere_engine::monsters::generate::Reason::Script,
                 },
             )
             .unwrap();

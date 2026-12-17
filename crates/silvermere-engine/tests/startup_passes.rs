@@ -458,6 +458,7 @@ fn the_draws_come_room_by_room_specific_monster_first() {
         owner: None,
         ally: false,
         force: false,
+        reason: silvermere_engine::monsters::generate::Reason::Script,
     };
     // 1:3 the boss, then its fill (room for 2), 1:5 fifteen (a full list), 1:6 two, 1:8
     // three, 2:1 four; each fill ends with the call that fails

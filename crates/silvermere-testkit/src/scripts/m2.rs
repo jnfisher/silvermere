@@ -504,6 +504,7 @@ impl M2 {
             owner: None,
             ally: false,
             force: true,
+            reason: silvermere_engine::monsters::generate::Reason::Script,
         };
         let w = self.w();
         let m = generate_monster(w, RoomKey::new(1, room), req).expect("placed");

@@ -102,7 +102,7 @@ Reads `name`, `kind_name`, `number`, `level`, `hp`, `maxhp`, `ac`, `dr`, `map`, 
 4. Spawn hooks, both sides of `generate` (Jeff, 2026-12-14: required). `before_spawn`: the room, the reason
    (pass / lair / specmon / preload / script) and the chosen kind; may change the kind or refuse, and may set the name (skipping `get_random_name`; the arrival line uses it) or
    pass a table of name parts for a script-side namer. `after_spawn`: the new
-   active monster and its room; may edit its live data (name, hp, stats, items, cash, spells). Nothing fires today.
+   active monster and its room; may edit its live data (name, hp, stats, items, cash, spells). Built so far (#79): `before_spawn` as a room hook (`sm.room.on`), with `ctx.reason`, `ctx.monster` and the arrival line (`ctx.arrive`). Changing the kind, refusing, the name and `after_spawn` are still to come.
 4a. Traits (Jeff, 2026-12-14): a name part with stat mods, chosen in `before_spawn`, applied in `after_spawn`
    ("fat": less energy, slower, more hp; "vicious": worse AC, harder hits). Build on `m:set_bonus`; check its eight
    values cover energy, accuracy and damage, and add what's missing. Likely a `traits` library pack.

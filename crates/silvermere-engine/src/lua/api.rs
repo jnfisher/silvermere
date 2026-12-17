@@ -624,11 +624,11 @@ end
 local room_hooks = {}
 local room_types = {}  -- the room type names, lower case; the engine fills it
 local room_events = { before_enter = true, after_enter = true, before_exit = true,
-                      after_exit = true, tick = true }
+                      after_exit = true, tick = true, before_spawn = true }
 local on_usage = 'sm.room.on(event, { map = n or maps = { n, ... }, rooms = { n, ... }, room_type = name, who = "player" or "monster" }, function)'
 function sm.room.on(event, filter, fn)
   if not room_events[event] then
-    error('sm.room.on: the events are before_enter, after_enter, before_exit, after_exit and tick', 2)
+    error('sm.room.on: the events are before_enter, after_enter, before_exit, after_exit, tick and before_spawn', 2)
   end
   if type(filter) ~= 'table' or type(fn) ~= 'function' then error(on_usage, 2) end
   local maps = {}
@@ -853,6 +853,7 @@ fn room_op(
                 owner: None,
                 ally: false,
                 force: false,
+                reason: crate::monsters::generate::Reason::Script,
             };
             let made = if no_delay {
                 crate::monsters::generate::generate_monster_no_delay(w, key, req)

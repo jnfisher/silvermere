@@ -388,7 +388,7 @@ The War Mage's Spellstrike is a `cast` hook: it prices the cast from `c.blow_ene
 
 ### Room hooks
 
-A room hook runs when someone enters or leaves a room, and on the room's tick. Register one with `sm.room.on`, or with `on = { ... }` in the room's definition ([design/rooms.md](../design/rooms.md)):
+A room hook runs when someone enters or leaves a room, on the room's tick, and before a monster spawns there. Register one with `sm.room.on`, or with `on = { ... }` in the room's definition ([design/rooms.md](../design/rooms.md)):
 
 ```lua
 -- the Newhaven arena: nobody above level 3 walks in
@@ -407,10 +407,19 @@ end)
   | `after_exit` | after the move, every way out | — |
   | `after_enter` | after the move, every way in | — |
   | `tick` | each combat round, once for each hooked room with a player or monster in it; `who` is nil. A `who` filter ticks only rooms with a player (or a monster) in them | — |
+  | `before_spawn` | before a monster is made in the room, once the spawn's own rules allow it; `who` is nil, and a `who = 'monster'` filter takes it | — (set `ctx.arrive`, below) |
 
 - **`ctx`** has `event`; `room` (`{ map, room }`, the hooked room); `from` (on entering) or `to` (on leaving), the room on the other side; `how` (`"walk"`, `"teleport"`, `"death"` for the way out of the room a player died in, `"respawn"` into the death room); `forced`; `dir` (`before_exit`: `"north"`, ...); and `who = { kind, id }`.
+- **`before_spawn`** gets `ctx.reason`, why the monster is made (`"pass"` the spawn pass, `"lair"` a Lair filling as a player walks in, `"specmon"` the room's own monster, `"preload"` the start-up and periodic Lair and Shop fill, `"script"` `sm.room.spawn`, `"summon"` a spell, `"sysop"`, `"action"` a stock room script), and `ctx.monster`, the kind's number. Setting **`ctx.arrive`** to a line replaces the kind's arrival line for this spawn; `%s` in it is the monster's name. Every hook for the spawn gets the same `ctx`, so a later hook sees what an earlier one set, and the last line set is used. A hook may spawn or kill in the room; the spawn then checks the room's limits again and may not happen.
+
+  ```lua
+  -- the Old Trade Road's dogs arrive at their carcass
+  sm.room.on('before_spawn', { map = 18, rooms = { 2 } }, function(ctx)
+    if ctx.monster == 50 then ctx.arrive = '%s looks up from the carcass, snarling.' end
+  end)
+  ```
 - **The after-hooks** run at the end of the event, after the lines and the room the move showed. A hook that moves someone sets off the hooks of the rooms involved in turn, and a chain of moves stops after 8 rounds, so two rooms that bounce a player between them can't hang the game.
-- **Tiers:** the enter and exit hooks run at Action tier, so they may spawn, cast and move; the tick runs at Event tier.
+- **Tiers:** the enter, exit and spawn hooks run at Action tier, so they may spawn, cast and move; the tick runs at Event tier.
 - **Not yet:** monsters moving, spawning or leaving don't set off the enter and exit hooks (they're counted in the tick), and nor do login and logout. A teleport can't be refused: a room that must keep someone out moves them back from `after_enter`.
 
 ### Commands

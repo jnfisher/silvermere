@@ -176,6 +176,7 @@ async fn iceforge_summons_after_a_kill_in_the_room() {
                     owner: None,
                     ally: false,
                     force: false,
+                    reason: silvermere_engine::monsters::generate::Reason::Script,
                 },
             )
             .is_none()

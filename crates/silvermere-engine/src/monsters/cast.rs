@@ -481,6 +481,7 @@ fn summon(world: &mut World, room: RoomKey, n: i32, genindex: i32, follow: Optio
         owner: None,
         ally: false,
         force: true,
+        reason: super::generate::Reason::Summon,
     };
     if let Some(new) = super::generate::generate_monster(world, room, req)
         && let Some(who) = follow
@@ -530,6 +531,7 @@ pub fn cast_self(world: &mut World, mon: ActiveMonsterId, spl: &Spell, level: i3
                     owner: None,
                     ally: false,
                     force: true,
+                    reason: super::generate::Reason::Summon,
                 };
                 super::generate::generate_monster(world, room, req);
             }

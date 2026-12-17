@@ -353,6 +353,7 @@ fn place(w: &mut World, n: i32, room: u32) -> ActiveMonsterId {
         owner: None,
         ally: false,
         force: true,
+        reason: silvermere_engine::monsters::generate::Reason::Script,
     };
     let m = generate_monster(w, RoomKey::new(1, room), req).expect("placed");
     // the generator's own name pick and arrival texts are not this card's

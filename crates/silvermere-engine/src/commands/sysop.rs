@@ -753,6 +753,7 @@ fn monster(world: &mut World, id: SessionId, line: &CommandLine) {
             owner: None,
             ally: false,
             force: true,
+            reason: crate::monsters::generate::Reason::Sysop,
         },
     );
     audit(

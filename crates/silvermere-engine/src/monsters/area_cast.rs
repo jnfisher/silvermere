@@ -479,6 +479,7 @@ fn summon(world: &mut World, room: RoomKey, n: i32) {
         owner: None,
         ally: false,
         force: true,
+        reason: super::generate::Reason::Summon,
     };
     super::generate::generate_monster(world, room, req);
 }

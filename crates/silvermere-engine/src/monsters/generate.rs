@@ -8,6 +8,10 @@
 //! and angels in tournament play, `maxalive`, and the wait of a killed unique monster.
 //! The pool and pick, the delay and the unique wait are `silvermere_rules::spawn`.
 //!
+//! Once every refusal has passed, a room's `before_spawn` hooks run (`crate::lua::rooms`).
+//! They see the room, the [`Reason`] and the chosen kind, and may set the arrival line. A hook
+//! can change the room (spawn or kill there), so the room's limits are checked again after.
+//!
 //! Not carried: the crash-recovery flag, the developer-mode audit line, the retries when
 //! a new record's number clashes (numbers come from the free list and never clash), the
 //! internal-error report and its recovery (the free slot is checked first, so the room
@@ -34,6 +38,43 @@ pub const RNDNAMSIZ: usize = 30;
 /// `NAMELINES`: lines of a name list looked at.
 pub const NAMELINES: usize = 1000;
 
+/// Why a monster is being made: `ctx.reason` in a `before_spawn` hook.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Reason {
+    /// The spawn pass over the rooms.
+    Pass,
+    /// A Lair filling as a player walks in.
+    Lair,
+    /// A room's own specific monster (`specmon`), as a player walks in or at preload.
+    Specmon,
+    /// The start-up and periodic fill of Lair and Shop rooms.
+    Preload,
+    /// A script's `sm.room.spawn`.
+    Script,
+    /// A summoning spell, a player's or a monster's.
+    Summon,
+    /// A sysop's command.
+    Sysop,
+    /// A stock room script's action.
+    Action,
+}
+
+impl Reason {
+    /// The name scripts see.
+    pub fn word(self) -> &'static str {
+        match self {
+            Reason::Pass => "pass",
+            Reason::Lair => "lair",
+            Reason::Specmon => "specmon",
+            Reason::Preload => "preload",
+            Reason::Script => "script",
+            Reason::Summon => "summon",
+            Reason::Sysop => "sysop",
+            Reason::Action => "action",
+        }
+    }
+}
+
 /// What [`generate_monster`] is asked for: the arguments after the room.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Request {
@@ -51,6 +92,8 @@ pub struct Request {
     pub ally: bool,
     /// `force`: ignore the room's spawn rules.
     pub force: bool,
+    /// Why it's made, for the `before_spawn` hooks.
+    pub reason: Reason,
 }
 
 impl Request {
@@ -66,6 +109,7 @@ impl Request {
             owner: None,
             ally: false,
             force: false,
+            reason: Reason::Pass,
         })
     }
 }
@@ -100,6 +144,7 @@ fn generate(
         owner,
         ally,
         force,
+        reason,
     } = req;
     // nothing to choose from
     if maxlevel == 0 && monnum.0 == 0 {
@@ -169,6 +214,16 @@ fn generate(
                 return None;
             }
         }
+    }
+    // the room's before_spawn hooks; what they did to the room is checked again
+    let mut arrive = None;
+    if crate::lua::rooms::spawn_hooked(room) {
+        arrive = crate::lua::rooms::before_spawn(world, room, reason.word(), known_no);
+        if !still_room(world, room, &rm, ctl, known_no, own_specmon, force) {
+            return None;
+        }
+    }
+    if kmon.maxalive > 0 {
         if let Some(k) = world.monsters.get_mut(&known_no) {
             k.curalive += 1;
         }
@@ -235,7 +290,7 @@ fn generate(
     let usable: [bool; 8] =
         std::array::from_fn(|k| rm.exits[k].target.0 != 0 && rm.exits[k].kind == ExitType::Normal);
     let dir = spawn::arrival_direction(usable, &mut world.rng).map(|k| Direction::COMPASS[k]);
-    let msg = arrival_text(world, &kmon, &name, dir);
+    let msg = arrival_text(world, &kmon, &name, dir, arrive.as_deref());
     tell_room_all(world, room, [None, None], msg);
     // every neighbouring room hears it (exit 11, NOEXIT)
     display_entry_movement(world, None, room);
@@ -247,6 +302,38 @@ fn generate(
         super::cast::cast_by_number(world, number, kmon.createspell, 1, None);
     }
     Some(number)
+}
+
+/// Whether `room` can still take `known` after its `before_spawn` hooks ran, by the same
+/// rules as before them: a free slot, the room's limit and the controlling room `ctl`'s area
+/// limit (unless it's the room's own monster or the spawn is forced), the room's own monster
+/// not already alive, and the kind's `maxalive`. The regeneration delay can't change in a hook.
+fn still_room(
+    world: &World,
+    room: RoomKey,
+    rm: &silvermere_types::records::Room,
+    ctl: Option<RoomKey>,
+    known: MonsterNo,
+    own_specmon: bool,
+    force: bool,
+) -> bool {
+    let Some(state) = world.room_state.get(&room) else {
+        return false;
+    };
+    let Some(kmon) = world.monsters.get(&known) else {
+        return false;
+    };
+    let area_full = ctl.is_some_and(|c| {
+        matches!(
+            (world.room(c), world.room_state.get(&c)),
+            (Some(crm), Some(cs)) if cs.areacount >= crm.areamax
+        )
+    });
+    state.monsters.iter().take(NROOMMONS).any(|m| m.0 == 0)
+        && (own_specmon || force || state.nummonsters < rm.maxmonsters)
+        && (force || !area_full)
+        && !(own_specmon && state.specalive)
+        && (kmon.maxalive == 0 || kmon.curalive < kmon.maxalive)
 }
 
 /// The record copied from the known monster.
@@ -305,9 +392,23 @@ pub(crate) fn new_record(
     m
 }
 
-/// The arrival line, yellow with the name and green after it: the known monster's WCCMSG
-/// `arrivemsg` text, or the built-in lines.
-fn arrival_text(world: &World, kmon: &KnownMonster, name: &str, dir: Option<Direction>) -> Msg {
+/// The arrival line, yellow with the name and green after it: a `before_spawn` hook's line
+/// (`arrive`, its `%s` the name), else the known monster's WCCMSG `arrivemsg` text, else the
+/// built-in lines.
+fn arrival_text(
+    world: &World,
+    kmon: &KnownMonster,
+    name: &str,
+    dir: Option<Direction>,
+    arrive: Option<&str>,
+) -> Msg {
+    if let Some(line) = arrive {
+        let green = std::str::from_utf8(ansi::ANSI_GREEN).unwrap_or("");
+        let named = format!("{name}{green}");
+        return Msg::MonsterArrivalText {
+            text: fmt_msg(line, &[Arg::S(&named)]),
+        };
+    }
     let dirword = dir.map(|d| dirname(world, d));
     if kmon.arrivemsg.0 != 0 {
         return match world.messages.get(&kmon.arrivemsg) {

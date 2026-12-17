@@ -593,6 +593,7 @@ pub async fn spawn(
                 owner: None,
                 ally: false,
                 force: true,
+                reason: silvermere_engine::monsters::generate::Reason::Script,
             },
         )
         .expect("monster generated")
@@ -620,6 +621,7 @@ pub async fn try_spawn(
                 owner: None,
                 ally: false,
                 force: true,
+                reason: silvermere_engine::monsters::generate::Reason::Script,
             },
         )
     })

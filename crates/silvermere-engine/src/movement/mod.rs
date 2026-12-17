@@ -97,6 +97,8 @@ pub struct GenerateSpec {
     /// Ignore the room's spawn rules: the cap, the regeneration delay after a kill and the
     /// area limit.
     pub force: bool,
+    /// Why it's made, for the room's `before_spawn` hooks.
+    pub reason: crate::monsters::generate::Reason,
 }
 
 /// One use off the item in inventory slot `slot`, the item dropped when used up. T-030.
