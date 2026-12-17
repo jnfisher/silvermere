@@ -133,9 +133,46 @@ sm.define.room{ change = { map = 1, room = 47 }, exits = { west = 'road_1' } }
 - **Exits:** `exits` takes the directions by name, long or short (`north`/`n`, ... `northwest`/`nw`, `up`/`u`, `down`/`d`). Each is:
   - a room's name, as `sm.id.room` takes it: a room some script defines with `id`;
   - `{ map = m, room = r }`: a room of the world or a new one;
-  - `false`: no exit there.
+  - `false`: no exit there;
+  - `{ to = <one of the above>, type = '...', <settings> }`: an exit of a type, below.
 
-  An exit to a room on the same map is a plain exit. One to another map is a Map Change exit. Exits name only the way out of this room: give the other room its way back. Locked doors, keys and the other exit types are not covered yet.
+  An exit to a room on the same map is a plain exit. One to another map is a Map Change exit. Exits name only the way out of this room: give the other room its way back.
+
+- **Exit types:** a typed exit gives `type` and that type's settings by name. A setting left out is 0, as in a stock exit: open, armed, none. Messages and items are numbers or `sm.id` names and must exist; a misspelt setting or a setting the type doesn't take is refused.
+
+  | `type` | settings |
+  |---|---|
+  | `normal`, `spell`, `ticket`, `user_count`, `block_guard`, `delay` | none |
+  | `map_change` | none: the map is `to`'s, which must be another map's room |
+  | `key` | `key` (item, needed), `lock`, `pick_bonus`, `open_steps` |
+  | `door`, `gate` | `lock`, `bonus` (added to the bash and pick chances; above 0 it never locks), `open_steps`, `key` (item) |
+  | `item` | `item` (needed), `refused` (message without it), `message` (message with it) |
+  | `toll` | `gold` |
+  | `action` | `message` |
+  | `hidden` | `search` (`true`: found by searching), `blocks` (0 to 10: blocks a remote action takes away), `any_order` (`true`: they go in any order), `opened` (message when the last block goes), `name` (message naming it among the exits) |
+  | `trap` | `damage`, `state`, `message` (when it springs), `disarm_failed` |
+  | `spell_trap` | `spell` (needed), `state`, `disarmed` (message), `message` (when it springs) |
+  | `text` | `words` (needed: the message whose texts are the words that work), `message` (on the way through) |
+  | `remote` (or `remote_action`) | `words` (needed), `exit` (needed: the direction of `to`'s exit it works on), `action` (0 to 10: 0 takes every block, n takes block n), `message`, `item` (carried, loses a charge) |
+  | `class` | `only` or `barred`: a class |
+  | `race` | `only` or `barred`: a race number |
+  | `level` | `min`, `max` (0 none) |
+  | `alignment` | `min`, `max`: evil points |
+  | `timed` | `message` (opening, closing and refusal texts), `steps` between swaps, `state` |
+  | `cast` | `spell` (cast first), `after` (cast after any attempt), `message`, `look` (message LOOK shows instead of the room) |
+  | `ability` | `ability` (needed, by name: `'stealth'`), `min`, `max`, `refused` (message) |
+
+  `lock` is `'open'`, `'closed'` or `'locked'`. A trap's `state` is `'armed'`, `'disarmed'`, `'hidden'`, `'armed_throws'` or `'disarmed_throws'`; a timed exit's is `'open'` or `'closed'`. Only a plain or `map_change` exit leads to another map.
+
+  A door or gate is one door seen from two rooms: the far room needs the matching door back, so that opening, locking and picking it changes both sides. A remote action's `to` is the room whose exit it works on, often its own room:
+
+  ```lua
+  sm.define.room{ change = { map = 1, room = 1442 }, exits = {
+    down  = { to = { map = 1, room = 1450 }, type = 'hidden', blocks = 1,
+              opened = 1263, name = 1264 },
+    north = { to = { map = 1, room = 1442 }, type = 'remote', words = 8319,
+              action = 1, exit = 'down', message = 8336 } } }
+  ```
 - **Descriptions:** a string `desc` is one paragraph. The definition breaks it into lines of up to 70 characters at the spaces, and a paragraph that needs more than 7 lines is an error. Don't indent: the game indents a description 4 spaces when it shows it, and joins its lines into one paragraph. A list of lines is kept as it is.
 - **Live state:** a new room's monsters, floor items and last kill last until the server stops. They aren't saved, since the database has no such room.
 - **Removing the pack:** its rooms are gone at the next start, and its changes to the world's rooms with them.

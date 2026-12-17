@@ -16,13 +16,15 @@ use silvermere_types::enums::{
     Ability, Alignment, ArmourType, Currency, ExitType, GangHouse, Gender, GroupRole, Magery,
     MonsterAttackType, MonsterType, RoomType, WeaponClass, WeaponType,
 };
-use silvermere_types::flags::RoomFlags;
+use silvermere_types::flags::{ExitFlags, RoomFlags};
 use silvermere_types::ids::{
     ClassNo, ItemNo, MessageNo, MonsterNo, RoomId, RoomKey, ShopNo, SpellNo, TextBlockNo,
 };
 use silvermere_types::records::{
-    Class, Coins, Exit, Item, KnownMonster, Message, MonsterAttack, MonsterItem, MonsterSpell,
-    Room, Shop, ShopSlot, Spell, TextBlock,
+    AbilityExit, AlignmentExit, CastExit, Class, ClassOrRaceExit, Coins, DoorExit, Exit,
+    ExitParams, HiddenExit, Item, ItemExit, KeyExit, KnownMonster, LevelExit, Lock, Message,
+    MonsterAttack, MonsterItem, MonsterSpell, RemoteExit, Room, Shop, ShopSlot, Spell,
+    SpellTrapExit, TextBlock, TextExit, TimedExit, TrapExit, TrapState,
 };
 
 use crate::ids::{IdError, IdLock, Kind, scoped};
@@ -306,8 +308,8 @@ pub struct RoomDef {
     pub room: u32,
     /// A new room (`id`), not a change to one in the world.
     pub new: bool,
-    /// The exits given, by direction index: where each leads, or cleared.
-    pub exits: Vec<(usize, ExitTo)>,
+    /// The exits given, by direction index: where each leads and its type, or cleared.
+    pub exits: Vec<(usize, ExitDef)>,
     pub name: Option<String>,
     pub desc: Option<Vec<String>>,
     pub mapfile: Option<String>,
@@ -346,6 +348,71 @@ pub enum ExitTo {
     /// No exit (`west = false`).
     Clear,
 }
+
+/// One exit a room definition gives.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ExitDef {
+    /// Where it leads.
+    pub to: ExitTo,
+    /// Its type and settings; `None` for a plain exit, which is a Map Change when it leads to
+    /// another map. A `map_change` exit's map is filled in from `to` when it applies.
+    pub params: Option<ExitParams>,
+}
+
+impl ExitDef {
+    /// A plain exit to `to`.
+    pub fn plain(to: ExitTo) -> Self {
+        ExitDef { to, params: None }
+    }
+}
+
+/// The exit types a definition can give, by name, each with the settings it takes.
+pub const EXIT_TYPES: [(&str, &[&str]); 25] = [
+    ("normal", &[]),
+    ("spell", &[]),
+    ("key", &["key", "lock", "pick_bonus", "open_steps"]),
+    ("item", &["item", "refused", "message"]),
+    ("toll", &["gold"]),
+    ("action", &["message"]),
+    (
+        "hidden",
+        &["search", "blocks", "any_order", "opened", "name"],
+    ),
+    ("door", &["lock", "bonus", "open_steps", "key"]),
+    ("map_change", &[]),
+    ("trap", &["damage", "state", "message", "disarm_failed"]),
+    ("text", &["words", "message"]),
+    ("gate", &["lock", "bonus", "open_steps", "key"]),
+    ("remote", &["words", "action", "exit", "message", "item"]),
+    ("class", &["only", "barred"]),
+    ("race", &["only", "barred"]),
+    ("level", &["min", "max"]),
+    ("timed", &["message", "steps", "state"]),
+    ("ticket", &[]),
+    ("user_count", &[]),
+    ("block_guard", &[]),
+    ("alignment", &["min", "max"]),
+    ("delay", &[]),
+    ("cast", &["spell", "after", "message", "look"]),
+    ("ability", &["ability", "min", "max", "refused"]),
+    ("spell_trap", &["spell", "state", "disarmed", "message"]),
+];
+
+/// The lock states by name.
+const LOCKS: [(&str, Lock); 3] = [
+    ("open", Lock::Open),
+    ("closed", Lock::Closed),
+    ("locked", Lock::Locked),
+];
+
+/// The trap states by name.
+const TRAP_STATES: [(&str, TrapState); 5] = [
+    ("armed", TrapState::Armed),
+    ("disarmed", TrapState::Disarmed),
+    ("hidden", TrapState::Hidden),
+    ("armed_throws", TrapState::ArmedThrows),
+    ("disarmed_throws", TrapState::DisarmedThrows),
+];
 
 /// The exit directions by name, each with its index in a room's exits.
 pub const EXIT_DIRECTIONS: [(&str, &str, usize); 10] = [
@@ -1672,8 +1739,9 @@ impl Collector {
         Ok(())
     }
 
-    /// A room definition's `exits`: `{ west = 'name' or { map = m, room = r } or false }`.
-    fn exits(&self, t: &Table, w: &str) -> mlua::Result<Vec<(usize, ExitTo)>> {
+    /// A room definition's `exits`: `{ west = 'name' or { map = m, room = r } or false }`, or
+    /// `{ to = 'name' or { map = m, room = r }, type = 'door', ... }` for an exit of a type.
+    fn exits(&self, t: &Table, w: &str) -> mlua::Result<Vec<(usize, ExitDef)>> {
         let Some(list) = opt::<Table>(t, w, "exits")? else {
             return Ok(Vec::new());
         };
@@ -1696,35 +1764,272 @@ impl Collector {
                     ),
                 ));
             };
-            let to = match v {
-                Value::Boolean(false) => ExitTo::Clear,
-                Value::String(s) => {
-                    let st = self.0.borrow();
-                    ExitTo::Named(scoped(st.pack.as_deref(), &s.to_str()?))
-                }
-                Value::Table(k) => match (opt::<u32>(&k, w, "map")?, opt::<u32>(&k, w, "room")?) {
-                    (Some(map), Some(room)) if map > 0 && room > 0 => ExitTo::Room { map, room },
-                    _ => {
-                        return Err(err(
-                            w,
-                            format!("exits.{name}: give {{ map = m, room = r }}"),
-                        ));
+            let exit = match v {
+                Value::Table(k) if k.contains_key("to")? || k.contains_key("type")? => {
+                    let at = format!("{w} exits.{name}");
+                    let Some(to) = opt::<Value>(&k, &at, "to")? else {
+                        return Err(err(&at, "give `to`, the room it leads to"));
+                    };
+                    ExitDef {
+                        to: self.exit_to(to, &at)?,
+                        params: self.exit_params(&k, &at)?,
                     }
-                },
-                _ => {
-                    return Err(err(
-                        w,
-                        format!("exits.{name} is a room's name, {{ map = m, room = r }}, or false"),
-                    ));
                 }
+                v => ExitDef::plain(self.exit_to(v, &format!("{w} exits.{name}"))?),
             };
             if out.iter().any(|(s, _)| *s == slot) {
                 return Err(err(w, format!("exits.{name} is given twice")));
             }
-            out.push((slot, to));
+            out.push((slot, exit));
         }
         out.sort_by_key(|(s, _)| *s);
         Ok(out)
+    }
+
+    /// Where an exit leads: a room's name, `{ map = m, room = r }`, or `false` for none. `at`
+    /// is `room exits.west`; its errors read `sm.define.room exits.west is ...`.
+    fn exit_to(&self, v: Value, at: &str) -> mlua::Result<ExitTo> {
+        let err = |at: &str, problem: &str| {
+            let (what, exit) = at.split_once(' ').unwrap_or((at, ""));
+            let sep = if problem.starts_with(':') { "" } else { " " };
+            mlua::Error::runtime(format!("sm.define.{what}: {exit}{sep}{problem}"))
+        };
+        Ok(match v {
+            Value::Boolean(false) => ExitTo::Clear,
+            Value::String(s) => {
+                let st = self.0.borrow();
+                ExitTo::Named(scoped(st.pack.as_deref(), &s.to_str()?))
+            }
+            Value::Table(k) => match (opt::<u32>(&k, at, "map")?, opt::<u32>(&k, at, "room")?) {
+                (Some(map), Some(room)) if map > 0 && room > 0 => ExitTo::Room { map, room },
+                _ => return Err(err(at, ": give { map = m, room = r }")),
+            },
+            _ => {
+                return Err(err(at, "is a room's name, { map = m, room = r }, or false"));
+            }
+        })
+    }
+
+    /// A typed exit's `type` and settings (`EXIT_TYPES`). A setting left out is 0, as in a
+    /// stock record: open, armed, none. Messages, items, spells and classes must exist.
+    fn exit_params(&self, k: &Table, at: &str) -> mlua::Result<Option<ExitParams>> {
+        let Some(kind) = opt::<String>(k, at, "type")? else {
+            return Ok(None);
+        };
+        let kind = kind.to_ascii_lowercase();
+        let kind = if kind == "remote_action" {
+            "remote".to_string()
+        } else {
+            kind
+        };
+        let Some(&(_, takes)) = EXIT_TYPES.iter().find(|(n, _)| *n == kind) else {
+            return Err(err(
+                at,
+                format!(
+                    "no exit type `{kind}`; the types are {}",
+                    EXIT_TYPES.map(|t| t.0).join(", ")
+                ),
+            ));
+        };
+        for pair in k.pairs::<Value, Value>() {
+            let (key, _) = pair?;
+            let key = match &key {
+                Value::String(s) => s.to_string_lossy(),
+                _ => String::new(),
+            };
+            if key != "to" && key != "type" && !takes.contains(&key.as_str()) {
+                let has = if takes.is_empty() {
+                    "no settings".to_string()
+                } else {
+                    takes.join(", ")
+                };
+                return Err(err(at, format!("a {kind} exit takes {has}, not `{key}`")));
+            }
+        }
+        let msg = |key: &str| -> mlua::Result<MessageNo> {
+            Ok(MessageNo(self.monster_ref(k, at, key, Kind::Message)?))
+        };
+        let item = |key: &str| -> mlua::Result<ItemNo> {
+            Ok(ItemNo(self.monster_ref(k, at, key, Kind::Item)?))
+        };
+        let spell = |key: &str| -> mlua::Result<i32> { self.monster_ref(k, at, key, Kind::Spell) };
+        let need = |key: &str| -> mlua::Result<()> {
+            if k.contains_key(key)? {
+                Ok(())
+            } else {
+                Err(err(at, format!("a {kind} exit needs `{key}`")))
+            }
+        };
+        let named = |key: &str, names: &[&str]| -> mlua::Result<Option<usize>> {
+            let Some(v) = opt::<String>(k, at, key)? else {
+                return Ok(None);
+            };
+            names
+                .iter()
+                .position(|n| n.eq_ignore_ascii_case(&v))
+                .map(Some)
+                .ok_or_else(|| err(at, format!("`{key}` is {}, not `{v}`", names.join(", "))))
+        };
+        let lock = || -> mlua::Result<Lock> {
+            Ok(named("lock", &LOCKS.map(|l| l.0))?.map_or(Lock::Open, |i| LOCKS[i].1))
+        };
+        let trap_state = || -> mlua::Result<TrapState> {
+            Ok(named("state", &TRAP_STATES.map(|t| t.0))?
+                .map_or(TrapState::Armed, |i| TRAP_STATES[i].1))
+        };
+        let i16s = |key: &str| ranged::<i16>(k, at, key, i16::MIN.into(), i16::MAX.into(), 0);
+        let i32s = |key: &str| ranged::<i32>(k, at, key, i32::MIN.into(), i32::MAX.into(), 0);
+        let door = || -> mlua::Result<DoorExit> {
+            Ok(DoorExit {
+                lock: lock()?,
+                bonus: i16s("bonus")?,
+                open_steps: i32s("open_steps")?,
+                key: item("key")?,
+            })
+        };
+        let class_or_race = |class: bool| -> mlua::Result<ClassOrRaceExit> {
+            if class {
+                Ok(ClassOrRaceExit {
+                    only: self.monster_ref(k, at, "only", Kind::Class)? as u32,
+                    barred: self.monster_ref(k, at, "barred", Kind::Class)? as i16,
+                })
+            } else {
+                Ok(ClassOrRaceExit {
+                    only: ranged(k, at, "only", 0, i16::MAX.into(), 0)?,
+                    barred: ranged(k, at, "barred", 0, i16::MAX.into(), 0)?,
+                })
+            }
+        };
+        Ok(Some(match kind.as_str() {
+            "normal" => ExitParams::Normal,
+            "spell" => ExitParams::Spell,
+            "ticket" => ExitParams::Ticket,
+            "user_count" => ExitParams::UserCount,
+            "block_guard" => ExitParams::BlockGuard,
+            "delay" => ExitParams::Delay,
+            "map_change" => ExitParams::MapChange {
+                map: silvermere_types::ids::MapId(0),
+            },
+            "key" => {
+                need("key")?;
+                ExitParams::Key(KeyExit {
+                    key: item("key")?,
+                    lock: lock()?,
+                    pick_bonus: i32s("pick_bonus")?,
+                    open_steps: i32s("open_steps")?,
+                })
+            }
+            "item" => {
+                need("item")?;
+                ExitParams::Item(ItemExit {
+                    item: item("item")?,
+                    refused: msg("refused")?,
+                    message: msg("message")?,
+                })
+            }
+            "toll" => ExitParams::Toll {
+                gold: ranged(k, at, "gold", 0, u32::MAX.into(), 0)?,
+            },
+            "action" => ExitParams::Action {
+                message: msg("message")?,
+            },
+            "hidden" => {
+                let blocks: u32 = ranged(k, at, "blocks", 0, 10, 0)?;
+                let any_order = opt::<bool>(k, at, "any_order")?.unwrap_or(false);
+                if any_order && blocks == 0 {
+                    return Err(err(at, "`any_order` is for an exit with `blocks`"));
+                }
+                let mut flags = ExitFlags::from_bits_retain(
+                    ((1u32 << blocks) - 1) * ExitFlags::BLOCKED1.bits(),
+                );
+                if opt::<bool>(k, at, "search")?.unwrap_or(false) {
+                    flags |= ExitFlags::NEEDSEARCH;
+                }
+                let blocks = blocks as i16;
+                ExitParams::Hidden(HiddenExit {
+                    flags,
+                    blocks: if any_order { -blocks } else { blocks },
+                    opened: msg("opened")?,
+                    name: msg("name")?,
+                })
+            }
+            "door" => ExitParams::Door(door()?),
+            "gate" => ExitParams::Gate(door()?),
+            "trap" => ExitParams::Trap(TrapExit {
+                damage: ranged(k, at, "damage", 0, u32::MAX.into(), 0)?,
+                state: trap_state()?,
+                message: msg("message")?,
+                disarm_failed: msg("disarm_failed")?,
+            }),
+            "text" => {
+                need("words")?;
+                ExitParams::Text(TextExit {
+                    words: msg("words")?,
+                    message: msg("message")?,
+                })
+            }
+            "remote" => {
+                need("words")?;
+                need("exit")?;
+                let dirs = EXIT_DIRECTIONS.map(|d| d.0);
+                let exit = named("exit", &dirs)?.unwrap_or(0);
+                let action: i16 = ranged(k, at, "action", 0, 10, 0)?;
+                ExitParams::Remote(RemoteExit {
+                    words: msg("words")?,
+                    code: action * 10 + EXIT_DIRECTIONS[exit].2 as i16,
+                    message: msg("message")?,
+                    item: item("item")?,
+                })
+            }
+            "class" => ExitParams::Class(class_or_race(true)?),
+            "race" => ExitParams::Race(class_or_race(false)?),
+            "level" => ExitParams::Level(LevelExit {
+                min: ranged(k, at, "min", 0, i16::MAX.into(), 0)?,
+                max: ranged(k, at, "max", 0, i16::MAX.into(), 0)?,
+            }),
+            "alignment" => ExitParams::Alignment(AlignmentExit {
+                // kept as the stored word, read back signed (`AlignmentExit::min_evil`)
+                min: u32::from(i16s("min")? as u16),
+                max: i16s("max")?,
+            }),
+            "timed" => ExitParams::Timed(TimedExit {
+                message: msg("message")?,
+                steps: ranged(k, at, "steps", 0, i16::MAX.into(), 0)?,
+                state: match named("state", &["open", "closed"])? {
+                    Some(1) => Lock::Locked,
+                    _ => Lock::Open,
+                },
+            }),
+            "cast" => ExitParams::Cast(CastExit {
+                spell: spell("spell")?,
+                after: spell("after")?,
+                message: msg("message")?,
+                look: msg("look")?,
+            }),
+            "ability" => {
+                need("ability")?;
+                let name: String = opt(k, at, "ability")?.unwrap_or_default();
+                let a = by_name(Ability::ALL, &name)
+                    .filter(|&a| a != Ability::None)
+                    .ok_or_else(|| err(at, format!("unknown ability `{name}`")))?;
+                ExitParams::Ability(AbilityExit {
+                    ability: u32::from(a.code()),
+                    min: i16s("min")?,
+                    max: ranged(k, at, "max", 0, i32::MAX.into(), 0)?,
+                    refused: msg("refused")?,
+                })
+            }
+            "spell_trap" => {
+                need("spell")?;
+                ExitParams::SpellTrap(SpellTrapExit {
+                    spell: spell("spell")?,
+                    state: trap_state()?,
+                    disarmed: msg("disarmed")?,
+                    message: msg("message")?,
+                })
+            }
+            _ => unreachable!("every name in EXIT_TYPES has a case"),
+        }))
     }
 
     fn text(&self, t: &Table) -> mlua::Result<()> {
@@ -1807,9 +2112,10 @@ impl Collector {
             .collect();
         let mut problems = Vec::new();
         for r in &mut defs.rooms {
-            for (slot, to) in &mut r.exits {
+            for (slot, exit) in &mut r.exits {
                 let dir = EXIT_DIRECTIONS[*slot].0;
                 let here = format!("room {}/{} exits.{dir}", r.map, r.room);
+                let to = &mut exit.to;
                 if let ExitTo::Named(name) = to {
                     if !st.defined.contains(&(Kind::Room, name.clone())) {
                         problems.push(format!("{here}: no script defines a room `{name}`"));
@@ -1827,6 +2133,20 @@ impl Collector {
                     && !new_rooms.contains(&(map, room))
                 {
                     problems.push(format!("{here}: there's no room {map}/{room}"));
+                }
+                // a typed exit stays on its map; a map change leaves it
+                if let (ExitTo::Room { map, .. }, Some(p)) = (&exit.to, exit.params) {
+                    let leaves = *map != r.map;
+                    match p {
+                        ExitParams::MapChange { .. } if !leaves => {
+                            problems.push(format!("{here}: a map_change exit leads to another map"))
+                        }
+                        ExitParams::MapChange { .. } => {}
+                        _ if leaves => problems.push(format!(
+                            "{here}: only a plain or map_change exit leads to another map"
+                        )),
+                        _ => {}
+                    }
                 }
             }
         }
@@ -2376,21 +2696,29 @@ fn apply_room(rec: &mut Room, r: &RoomDef) {
             *slot = ItemNo(list.get(k).copied().unwrap_or(0));
         }
     }
-    for (slot, to) in &r.exits {
-        rec.exits[*slot] = match *to {
-            ExitTo::Room { map, room } if map == rec.key.map.0 => Exit {
+    for (slot, exit) in &r.exits {
+        rec.exits[*slot] = match (&exit.to, exit.params) {
+            (&ExitTo::Room { map, room }, None) if map == rec.key.map.0 => Exit {
                 target: RoomId(room),
                 ..Exit::NONE
             },
             // to another map: a Map Change exit, which moves the player there
-            ExitTo::Room { map, room } => Exit {
+            (&ExitTo::Room { map, room }, None | Some(ExitParams::MapChange { .. })) => Exit {
                 target: RoomId(room),
                 kind: ExitType::MapChange,
                 par1: map,
                 ..Exit::NONE
             },
+            (&ExitTo::Room { room, .. }, Some(p)) => {
+                let mut e = Exit {
+                    target: RoomId(room),
+                    ..Exit::NONE
+                };
+                e.set_params(p);
+                e
+            }
             // the collector names every room before the definitions apply
-            ExitTo::Clear | ExitTo::Named(_) => Exit::NONE,
+            (ExitTo::Clear | ExitTo::Named(_), _) => Exit::NONE,
         };
     }
 }
