@@ -435,7 +435,8 @@ mod scripts {
                     text,
                 });
             }
-            let mut w = World::load(test_config(), 8, s).expect("the stock rooms load");
+            let mut w =
+                World::load(test_config(), 8, s, 1_767_225_600).expect("the stock rooms load");
             w.rng = SeededRng::new(11);
             w
         }

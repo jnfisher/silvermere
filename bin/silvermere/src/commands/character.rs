@@ -119,7 +119,8 @@ async fn create(cfg: &Config, db: &Db, args: &CreateArgs) -> anyhow::Result<Exit
 
     let snapshot = crate::bridge::load_snapshot(db).await?;
     let max_sessions = u16::try_from(cfg.server.max_sessions).unwrap_or(u16::MAX);
-    let mut world = World::load(cfg.game.clone(), max_sessions, snapshot)?;
+    let now = jiff::Timestamp::now().as_second();
+    let mut world = World::load(cfg.game.clone(), max_sessions, snapshot, now)?;
     let spec = CharacterSpec {
         firstname: args.name.clone(),
         lastname: args.last.clone(),
@@ -153,7 +154,7 @@ async fn create(cfg: &Config, db: &Db, args: &CreateArgs) -> anyhow::Result<Exit
             .collect::<anyhow::Result<_>>()?,
         gold: args.gold,
     };
-    let today = silvermere_engine::event_loop::day_start(jiff::Timestamp::now().as_second());
+    let today = silvermere_engine::event_loop::day_start(now);
     let made = make_character(&mut world, account.id, &account.username, &spec, today)?;
 
     db.delete_characters(account.id).await?;

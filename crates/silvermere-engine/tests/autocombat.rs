@@ -158,7 +158,7 @@ fn world() -> World {
     kang.name = "Kang".into();
     kang.exp = 35;
     s.races.push(kang);
-    let mut w = World::load(test_config(), 8, s).expect("world loads");
+    let mut w = World::load(test_config(), 8, s, 0).expect("world loads");
     w.rng = SeededRng::new(7);
     w
 }

@@ -406,10 +406,11 @@ impl M2 {
 
     /// Any snapshot and config.
     pub fn with(snapshot: WorldSnapshot, config: GameConfig, seed: u64) -> Self {
-        let mut world = World::load(config, 16, snapshot).expect("the M2 world loads");
+        let clock = TestClock::new();
+        let mut world = World::load(config, 16, snapshot, clock.wall().as_second())
+            .expect("the M2 world loads");
         world.rng = SeededRng::new(seed);
         let (tx, rx) = std::sync::mpsc::channel();
-        let clock = TestClock::new();
         let engine = Engine::new(world, clock.clone(), SeededRng::new(seed), tx);
         Self {
             engine,

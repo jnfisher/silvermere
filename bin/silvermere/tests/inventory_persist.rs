@@ -25,6 +25,7 @@ async fn floor_items_and_ownership_survive_a_restart() {
         GameConfig::default(),
         8,
         load_snapshot(t.db()).await.unwrap(),
+        0,
     )
     .unwrap();
     // item 1 is limited to one copy for this run
@@ -86,6 +87,7 @@ async fn floor_items_and_ownership_survive_a_restart() {
         GameConfig::default(),
         8,
         load_snapshot(t.db()).await.unwrap(),
+        0,
     )
     .unwrap();
     let rs = &world.room_state[&key];

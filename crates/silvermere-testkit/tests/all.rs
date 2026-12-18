@@ -30,6 +30,7 @@ mod stock_charged_items;
 mod stock_cleanup_reset;
 mod stock_galleon;
 mod stock_item_use;
+mod stock_respawn;
 mod stock_room_commands;
 mod stock_scripts;
 mod stock_shops;

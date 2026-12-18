@@ -88,7 +88,11 @@ fn snapshot() -> WorldSnapshot {
 }
 
 fn load(s: WorldSnapshot) -> World {
-    World::load(test_config(), 8, s).expect("world loads")
+    load_at(s, 0)
+}
+
+fn load_at(s: WorldSnapshot, wall: i64) -> World {
+    World::load(test_config(), 8, s, wall).expect("world loads")
 }
 
 fn here(w: &World, n: u32) -> Vec<ActiveMonsterId> {
@@ -175,6 +179,46 @@ fn a_cold_start_generates_each_specific_monster() {
     assert_eq!(here(&w, SPEC), vec![b[0].number]);
 }
 
+/// A killed unique specific monster whose wait has passed is generated at cold start.
+#[test]
+fn a_cold_start_generates_a_killed_unique_monster_after_its_wait() {
+    const KILLED_AT: i64 = 1_700_000_000;
+    let mut s = snapshot();
+    let boss = s.monsters.iter_mut().find(|m| m.number == BOSS).unwrap();
+    boss.maxalive = 1;
+    boss.regenhrs = 15;
+    boss.curalive = 0;
+    boss.killed_at = KILLED_AT;
+    let w = load_at(s, KILLED_AT + 48 * 3600);
+    assert_eq!(
+        bosses(&w).len(),
+        1,
+        "a killed unique monster should be ready at cold start 48 h later"
+    );
+}
+
+/// Control: the same killed unique is generated once the wall clock is set and the
+/// start-up pass runs again.
+#[test]
+fn preload_generates_a_killed_unique_monster_once_the_wall_is_set() {
+    const KILLED_AT: i64 = 1_700_000_000;
+    let mut s = snapshot();
+    let boss = s.monsters.iter_mut().find(|m| m.number == BOSS).unwrap();
+    boss.maxalive = 1;
+    boss.regenhrs = 15;
+    boss.curalive = 0;
+    boss.killed_at = KILLED_AT;
+    let mut w = load_at(s, KILLED_AT);
+    assert_eq!(
+        bosses(&w).len(),
+        0,
+        "the wait has not passed yet at cold start"
+    );
+    w.set_wall(KILLED_AT + 48 * 3600);
+    preload_cycle(&mut w, StartUp::Cold);
+    assert_eq!(bosses(&w).len(), 1);
+}
+
 /// The active monsters in the cache after the start-up, and those not in it, by the room
 /// that generated them.
 fn cached_by_genroom(w: &World) -> (Vec<u32>, Vec<u32>) {
@@ -253,6 +297,7 @@ fn the_cache_has_the_configured_size() {
         cfg,
         8,
         with_lairs(200, &[11, 12, 13, 14, 15, 16, 17, 18, 19, 20]),
+        0,
     )
     .expect("world loads");
     let cache = w.active_monsters.cache();

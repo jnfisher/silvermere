@@ -284,12 +284,21 @@ pub async fn world_of(url: &str) -> silvermere_engine::WorldSnapshot {
 /// The server on `url` as `silvermere serve` starts it: the start-up pass's monsters left in
 /// place, the quick reference kept.
 pub async fn start_as_served(url: &str, seed: u64) -> silvermere::Running {
+    start_as_served_with_clock(url, seed, SystemClock).await
+}
+
+/// [`start_as_served`] with `clock` as the server's clock (for tests that advance time).
+pub async fn start_as_served_with_clock(
+    url: &str,
+    seed: u64,
+    clock: impl silvermere_engine::Clock + Send + 'static,
+) -> silvermere::Running {
     let mut cfg = Config::default();
     cfg.server.telnet_bind = "127.0.0.1:0".into();
     cfg.server.admin_bind = "127.0.0.1:0".into();
     cfg.database.url = url.to_owned();
     cfg.data_dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data");
-    silvermere::serve_in_process(cfg, SystemClock, SeededRng::new(seed))
+    silvermere::serve_in_process(cfg, clock, SeededRng::new(seed))
         .await
         .expect("starts")
 }

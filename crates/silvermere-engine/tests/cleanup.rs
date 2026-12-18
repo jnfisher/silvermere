@@ -271,7 +271,7 @@ impl Harness {
         let clock = TestClock::new();
         let mut config = config;
         config.cleanup.tz = "UTC".into();
-        let mut world = World::load(config, 8, snapshot()).expect("world loads");
+        let mut world = World::load(config, 8, snapshot(), 0).expect("world loads");
         edit(&mut world);
         let engine = Engine::new(world, clock.clone(), SeededRng::new(7), tx);
         Self {
@@ -911,7 +911,7 @@ mod time_zone {
             Some(z) => cfg.cleanup.tz = z.into(),
             None => cfg.cleanup = silvermere_types::config::CleanupConfig::default(),
         }
-        let mut world = World::load(cfg, 8, snapshot()).expect("world loads");
+        let mut world = World::load(cfg, 8, snapshot(), 0).expect("world loads");
         world.set_wall(ts(wall));
         job::arm(&mut world);
         let k = world

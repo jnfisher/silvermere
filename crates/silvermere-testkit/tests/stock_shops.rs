@@ -224,7 +224,7 @@ mod shop {
         let mut plain = blank::clear_room(RoomKey::new(1, PLAIN_ROOM));
         plain.name = "Plain".into();
         snap.rooms.push(plain);
-        World::load(test_config(), 8, snap).expect("the shop world loads")
+        World::load(test_config(), 8, snap, 1_767_225_600).expect("the shop world loads")
     }
 
     struct Harness {

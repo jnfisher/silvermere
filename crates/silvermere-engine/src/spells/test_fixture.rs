@@ -317,7 +317,7 @@ pub fn world() -> World {
     s.spells = stock_spells();
     s.messages = stock_messages();
     s.monsters = vec![rat(), shaman()];
-    let mut w = World::load(g, 16, s).expect("world loads");
+    let mut w = World::load(g, 16, s, 0).expect("world loads");
     w.rng = silvermere_rules::SeededRng::new(5);
     w
 }

@@ -72,7 +72,7 @@ mod sysop {
             overexp: 0,
             overflows: 0,
         });
-        World::load(test_config(), 8, snap).expect("world loads")
+        World::load(test_config(), 8, snap, 0).expect("world loads")
     }
 
     impl Harness {

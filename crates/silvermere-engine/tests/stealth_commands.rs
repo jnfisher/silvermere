@@ -90,7 +90,7 @@ fn world_with(north: Exit) -> World {
             msgs: texts.map(str::to_owned),
         });
     }
-    let mut w = World::load(test_config(), 8, s).expect("world loads");
+    let mut w = World::load(test_config(), 8, s, 0).expect("world loads");
     w.rng = SeededRng::new(103);
     w
 }

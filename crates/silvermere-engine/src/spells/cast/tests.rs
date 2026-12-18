@@ -127,7 +127,7 @@ fn world() -> World {
     fbal.abilities[1] = (Ability::StartMsg, 100);
     let plain = spell(900, "glow", SpellType::General, SpellTarget::OnSelf, 0);
     s.spells = vec![vine, mihe, fbal, plain];
-    World::load(GameConfig::default(), 4, s).expect("world loads")
+    World::load(GameConfig::default(), 4, s, 0).expect("world loads")
 }
 
 fn texts(w: &World, n: i16, target: &str, amount: i32, player: bool, own: bool) -> SpellMsg {

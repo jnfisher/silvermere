@@ -237,7 +237,7 @@ mod scripts {
             s.items.push(it);
         }
         s.spells.push(spell(SPELL, "vine strike"));
-        let mut w = World::load(test_config(), 8, s).expect("the world loads");
+        let mut w = World::load(test_config(), 8, s, 0).expect("the world loads");
         w.rng = SeededRng::new(1);
         let me = enter(&mut w, "Kang", HERE, MessageLevel::High);
         let bob = enter(&mut w, "Bob", HERE, MessageLevel::High);
@@ -450,7 +450,7 @@ mod scripts {
             }
         }
         s.rooms.push(blank::clear_room(RoomKey::new(1, HERE)));
-        let mut w = World::load(test_config(), 2, s).unwrap();
+        let mut w = World::load(test_config(), 2, s, 0).unwrap();
         w.rng = SeededRng::new(3);
         let me = enter(&mut w, "Kang", HERE, MessageLevel::High);
         assert_eq!(STOCK_TELEPORTS.len(), 12);
