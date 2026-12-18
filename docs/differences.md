@@ -113,6 +113,11 @@ Stated here so they are not read as differences from a stock install.
   taken off it or a sysop's experience edit shows the next day. The report and the `cleanup.complete` audit line count the
   placed items put back, the exits reset, the shop slots topped up, the monsters placed in Shop
   rooms and the top list's entries.
+- **Room scans reach rooms past 50 gaps.** The start-up room pass and the daily cleanup walk
+  each map up to its highest present room before ending the scan, so rooms on sparse or custom
+  maps past 50 missing room numbers are reset, swept and initialised. The original ended a map's
+  scan at its 50th missing room number and never reached those rooms. Stock maps are dense
+  `1..=N`, so they produce the same room sequence and start-up slice boundaries as before.
 - **A gang shop's takings need an owner in the game or a book.** Bank books belong to accounts, so a
   sale pays an owner who has a book at the gang bank, or who is on line (a new book is opened). The
   original opened a book for any name, an offline owner or an empty one too; that money is lost here.

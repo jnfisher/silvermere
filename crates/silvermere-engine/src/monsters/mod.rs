@@ -210,10 +210,7 @@ pub enum StartUp {
     Reinit,
 }
 
-/// `MAXMISSROOMS`: missing room numbers that end a map's scan.
-pub const MAXMISSROOMS: u32 = 50;
-/// `MAXMISSMAPS`: empty maps that end the scan.
-pub const MAXMISSMAPS: u32 = 100;
+pub use crate::room_walk::{MAXMISSMAPS, MAXMISSROOMS, rooms as room_walk, tries as room_tries};
 /// `initrate` as shipped (`INITRATE`, WCCMMUD.MSG:369, `{Rate to perform initialization?
 /// 195}`): the records a slice of the start-up cycle handles.
 pub const INITRATE: u32 = 195;
@@ -305,47 +302,6 @@ fn preload_active_cache(world: &mut World, maxactive: i32) {
         let monnum = i32::from(cur as u16 as i16) as u32;
         world.active_monsters.touch_raw(monnum);
     }
-}
-
-/// The order the room pass visits the rooms in: there is no list of rooms, so map 1 room 1
-/// on are tried in turn. (sic) `missrooms` is reset only at the start of a map and
-/// `missmaps` only at the start of the scan, never when a room is found, so a map's scan
-/// ends at its MAXMISSROOMS-th missing room number in all (not in a row) and the scan at
-/// the MAXMISSMAPS-th map without a room. Rooms past those points are not visited.
-pub fn room_walk(world: &World) -> Vec<RoomKey> {
-    room_tries(world).into_iter().flatten().collect()
-}
-
-/// Every room number [`room_walk`] tries, in order: the room, or `None` for a missing one.
-/// Each counts one record of the start-up slice.
-pub fn room_tries(world: &World) -> Vec<Option<RoomKey>> {
-    let mut out = Vec::new();
-    let mut missmaps = 0;
-    let mut map = 1u32;
-    while missmaps < MAXMISSMAPS {
-        let mut missrooms = 0;
-        let mut roomfound = false;
-        let mut mapmissed = false;
-        let mut room = 1u32;
-        while missrooms < MAXMISSROOMS {
-            let key = RoomKey::new(map, room);
-            if world.rooms.contains_key(&key) {
-                roomfound = true;
-                out.push(Some(key));
-            } else {
-                out.push(None);
-                // the first miss of a map with no room yet counts it empty
-                missrooms += 1;
-                if !roomfound && !mapmissed {
-                    missmaps += 1;
-                    mapmissed = true;
-                }
-            }
-            room += 1;
-        }
-        map += 1;
-    }
-    out
 }
 
 /// One room of the room pass; see [`preload_cycle`].

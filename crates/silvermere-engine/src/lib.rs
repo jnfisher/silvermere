@@ -51,6 +51,7 @@ pub mod party;
 pub mod player;
 pub mod player_session;
 pub mod progression;
+pub(crate) mod room_walk;
 pub mod scheduler;
 pub mod scripts;
 pub mod session;
