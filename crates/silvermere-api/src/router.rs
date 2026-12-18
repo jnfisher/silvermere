@@ -122,7 +122,7 @@ fn message_of(code: &str) -> &'static str {
              EXPRESS_TRAIN, MAP, RESET, REPORT USERS, LIST GANG): use it in the game"
         }
         "bad_hold" => "secs must be 1 to 600",
-        "held" => "the game's writes are held already; end that hold first",
+        "held" => "the world is in use: a world hold or a mod apply/undo is in progress",
         "hold_unavailable" => "this server has no writes to hold",
         "hold_timeout" => "the game's queued writes were not written in time; nothing is held",
         "no_such_hold" => "no hold has that id: it was ended, or ran out",

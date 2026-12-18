@@ -1,6 +1,7 @@
 //! Nightmare Redux mod packs on a server's world: preview, apply, undo, history.
 //!
-//! An apply (from `silvermere mod apply` or the console, through `/v1/mods/apply`) goes:
+//! An apply (from `silvermere mod apply` or the console, through `/v1/mods/apply`) reserves
+//! the world on a running server before it starts, excluding editor world holds, and goes:
 //!
 //! 1. **read**: the pack (an `.mdb`, a `.zip` as posted, a folder) and its files;
 //! 2. **plan**: the world's content is read and the pack worked out over it
