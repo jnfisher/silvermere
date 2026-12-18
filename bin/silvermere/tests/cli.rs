@@ -444,7 +444,52 @@ fn seeded_env(dir: &std::path::Path, without: &[u32]) -> Vec<(String, String)> {
     vec![("SILVERMERE_DATABASE__URL".to_string(), url)]
 }
 
-/// Layer 3: `serve` starts against a real world, listens, and exits cleanly on SIGTERM.
+/// A child process killed when dropped, so a failed assertion doesn't leave a server
+/// running (and holding the test run's output open).
+struct KillOnDrop(std::process::Child);
+
+impl Drop for KillOnDrop {
+    fn drop(&mut self) {
+        if let Ok(None) = self.0.try_wait() {
+            let _ = self.0.kill();
+            let _ = self.0.wait();
+        }
+    }
+}
+
+/// Asks `child` to stop the way the platform's service manager would: SIGTERM on Unix,
+/// Ctrl-Break on Windows (the child is in a process group of its own, so only it gets the
+/// event). `false` when there's no way to send it here: on Windows, no console shared with
+/// the child.
+#[cfg(unix)]
+fn ask_to_stop(child: &std::process::Child) -> bool {
+    let kill = Command::new("kill")
+        .args(["-TERM", &child.id().to_string()])
+        .status()
+        .unwrap();
+    assert!(kill.success());
+    true
+}
+
+#[cfg(windows)]
+fn ask_to_stop(child: &std::process::Child) -> bool {
+    // GenerateConsoleCtrlEvent, made by Windows PowerShell (on every Windows) since unsafe
+    // code is forbidden here. PowerShell shares the test's console, and so the child's; the
+    // event (1, Ctrl-Break) goes to the child's own process group alone.
+    let script = format!(
+        "Add-Type -Namespace Sm -Name Con -MemberDefinition '[DllImport(\"kernel32.dll\")] \
+         public static extern bool GenerateConsoleCtrlEvent(uint e, uint g);'; \
+         if ([Sm.Con]::GenerateConsoleCtrlEvent(1, {})) {{ exit 0 }} else {{ exit 1 }}",
+        child.id()
+    );
+    Command::new("powershell")
+        .args(["-NoProfile", "-NonInteractive", "-Command", &script])
+        .status()
+        .is_ok_and(|s| s.success())
+}
+
+/// Layer 3: `serve` starts against a real world, listens, and exits cleanly when asked to
+/// stop: on SIGTERM on Unix, on Ctrl-Break on Windows.
 #[test]
 fn serve_starts_and_stops_on_sigterm() {
     use std::io::BufRead;
@@ -465,7 +510,15 @@ fn serve_starts_and_stops_on_sigterm() {
         c.env_remove(k);
     }
     c.envs(env.iter().map(|(k, v)| (k.as_str(), v.as_str())));
-    let mut child = c.spawn().unwrap();
+    #[cfg(windows)]
+    {
+        // CREATE_NEW_PROCESS_GROUP: Ctrl-Break goes to the child's group alone, not the
+        // test runner's console
+        use std::os::windows::process::CommandExt;
+        c.creation_flags(0x0000_0200);
+    }
+    let mut guard = KillOnDrop(c.spawn().unwrap());
+    let child = &mut guard.0;
     let stderr = child.stderr.take().unwrap();
     let (tx, rx) = std::sync::mpsc::channel();
     let reader = std::thread::spawn(move || {
@@ -486,11 +539,10 @@ fn serve_starts_and_stops_on_sigterm() {
         .expect("the listening line within 20 s");
     let addr = listening.trim_start_matches("silvermere: telnet listening on ");
     std::net::TcpStream::connect(addr).expect("connect to the telnet port");
-    let kill = Command::new("kill")
-        .args(["-TERM", &child.id().to_string()])
-        .status()
-        .unwrap();
-    assert!(kill.success());
+    if !ask_to_stop(child) {
+        eprintln!("skipped the stop: no console shared with the child to send Ctrl-Break on");
+        return;
+    }
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
     let status = loop {
         if let Some(s) = child.try_wait().unwrap() {
@@ -498,7 +550,7 @@ fn serve_starts_and_stops_on_sigterm() {
         }
         assert!(
             std::time::Instant::now() < deadline,
-            "serve did not exit on SIGTERM"
+            "serve did not exit when asked to stop"
         );
         std::thread::sleep(std::time::Duration::from_millis(50));
     };
