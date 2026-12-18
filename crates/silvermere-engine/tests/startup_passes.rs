@@ -7,7 +7,7 @@ use crate::common;
 use common::{test_config, tiny_snapshot};
 use silvermere_engine::monsters::active::remove_active_monster;
 use silvermere_engine::monsters::generate::{Request, generate_monster};
-use silvermere_engine::monsters::{StartUp, preload_cycle, room_walk};
+use silvermere_engine::monsters::{MAXMISSROOMS, StartUp, preload_cycle, room_tries, room_walk};
 use silvermere_engine::world::blank;
 use silvermere_engine::{SeededRng, World, WorldSnapshot};
 use silvermere_types::enums::{MonsterType, RoomType};
@@ -17,8 +17,8 @@ use silvermere_types::records::{ActiveMonster, Coins, KnownMonster, Room, RoomIt
 
 /// The room's specific monster (a boss).
 const BOSS: MonsterNo = MonsterNo(9);
-/// Rooms of map 1 1..=ROOMS exist (the tiny world's special rooms lie far past the walk's
-/// end and are never visited).
+/// Rooms of map 1 1..=ROOMS are the fixture's own dense block; the tiny world's special
+/// rooms lie further out on map 1 and are visited after it.
 const ROOMS: u32 = 10;
 const SPEC: u32 = 3;
 const LAIR: u32 = 5;
@@ -131,28 +131,56 @@ fn set_specalive(s: &mut WorldSnapshot, n: u32) {
 
 // --- the walk ------------------------------------------------------------------------
 
-/// Map 1 room 1 on; (sic) a map's scan ends at its 50th
-/// missing room number in all, not in a row, and the scan at the 100th empty map.
+/// The walk reaches rooms past 50 missing numbers: a map ends only once it has reached
+/// `MAXMISSROOMS` missing numbers and is past its highest present room, and the scan ends
+/// at the 100th empty map.
 #[test]
-fn the_walk_ends_a_map_at_its_fiftieth_missing_room() {
+fn the_walk_reaches_rooms_past_fifty_gaps() {
     let mut s = snapshot();
-    // map 1: rooms 1..=10, then a room after 49 more holes (room 60: holes 11..=59) is
-    // still visited; the next hole (61) is the 50th and ends the map
+    // map 1: rooms 1..=10, room 60 after 49 holes (11..=59), then room 62 past the 50th
+    // missing number (61); the tiny world's special rooms lie further out and are all
+    // visited before the map ends past its highest present room (2189)
     s.rooms.push(room(60, RoomType::Normal, 0));
     s.rooms.push(room(62, RoomType::Normal, 0));
-    // map 2: a hole at 1, room 2
+    // map 2: a hole at 1, room 2; the first miss counts the map empty at once
     let mut r = blank::clear_room(RoomKey::new(2, 2));
     r.name = "Map 2".into();
     s.rooms.push(r);
-    // map 103: past 100 empty maps (3..=102 are empty; with map 1's and map 2's no
-    // empty map has been counted yet, so 3..=102 make 100)
+    // map 103: past the scan's end (map 2 is counted at its room-1 miss, so maps 3..=101
+    // are the remaining 99 empty maps)
     s.rooms.push(blank::clear_room(RoomKey::new(103, 1)));
     let w = load(s);
     let walk = room_walk(&w);
     let mut want: Vec<RoomKey> = (1..=ROOMS).map(key).collect();
-    want.push(key(60));
+    want.extend([key(60), key(62)]);
+    let mut specials = common::special_rooms();
+    specials.sort_unstable();
+    want.extend(specials.into_iter().map(key));
     want.push(RoomKey::new(2, 2));
     assert_eq!(walk, want);
+    assert!(!walk.contains(&RoomKey::new(103, 1)));
+}
+
+/// A map missing room 1 but with a present room 2 is counted empty once at room 1; the
+/// scan therefore ends after map 100 and never reaches map 101's room.
+#[test]
+fn a_map_missing_room_one_is_counted_empty_even_with_a_later_room() {
+    let mut s = snapshot();
+    s.rooms.retain(|r| r.key != key(1));
+    s.rooms.push(blank::clear_room(RoomKey::new(101, 1)));
+    let w = load(s);
+    assert!(w.room(key(2)).is_some());
+    let tries = room_tries(&w);
+    let highest = common::special_rooms().into_iter().max().unwrap();
+    // map 1 is one empty map at its room-1 miss and runs through its highest present room
+    // plus the first miss past it; maps 2..=100 are the other 99 empty maps.
+    assert_eq!(
+        tries.len(),
+        highest as usize + 1 + 99 * MAXMISSROOMS as usize
+    );
+    let walk = room_walk(&w);
+    assert!(walk.contains(&key(2)));
+    assert!(!walk.contains(&RoomKey::new(101, 1)));
 }
 
 // --- specific monsters ---------------------------------------------------------------
@@ -348,6 +376,35 @@ fn a_lair_with_a_named_monster_is_filled_with_it() {
         .map(|n| w.active_monsters.by_number(n).unwrap().knownnum)
         .collect();
     assert_eq!(got, vec![MonsterNo(2); 3]);
+}
+
+/// A room past 50 missing room numbers gets its specific monster and lair fill: the walk
+/// does not end at the 50th gap when a higher present room remains.
+#[test]
+fn a_specific_monster_and_lair_past_fifty_gaps_are_initialised() {
+    const FAR: u32 = 2236;
+    const GUARDIAN: MonsterNo = MonsterNo(10);
+    let mut s = snapshot();
+    let mut guardian = known(GUARDIAN.0, "crypt guardian");
+    guardian.genindex = 0; // never in a pool
+    s.monsters.push(guardian);
+    let mut r = room(FAR, RoomType::Lair, 3);
+    r.specmon = GUARDIAN;
+    s.rooms.push(r);
+    let w = load(s);
+    let st = &w.room_state[&key(FAR)];
+    assert!(st.specalive);
+    let here = here(&w, FAR);
+    let knowns: Vec<MonsterNo> = here
+        .iter()
+        .map(|n| w.active_monsters.by_number(*n).unwrap().knownnum)
+        .collect();
+    assert!(knowns.contains(&GUARDIAN), "{knowns:?}");
+    assert_eq!(
+        knowns.iter().filter(|n| (1..=3).contains(&n.0)).count(),
+        3,
+        "the lair is filled to its cap: {knowns:?}"
+    );
 }
 
 // --- reinit --------------------------------------------------------------------------

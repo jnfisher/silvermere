@@ -1276,6 +1276,24 @@ fn look_through_a_door_opened_and_closed_in_play() {
         let mut h = Harness::new();
         let id = h.player("Aldric");
         edit(&mut h.engine.world, id, |c| c.room = RoomId(ARENA));
+        if dir == "w" {
+            // the start-up locks doors; leave the west door shut but unlocked for OPEN
+            let here = RoomKey::new(1, ARENA);
+            let p = silvermere_engine::movement::exits::live_exit(
+                &h.engine.world,
+                here,
+                silvermere_types::enums::Direction::West,
+            )
+            .unwrap()
+            .params()
+            .with_lock(silvermere_types::records::Lock::Closed);
+            silvermere_engine::movement::exits::set_exit_state(
+                &mut h.engine.world,
+                here,
+                silvermere_types::enums::Direction::West,
+                p,
+            );
+        }
         h.text(id);
         h.line(id, &format!("look {dir}"));
         assert_eq!(
