@@ -49,8 +49,25 @@ pub enum Status {
     Failed,
     /// Written, refused by the game, and put back.
     RolledBack,
+    /// Written, refused by the game, and putting the old records back failed too.
+    RollbackFailed,
     /// Applied, then put back by `undo`.
     Undone,
+}
+
+impl Status {
+    /// The name the record JSON and the API use.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Status::Preview => "preview",
+            Status::Unchanged => "unchanged",
+            Status::Applied => "applied",
+            Status::Failed => "failed",
+            Status::RolledBack => "rolled_back",
+            Status::RollbackFailed => "rollback_failed",
+            Status::Undone => "undone",
+        }
+    }
 }
 
 /// One step of an apply or an undo.
@@ -182,6 +199,9 @@ impl Record {
             Status::Applied => "applied",
             Status::Failed => "FAILED: nothing was changed",
             Status::RolledBack => "FAILED and rolled back: the world is as it was",
+            Status::RollbackFailed => {
+                "FAILED: the rollback failed too, the world may have changed; restore the backup"
+            }
             Status::Undone => "undone",
         };
         let _ = writeln!(s, "{}: {what}", self.source);
@@ -583,13 +603,32 @@ impl Installer {
         match outcome {
             Ok(()) => {
                 rec.status = Status::Applied;
-                keep(&rec);
+                if let Err(e) = save(&dir.join("record.json"), &rec) {
+                    return Err(Failure::new(
+                        StatusCode::INTERNAL_SERVER_ERROR,
+                        "record_save_failed",
+                        rec,
+                        format!(
+                            "the world was changed, but {} was not saved: {e}",
+                            dir.join("record.json").display()
+                        ),
+                    ));
+                }
                 tracing::info!(id = %rec.id, source = %rec.source, by, "mod applied");
                 Ok(rec)
             }
-            Err(f) => {
-                keep(&f.record);
-                tracing::error!(id = %f.record.id, error = ?f.record.error, "mod not applied");
+            Err(mut f) => {
+                if let Err(e) = save(&dir.join("record.json"), &f.record) {
+                    tracing::error!(%e, id = %f.record.id, "the mod's record was not saved");
+                    if let Some(error) = &mut f.record.error {
+                        write!(error, "; its record was not saved: {e}").ok();
+                    }
+                }
+                if f.record.status == Status::RollbackFailed {
+                    tracing::error!(id = %f.record.id, error = ?f.record.error, "mod rollback failed");
+                } else {
+                    tracing::error!(id = %f.record.id, error = ?f.record.error, "mod not applied");
+                }
                 Err(f)
             }
         }
@@ -725,6 +764,7 @@ impl Installer {
                     }
                     Err(e2) => {
                         rec.step("rollback", false, e2.to_string());
+                        rec.status = Status::RollbackFailed;
                         format!(
                             "{e}; rolling it back failed too ({e2}): restore the backup {}",
                             rec.backup.as_deref().unwrap_or("(none was taken)")
@@ -817,6 +857,7 @@ impl Installer {
         {
             Ok(()) => {
                 rec.status = Status::Undone;
+                rec.error = None;
                 rec.undone = Some(Undone {
                     at: jiff::Timestamp::now().to_string(),
                     by: by.to_string(),
@@ -825,19 +866,34 @@ impl Installer {
                 save(&dir.join("record.json"), &rec).map_err(|e| {
                     Failure::new(
                         StatusCode::INTERNAL_SERVER_ERROR,
-                        "save_failed",
+                        "record_save_failed",
                         rec.clone(),
-                        e.to_string(),
+                        format!(
+                            "the world was undone, but {} was not saved: {e}",
+                            dir.join("record.json").display()
+                        ),
                     )
                 })?;
                 tracing::info!(id, by, "mod undone");
                 Ok(rec)
             }
             Err(mut f) => {
-                // the mod stays applied; its record says the undo failed
-                f.record.status = Status::Applied;
+                // the mod stays applied unless putting the undone world back failed
+                if f.record.status != Status::RollbackFailed {
+                    f.record.status = Status::Applied;
+                }
+                rec.status = f.record.status;
+                rec.error = f.record.error.clone();
+                if rec.status == Status::RollbackFailed {
+                    rec.backup = f.record.backup.clone();
+                }
                 rec.steps.extend(f.record.steps.clone());
-                let _ = save(&dir.join("record.json"), &rec);
+                if let Err(e) = save(&dir.join("record.json"), &rec) {
+                    tracing::error!(%e, id, "the mod's record was not saved");
+                    if let Some(error) = &mut f.record.error {
+                        write!(error, "; its record was not saved: {e}").ok();
+                    }
+                }
                 Err(f)
             }
         }

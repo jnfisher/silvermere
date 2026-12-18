@@ -334,6 +334,242 @@ async fn a_refused_reload_is_rolled_back() {
     );
 }
 
+/// A refused reload whose rollback write also fails says so, keeps the record that way, and
+/// leaves the already-written mod in the world for the operator to restore from the backup.
+#[tokio::test]
+async fn a_failed_apply_rollback_reports_rollback_failed() {
+    let (_dir, url) = common::stock::fresh_db();
+    let data = folder_of(&url);
+    let db = Arc::new(silvermere_db::Db::connect(&url).await.unwrap());
+    let mut cfg = silvermere::config::Config::default();
+    cfg.database.url = url.clone();
+    cfg.data_dir = data.clone();
+    let installer = silvermere::mods::Installer::new(cfg, db.clone());
+    let bytes = fixture("Repent_System_v1.0.zip");
+    let src = silvermere_import::nmr::source::ModSource::from_bytes(
+        "Repent_System_v1.0.zip",
+        &bytes,
+        &data,
+        &[],
+    )
+    .unwrap();
+    let broken = db.clone();
+    let game = silvermere_api::mods::Game {
+        hold: Arc::new(|| Box::pin(async { Ok(Box::new(()) as silvermere_api::mods::Hold) })),
+        reload: Arc::new(move || {
+            let db = broken.clone();
+            Box::pin(async move {
+                db.close().await;
+                Err("the game refused the new world".to_owned())
+            })
+        }),
+    };
+
+    let failed = installer
+        .apply(&src, Some(&bytes), &Default::default(), "test", Some(&game))
+        .await
+        .expect_err("the reload and its rollback failed");
+    assert_eq!(failed.code, "reload_failed");
+    assert_eq!(
+        failed.record.status,
+        silvermere::mods::Status::RollbackFailed
+    );
+    let error = failed.record.error.as_deref().unwrap_or_default();
+    assert!(error.contains("rolling it back failed too"), "{error}");
+    assert!(error.contains("restore the backup"), "{error}");
+    let rendered = failed.record.render(false);
+    assert!(!rendered.contains("nothing was changed"), "{rendered}");
+    assert!(
+        rendered.contains("FAILED: the rollback failed"),
+        "{rendered}"
+    );
+
+    let id = failed.record.id.clone();
+    let kept = installer.get(&id).expect("the failed rollback is kept");
+    assert_eq!(kept.status, silvermere::mods::Status::RollbackFailed);
+
+    db.reconnect().await.unwrap();
+    let world = silvermere_import::nmr::modpack::WorldContent::read(&db)
+        .await
+        .unwrap();
+    assert!(
+        world.spells.iter().any(|s| s.number == SpellNo(2067)),
+        "the first write stayed in the world"
+    );
+    let undo = installer
+        .undo(&id, "test", false, Some(&game))
+        .await
+        .expect_err("rollback_failed is not applied");
+    assert_eq!(undo.code, "not_applied");
+}
+
+/// An undo whose reload is refused and whose rollback write fails reports rollback_failed,
+/// not applied: the database is in the undone state.
+#[tokio::test]
+async fn a_failed_undo_rollback_reports_rollback_failed() {
+    let (_dir, url) = common::stock::fresh_db();
+    let data = folder_of(&url);
+    let db = Arc::new(silvermere_db::Db::connect(&url).await.unwrap());
+    let mut cfg = silvermere::config::Config::default();
+    cfg.database.url = url.clone();
+    cfg.data_dir = data.clone();
+    let installer = silvermere::mods::Installer::new(cfg, db.clone());
+    let bytes = fixture("Repent_System_v1.0.zip");
+    let src = silvermere_import::nmr::source::ModSource::from_bytes(
+        "Repent_System_v1.0.zip",
+        &bytes,
+        &data,
+        &[],
+    )
+    .unwrap();
+    let applied = installer
+        .apply(&src, Some(&bytes), &Default::default(), "test", None)
+        .await
+        .expect("applied");
+    let id = applied.id.clone();
+
+    let broken = db.clone();
+    let game = silvermere_api::mods::Game {
+        hold: Arc::new(|| Box::pin(async { Ok(Box::new(()) as silvermere_api::mods::Hold) })),
+        reload: Arc::new(move || {
+            let db = broken.clone();
+            Box::pin(async move {
+                db.close().await;
+                Err("the game refused the undone world".to_owned())
+            })
+        }),
+    };
+    let failed = installer
+        .undo(&id, "test", false, Some(&game))
+        .await
+        .expect_err("the undo reload and rollback failed");
+    assert_eq!(failed.code, "reload_failed");
+    assert_eq!(
+        failed.record.status,
+        silvermere::mods::Status::RollbackFailed
+    );
+    let error = failed.record.error.as_deref().unwrap_or_default();
+    assert!(error.contains("restore the backup"), "{error}");
+    let kept = installer.get(&id).expect("the failed undo is kept");
+    assert_eq!(
+        kept.status,
+        silvermere::mods::Status::RollbackFailed,
+        "{kept:?}"
+    );
+
+    db.reconnect().await.unwrap();
+    let world = silvermere_import::nmr::modpack::WorldContent::read(&db)
+        .await
+        .unwrap();
+    assert!(
+        !world.spells.iter().any(|s| s.number == SpellNo(2067)),
+        "the undo stayed in the world"
+    );
+}
+
+/// A committed apply whose record cannot be saved answers record_save_failed with the
+/// applied status, rather than claiming success with no history.
+#[tokio::test]
+async fn an_apply_that_cannot_save_its_record_is_reported() {
+    let (_dir, url) = common::stock::fresh_db();
+    let data = folder_of(&url);
+    let db = Arc::new(silvermere_db::Db::connect(&url).await.unwrap());
+    let mut cfg = silvermere::config::Config::default();
+    cfg.database.url = url.clone();
+    cfg.data_dir = data.clone();
+    let installer = silvermere::mods::Installer::new(cfg, db.clone());
+    let bytes = fixture("Repent_System_v1.0.zip");
+    let src = silvermere_import::nmr::source::ModSource::from_bytes(
+        "Repent_System_v1.0.zip",
+        &bytes,
+        &data,
+        &[],
+    )
+    .unwrap();
+    let data2 = data.clone();
+    let game = silvermere_api::mods::Game {
+        hold: Arc::new(|| Box::pin(async { Ok(Box::new(()) as silvermere_api::mods::Hold) })),
+        reload: Arc::new(move || {
+            let data = data2.clone();
+            Box::pin(async move {
+                let id_dir = std::fs::read_dir(data.join("mods"))
+                    .unwrap()
+                    .flatten()
+                    .map(|e| e.path())
+                    .next()
+                    .expect("the mod folder exists before the reload");
+                std::fs::create_dir(id_dir.join("record.json")).unwrap();
+                Ok(serde_json::json!({ "rooms": 1 }))
+            })
+        }),
+    };
+    let failed = installer
+        .apply(&src, Some(&bytes), &Default::default(), "test", Some(&game))
+        .await
+        .expect_err("the record could not be saved");
+    assert_eq!(failed.code, "record_save_failed");
+    assert_eq!(failed.record.status, silvermere::mods::Status::Applied);
+    let error = failed.record.error.as_deref().unwrap_or_default();
+    assert!(error.contains("record.json"), "{error}");
+    assert!(error.contains("not saved"), "{error}");
+    assert!(installer.get(&failed.record.id).is_none());
+    let world = silvermere_import::nmr::modpack::WorldContent::read(&db)
+        .await
+        .unwrap();
+    assert!(world.spells.iter().any(|s| s.number == SpellNo(2067)));
+}
+
+/// A committed undo whose record cannot be saved answers record_save_failed with the
+/// undone status.
+#[tokio::test]
+async fn an_undo_that_cannot_save_its_record_is_reported() {
+    let (_dir, url) = common::stock::fresh_db();
+    let data = folder_of(&url);
+    let db = Arc::new(silvermere_db::Db::connect(&url).await.unwrap());
+    let mut cfg = silvermere::config::Config::default();
+    cfg.database.url = url.clone();
+    cfg.data_dir = data.clone();
+    let installer = silvermere::mods::Installer::new(cfg, db.clone());
+    let bytes = fixture("Repent_System_v1.0.zip");
+    let src = silvermere_import::nmr::source::ModSource::from_bytes(
+        "Repent_System_v1.0.zip",
+        &bytes,
+        &data,
+        &[],
+    )
+    .unwrap();
+    let applied = installer
+        .apply(&src, Some(&bytes), &Default::default(), "test", None)
+        .await
+        .expect("applied");
+    let id = applied.id.clone();
+    let record = data.join("mods").join(&id).join("record.json");
+    let game = silvermere_api::mods::Game {
+        hold: Arc::new(|| Box::pin(async { Ok(Box::new(()) as silvermere_api::mods::Hold) })),
+        reload: Arc::new(move || {
+            let record = record.clone();
+            Box::pin(async move {
+                std::fs::remove_file(&record).unwrap();
+                std::fs::create_dir(&record).unwrap();
+                Ok(serde_json::json!({ "rooms": 1 }))
+            })
+        }),
+    };
+    let failed = installer
+        .undo(&id, "test", false, Some(&game))
+        .await
+        .expect_err("the record could not be saved");
+    assert_eq!(failed.code, "record_save_failed");
+    assert_eq!(failed.record.status, silvermere::mods::Status::Undone);
+    let error = failed.record.error.as_deref().unwrap_or_default();
+    assert!(error.contains("record.json"), "{error}");
+    assert!(error.contains("not saved"), "{error}");
+    let world = silvermere_import::nmr::modpack::WorldContent::read(&db)
+        .await
+        .unwrap();
+    assert!(!world.spells.iter().any(|s| s.number == SpellNo(2067)));
+}
+
 /// Records are matched by action name ignoring case, and the conflict error names the
 /// overlapping records as well as the later mod IDs.
 #[tokio::test]
