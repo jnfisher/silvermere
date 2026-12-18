@@ -18,20 +18,18 @@ use silvermere_db::{Db, TestDb};
 use silvermere_import::{ImportOptions, Importer};
 
 use crate::stock as stock_data;
+use crate::support::scratch::Scratch;
 
-fn scratch(name: &str) -> PathBuf {
-    let dir = Path::new(env!("CARGO_TARGET_TMPDIR"))
-        .join(format!("stock-report-{name}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    dir
+fn scratch(name: &str) -> Scratch {
+    Scratch::new(&format!("stock-report-{name}"))
 }
 
 /// The options the stock `silvermere import` builds: the package's directory,
 /// `WCCUPDAT.DAT` applied, the assets written to the operator's `<data_dir>/assets/`
 /// (`ImportCmd::options`, with `stock_package` set once the source is chosen, in `run`).
-fn stock_options(assets: PathBuf) -> ImportOptions {
+fn stock_options(assets: &Path) -> ImportOptions {
     let mut opts = ImportOptions::new(stock_data::dir());
-    opts.assets = Some(assets);
+    opts.assets = Some(assets.to_path_buf());
     opts.stock_package = true;
     opts
 }
@@ -41,11 +39,10 @@ async fn stock_report(name: &str) -> String {
     let tdb = TestDb::from_env().await.unwrap();
     let db: &Db = &tdb;
     let assets = scratch(name);
-    let report = Importer::new(stock_options(assets.clone()), Some(db))
+    let report = Importer::new(stock_options(&assets), Some(db))
         .run()
         .await
         .unwrap();
-    let _ = std::fs::remove_dir_all(&assets);
     report.to_string()
 }
 

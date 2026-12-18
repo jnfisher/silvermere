@@ -1,9 +1,10 @@
 //! `docs/config.md` lists exactly the keys `silvermere serve --print-config` prints, with the real defaults.
 
 use std::collections::BTreeMap;
-use std::path::PathBuf;
 use std::process::Command;
 use std::sync::OnceLock;
+
+use crate::common;
 
 /// Keys whose printed value depends on the data directory, or that are absent by default.
 const RESOLVED: [&str; 2] = ["data_dir", "database.url"];
@@ -34,10 +35,7 @@ fn printed_defaults() -> &'static BTreeMap<String, toml::Value> {
 }
 
 fn run_print_config() -> BTreeMap<String, toml::Value> {
-    let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR"))
-        .join(format!("docs_in_sync-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = common::Scratch::new("docs-in-sync");
     let mut c = Command::new(env!("CARGO_BIN_EXE_silvermere"));
     c.current_dir(&dir).args(["serve", "--print-config"]);
     for (k, _) in std::env::vars().filter(|(k, _)| k.starts_with("SILVERMERE_")) {

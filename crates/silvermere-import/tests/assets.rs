@@ -3,24 +3,19 @@
 //! unpacked), laid out as the distribution ships them: the menu and map texts loose, the
 //! description files in the five archives `WCCMISC.BAT` unpacks.
 
-use std::path::{Path, PathBuf};
-
 use silvermere_import::assets::{ASSET_ARCHIVES, AssetCount, LOOSE, unpack_assets};
 use silvermere_import::stock::sha256_hex;
 
 use crate::stock as stock_data;
+use crate::support::scratch::Scratch;
 
-fn dir(name: &str) -> PathBuf {
-    let d = Path::new(env!("CARGO_TARGET_TMPDIR"))
-        .join(format!("assets-{name}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&d);
-    std::fs::create_dir_all(&d).unwrap();
-    d
+fn dir(name: &str) -> Scratch {
+    Scratch::new(&format!("assets-{name}"))
 }
 
 /// A fresh directory holding the distribution's text files: the menu and map texts loose, the
 /// description files in their five archives (the Btrieve files are not needed here).
-fn dist(name: &str) -> PathBuf {
+fn dist(name: &str) -> Scratch {
     let d = dir(name);
     let loose = [
         "WCCMAP01.ANS",

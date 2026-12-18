@@ -65,12 +65,9 @@ async fn a_sysop_changes_a_setting_in_the_browser() {
     create_with_cost(t.db(), "Pete", "pete-pw12", &[Role::Player], Cost::Low)
         .await
         .unwrap();
-    let dir = std::path::PathBuf::from(env!("CARGO_TARGET_TMPDIR"))
-        .join(format!("web-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = common::Scratch::new("web");
     let mut cfg = Config {
-        data_dir: dir.clone(),
+        data_dir: dir.to_path_buf(),
         ..Config::default()
     };
     cfg.server.telnet_bind = "127.0.0.1:0".into();
@@ -289,12 +286,9 @@ async fn the_console_acts_for_the_signed_in_sysop() {
     create_with_cost(t.db(), "Pete", "pete-pw12", &[Role::Player], Cost::Low)
         .await
         .unwrap();
-    let dir = std::path::PathBuf::from(env!("CARGO_TARGET_TMPDIR"))
-        .join(format!("web-console-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = common::Scratch::new("web-console");
     let mut cfg = Config {
-        data_dir: dir.clone(),
+        data_dir: dir.to_path_buf(),
         ..Config::default()
     };
     cfg.server.telnet_bind = "127.0.0.1:0".into();

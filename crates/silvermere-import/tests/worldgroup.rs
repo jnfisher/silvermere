@@ -9,7 +9,7 @@
 //! table, as the realm it was built from.
 
 use std::collections::BTreeMap;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use silvermere_db::{Db, TestDb};
 use silvermere_import::btrieve::OpenOptions;
@@ -25,6 +25,7 @@ use sqlx::Row;
 
 use crate::live_dat::{dir, realm, stock, template};
 use crate::support::btrieve_v5::{template_for, write_v5, write_v5_variable};
+use crate::support::scratch::Scratch;
 
 const WG: LayoutSet = LayoutSet::Worldgroup;
 
@@ -254,12 +255,12 @@ async fn dos_named_files_beside_a_worldgroup_set_are_reported_not_read() {
     let wg = worldgroup_realm(&dos, "wg-strays-wg");
     std::fs::copy(stock().join("WCCMSG.VIR"), wg.join("WCCMSG.VIR")).unwrap();
     std::fs::write(wg.join("wccusers.dat"), b"not a Btrieve file").unwrap();
-    let content = read_content(&ImportOptions::live(&wg)).unwrap();
+    let content = read_content(&ImportOptions::live(wg.to_path_buf())).unwrap();
     assert_eq!(content.set, WG);
     assert_eq!(content.ignored, ["WCCMSG.VIR", "wccusers.dat"]);
     let opts = ImportOptions {
         dry_run: true,
-        ..ImportOptions::live(&wg)
+        ..ImportOptions::live(wg.to_path_buf())
     };
     let report = Importer::new(opts, None).run().await.unwrap();
     assert!(report.count("WCCMSG2.VIR").is_some());
@@ -295,7 +296,7 @@ async fn dry_run(d: &Path) -> silvermere_import::Report {
 async fn a_worldgroup_vacation_file_beside_a_dos_set_is_reported_not_read() {
     let d = dos_realm("dos-stray-vacn");
     std::fs::write(d.join("WCCVACN2.DAT"), b"").unwrap();
-    let content = read_content(&ImportOptions::live(&d)).unwrap();
+    let content = read_content(&ImportOptions::live(d.to_path_buf())).unwrap();
     assert_eq!(content.set, LayoutSet::Dos);
     assert_eq!(content.ignored, ["WCCVACN2.DAT"]);
     let report = dry_run(&d).await;
@@ -316,7 +317,7 @@ async fn a_worldgroup_vacation_file_beside_a_dos_set_is_reported_not_read() {
 async fn a_worldgroup_table_file_beside_a_dos_set_is_reported_not_read() {
     let d = dos_realm("dos-stray-item2");
     std::fs::write(d.join("wccitem2.vir"), b"not a Btrieve file").unwrap();
-    let content = read_content(&ImportOptions::live(&d)).unwrap();
+    let content = read_content(&ImportOptions::live(d.to_path_buf())).unwrap();
     assert_eq!(content.set, LayoutSet::Dos);
     assert_eq!(content.ignored, ["wccitem2.vir"]);
     let report = dry_run(&d).await;
@@ -334,7 +335,7 @@ async fn a_dos_patch_file_beside_a_worldgroup_set_is_reported_not_read() {
     let dos = dos_realm("wg-stray-updat-dos");
     let wg = worldgroup_realm(&dos, "wg-stray-updat-wg");
     std::fs::copy(dos.join("WCCUPDAT.DAT"), wg.join("WCCUPDAT.DAT")).unwrap();
-    let content = read_content(&ImportOptions::live(&wg)).unwrap();
+    let content = read_content(&ImportOptions::live(wg.to_path_buf())).unwrap();
     assert_eq!(content.set, WG);
     assert_eq!(content.ignored, ["WCCUPDAT.DAT"]);
     let report = dry_run(&wg).await;
@@ -350,7 +351,7 @@ fn two_complete_sets_are_an_error_naming_both() {
     for e in std::fs::read_dir(&wg).unwrap().flatten() {
         std::fs::copy(e.path(), dos.join(e.file_name())).unwrap();
     }
-    let e = read_content(&ImportOptions::live(&dos)).unwrap_err();
+    let e = read_content(&ImportOptions::live(dos.to_path_buf())).unwrap_err();
     let msg = e.to_string();
     assert!(matches!(e, ImportError::MixedSets { .. }), "{msg}");
     assert!(
@@ -370,7 +371,7 @@ fn a_partial_set_is_an_error_naming_what_was_found() {
     ] {
         std::fs::write(d.join(f), b"").unwrap();
     }
-    let e = read_content(&ImportOptions::live(&d)).unwrap_err();
+    let e = read_content(&ImportOptions::live(d.to_path_buf())).unwrap_err();
     let msg = e.to_string();
     assert!(matches!(e, ImportError::PartialSet { .. }), "{msg}");
     assert!(
@@ -414,7 +415,7 @@ fn active_monsters() -> Vec<Vec<u8>> {
 }
 
 /// The DOS live realm of `live_dat.rs` plus active monsters and the stock patch file.
-fn dos_realm(name: &str) -> PathBuf {
+fn dos_realm(name: &str) -> Scratch {
     let d = realm(name);
     std::fs::write(
         d.join("WCCACMSR.DAT"),
@@ -460,7 +461,7 @@ fn repack_patches(dos: &Path) -> Vec<Vec<u8>> {
 /// The realm at `dos` in the Worldgroup 3.x set: each file the DOS live import reads
 /// re-packed under its `*2` name, with the same extension (the `.DAT` where the realm has
 /// one, the `.VIR` elsewhere), plus the vacation and patch files.
-fn worldgroup_realm(dos: &Path, name: &str) -> PathBuf {
+fn worldgroup_realm(dos: &Path, name: &str) -> Scratch {
     let d = dir(name);
     let read = read_content(&ImportOptions::live(dos)).unwrap();
     for vir in std::iter::once("WCCMP001.VIR").chain(TABLE_FILES) {
@@ -550,17 +551,17 @@ async fn a_worldgroup_realm_imports_the_same_rows_as_its_dos_twin() {
     let dos = dos_realm("wg-twin-dos");
     let wg = worldgroup_realm(&dos, "wg-twin-wg");
 
-    let content = read_content(&ImportOptions::live(&wg)).unwrap();
+    let content = read_content(&ImportOptions::live(wg.to_path_buf())).unwrap();
     assert_eq!(content.set, WG);
     assert_eq!(content.active_monsters.len(), 2);
 
     let dos_db = TestDb::sqlite_temp().await.unwrap();
     let wg_db = TestDb::sqlite_temp().await.unwrap();
-    let dos_report = Importer::new(ImportOptions::live(&dos), Some(&dos_db))
+    let dos_report = Importer::new(ImportOptions::live(dos.to_path_buf()), Some(&dos_db))
         .run()
         .await
         .unwrap();
-    let wg_report = Importer::new(ImportOptions::live(&wg), Some(&wg_db))
+    let wg_report = Importer::new(ImportOptions::live(wg.to_path_buf()), Some(&wg_db))
         .run()
         .await
         .unwrap();
@@ -633,10 +634,10 @@ async fn a_worldgroup_realm_imports_the_same_rows_as_its_dos_twin() {
 async fn the_dry_run_checks_read_the_same_on_both_twins() {
     let dos = dos_realm("wg-checks-dos");
     let wg = worldgroup_realm(&dos, "wg-checks-wg");
-    let run = |d: PathBuf| async move {
+    let run = |d: Scratch| async move {
         let opts = ImportOptions {
             dry_run: true,
-            ..ImportOptions::live(d)
+            ..ImportOptions::live(d.to_path_buf())
         };
         Importer::new(opts, None).run().await.unwrap().checks
     };
