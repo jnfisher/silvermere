@@ -19,6 +19,7 @@ use silvermere_import::{ImportError, ImportOptions, Importer};
 use silvermere_types::ids::RoomKey;
 
 use crate::support::btrieve_v5::{with_record_length, write_v5};
+use crate::support::scratch::Scratch;
 
 use crate::stock as stock_data;
 
@@ -30,13 +31,9 @@ pub(crate) fn template(name: &str) -> Vec<u8> {
     std::fs::read(stock().join(name)).unwrap()
 }
 
-/// A fresh directory for one test.
-pub(crate) fn dir(name: &str) -> PathBuf {
-    let d =
-        Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("live-{name}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&d);
-    std::fs::create_dir_all(&d).unwrap();
-    d
+/// A fresh directory for one test, removed when the test ends.
+pub(crate) fn dir(name: &str) -> Scratch {
+    Scratch::new(&format!("live-{name}"))
 }
 
 /// Links every stock `.VIR` into `d` (the realm's virgin files); copies them on Windows, where a
@@ -110,7 +107,7 @@ fn stock_rooms(n: usize) -> Vec<Vec<u8>> {
 }
 
 /// The realm described at the top.
-pub(crate) fn realm(name: &str) -> PathBuf {
+pub(crate) fn realm(name: &str) -> Scratch {
     let d = dir(name);
     link_stock(&d);
     let mut rooms = stock_rooms(3);
@@ -346,7 +343,7 @@ async fn without_live_the_vir_set() {
     let opts = ImportOptions {
         dry_run: true,
         no_patches: true,
-        ..ImportOptions::new(&d)
+        ..ImportOptions::new(d.to_path_buf())
     };
     let report = Importer::new(opts, None).run().await.unwrap();
     assert_eq!(report.count("WCCMP001.VIR").unwrap().read, 26_720);

@@ -1,24 +1,18 @@
 //! CLI behaviour: help, config precedence and validation, `serve` with no world, stubs.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use crate::common;
 
-fn tmp(name: &str) -> PathBuf {
-    // the process id keeps two runs of the suite (SQLite and PostgreSQL, side by side on CI)
-    // out of each other's directories
-    let d =
-        PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(format!("{name}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&d);
-    std::fs::create_dir_all(&d).unwrap();
-    d
+fn tmp(name: &str) -> common::Scratch {
+    common::Scratch::new(name)
 }
 
 /// Runs the binary in `dir` with a clean `SILVERMERE_*` environment plus `env`.
-fn run(dir: &PathBuf, env: &[(&str, &str)], args: &[&str]) -> Output {
+fn run(dir: &Path, env: &[(&str, &str)], args: &[&str]) -> Output {
     let mut c = Command::new(env!("CARGO_BIN_EXE_silvermere"));
     c.current_dir(dir).args(args);
     for (k, _) in std::env::vars().filter(|(k, _)| k.starts_with("SILVERMERE_")) {
@@ -172,7 +166,7 @@ fn sysop_without_a_token_says_how_to_give_one() {
     assert!(err(&o).contains("SILVERMERE_ADMIN_TOKEN"), "{}", err(&o));
 }
 
-fn run_stdin(dir: &PathBuf, args: &[&str], stdin: &str) -> Output {
+fn run_stdin(dir: &Path, args: &[&str], stdin: &str) -> Output {
     use std::io::Write as _;
     let mut c = Command::new(env!("CARGO_BIN_EXE_silvermere"));
     c.current_dir(dir).args(args);
@@ -1054,7 +1048,7 @@ fn fake_editor(dir: &std::path::Path) -> PathBuf {
 }
 
 #[cfg(unix)]
-fn run_edit(dir: &PathBuf, edits: &str, answers: &str) -> Output {
+fn run_edit(dir: &Path, edits: &str, answers: &str) -> Output {
     use std::io::Write as _;
     let editor = fake_editor(dir);
     let _ = std::fs::remove_file(editor.with_extension("sh.count"));
