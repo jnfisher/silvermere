@@ -828,6 +828,7 @@
     applied: "applied",
     failed: "FAILED: nothing was changed",
     rolled_back: "FAILED and rolled back: the world is as it was",
+    rollback_failed: "FAILED: the rollback failed too, the world may have changed; restore the backup",
     undone: "undone"
   };
 
@@ -995,9 +996,14 @@
     }).then(function (r) {
       var rec2 = r.status === 200 ? r.body : failure(r);
       if (r.status !== 200) {
+        if (r.body && r.body.status) {
+          showMod(rec2, false);
+        } else {
+          $("mod-error").hidden = false;
+          $("mod-error").textContent = rec2.error || "Not undone.";
+        }
         print(rec.id + ": " + (rec2.error || "not undone"), "err");
-        $("mod-error").hidden = false;
-        $("mod-error").textContent = rec2.error || "Not undone.";
+        loadMods();
         return;
       }
       showMod(rec2, false);
@@ -1031,7 +1037,7 @@
         Object.keys(r.counts || {}).forEach(function (t) { n += r.counts[t].added + r.counts[t].updated; });
         li.appendChild(document.createTextNode(" · " + (STATUS[r.status] || r.status) + " · " + n + " records · " +
           new Date(r.at).toLocaleString() + " · " + r.by));
-        if (r.status === "failed" || r.status === "rolled_back") li.className = "warn";
+        if (r.status === "failed" || r.status === "rolled_back" || r.status === "rollback_failed") li.className = "warn";
         list.appendChild(li);
       });
     }).catch(function () {});
