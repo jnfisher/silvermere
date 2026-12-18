@@ -13,7 +13,7 @@ async fn load_through_the_repositories_populates_the_maps() {
     let (t, _url) = common::seeded(&[]).await;
     let snapshot = load_snapshot(t.db()).await.unwrap();
     assert_eq!(snapshot.rooms.len(), 4);
-    let world = World::load(GameConfig::default(), 8, snapshot).unwrap();
+    let world = World::load(GameConfig::default(), 8, snapshot, 0).unwrap();
     assert_eq!(world.rooms.len(), 4);
     assert_eq!(world.room_state.len(), 4);
     assert_eq!(world.items.len(), 2);
@@ -28,7 +28,7 @@ async fn load_through_the_repositories_populates_the_maps() {
 async fn reload_content_through_the_repositories_keeps_room_state() {
     let (t, _url) = common::seeded(&[]).await;
     let snapshot = load_snapshot(t.db()).await.unwrap();
-    let mut world = World::load(GameConfig::default(), 8, snapshot).unwrap();
+    let mut world = World::load(GameConfig::default(), 8, snapshot, 0).unwrap();
     let key = RoomKey::new(1, 2140);
     world.room_state.get_mut(&key).unwrap().searchers = 3;
 
@@ -68,7 +68,7 @@ async fn bank_books_survive_a_restart() {
 
     let snapshot = load_snapshot(t.db()).await.unwrap();
     assert_eq!(snapshot.bank_books.len(), 2);
-    let mut world = World::load(GameConfig::default(), 8, snapshot).unwrap();
+    let mut world = World::load(GameConfig::default(), 8, snapshot, 0).unwrap();
     assert_eq!(world.bank_books.balance_at(acct, ShopNo(7), 0), 523);
     assert_eq!(world.bank_books.balance_at(acct, ShopNo(9), 0), 40);
     // a deposit after the restart adds to the stored balance

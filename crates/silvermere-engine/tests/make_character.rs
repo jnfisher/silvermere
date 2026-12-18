@@ -45,7 +45,7 @@ fn armour(n: i32, name: &str, worn: WornLocation, arm: ArmourType) -> Item {
 /// (6 hit points a level, plate, every weapon), class 2 (robes only), and some gear.
 fn world() -> World {
     // (not `common::tiny_world`: no stock text is needed, so these run anywhere)
-    let mut w = World::load(common::test_config(), 8, common::tiny_snapshot()).unwrap();
+    let mut w = World::load(common::test_config(), 8, common::tiny_snapshot(), 0).unwrap();
     let r = w.races.get_mut(&RaceNo(1)).unwrap();
     r.name = "Human".into();
     (r.minstr, r.minint, r.minwil, r.minagi, r.minhea, r.mincha) = (40, 40, 40, 40, 40, 40);

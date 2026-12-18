@@ -91,7 +91,7 @@ fn world() -> World {
     kang.exp = 35;
     s.classes.extend([warrior, witchunter]);
     s.races.push(kang);
-    World::load(test_config(), 8, s).expect("world loads")
+    World::load(test_config(), 8, s, 0).expect("world loads")
 }
 
 struct Harness {

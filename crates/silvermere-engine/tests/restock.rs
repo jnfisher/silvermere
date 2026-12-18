@@ -75,7 +75,7 @@ mod restock {
         install_text();
         let mut snap = tiny_snapshot();
         snap.shops = shops;
-        World::load(test_config(), 8, snap).expect("the restock world loads")
+        World::load(test_config(), 8, snap, 0).expect("the restock world loads")
     }
 
     fn queued(w: &World, number: i32) -> Vec<RestockNode> {

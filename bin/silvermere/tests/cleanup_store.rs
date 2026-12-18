@@ -31,7 +31,13 @@ async fn cleanup_reads_the_store_and_writes_audit_events() {
     c.lifemins = 10;
     let cid = db.characters().insert(acct, &c).await.unwrap();
 
-    let world = World::load(GameConfig::default(), 8, load_snapshot(&db).await.unwrap()).unwrap();
+    let world = World::load(
+        GameConfig::default(),
+        8,
+        load_snapshot(&db).await.unwrap(),
+        0,
+    )
+    .unwrap();
     let (tx, rx) = std::sync::mpsc::channel();
     let mut engine = Engine::new(world, SystemClock, SeededRng::new(1), tx);
     engine.handle(EngineInput::DailyCleanup);

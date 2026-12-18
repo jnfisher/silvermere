@@ -258,8 +258,9 @@ pub struct World {
     /// The spawn pass's and the monster passes' statics (T-035).
     pub spawn: crate::monsters::SpawnState,
     /// The wall clock of the input being handled, Unix seconds (UTC), set by the event
-    /// loop with [`World::today`] and [`World::minute`]: what `now()`/`today()` gave
-    /// the monster code (a unique monster's wait, a record's `created`).
+    /// loop with [`World::today`] and [`World::minute`], and set from the caller's `wall`
+    /// by [`World::load`] before the start-up pass: what `now()`/`today()` gave the
+    /// monster code (a unique monster's wait, a record's `created`).
     pub wall: i64,
     /// Timed exits waiting to revert.
     pub exit_reverts: VecDeque<(RoomKey, u8)>,
@@ -347,23 +348,28 @@ pub struct World {
 
 impl World {
     /// Builds the world from a snapshot, checks the special rooms exist on map 1, arms the
-    /// scheduler and computes the top list.
+    /// scheduler and computes the top list. `wall` is the current time in Unix seconds
+    /// (UTC), used by the start-up pass (a killed unique monster's wait, a generated
+    /// monster's `created`).
     pub fn load(
         config: GameConfig,
         max_sessions: u16,
         snapshot: WorldSnapshot,
+        wall: i64,
     ) -> Result<Self, WorldError> {
-        Self::load_seeded(config, max_sessions, snapshot, entropy_seed(), true)
+        Self::load_seeded(config, max_sessions, snapshot, wall, entropy_seed(), true)
     }
 
     /// [`Self::load`] with the start-up pass's rng seeded by `seed`, its saves coalesced
     /// (`coalesce`, as `load` does) or not: for the test that the coalescing changes
-    /// nothing stored (T-113, `bin/silvermere/tests/startup_coalescing.rs`).
+    /// nothing stored (T-113, `bin/silvermere/tests/startup_coalescing.rs`). `wall` is
+    /// stored before the start-up pass, as in `load`.
     #[doc(hidden)]
     pub fn load_seeded(
         config: GameConfig,
         max_sessions: u16,
         snapshot: WorldSnapshot,
+        wall: i64,
         seed: u64,
         coalesce: bool,
     ) -> Result<Self, WorldError> {
@@ -402,7 +408,7 @@ impl World {
             room_cache_free: true,
             monqref: Vec::new(),
             spawn: crate::monsters::SpawnState::default(),
-            wall: 0,
+            wall,
             exit_reverts: VecDeque::new(),
             restock: Vec::new(),
             evil_timers: Vec::new(),

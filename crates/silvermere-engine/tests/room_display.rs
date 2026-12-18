@@ -243,7 +243,7 @@ fn blank_shop(n: ShopNo) -> Shop {
 }
 
 fn world() -> World {
-    let mut w = World::load(GameConfig::default(), 16, snapshot()).expect("world loads");
+    let mut w = World::load(GameConfig::default(), 16, snapshot(), 0).expect("world loads");
     // the exits as built are their live states: drop the start-up reset laid over them
     // (T-035)
     for s in w.room_state.values_mut() {
