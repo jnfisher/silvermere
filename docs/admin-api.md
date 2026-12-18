@@ -229,8 +229,9 @@ the game running, and nobody is disconnected:
    everything its persistence worker has queued, then holds it: the game plays on, and the
    writes it makes meanwhile (saves, floors, kills, stock) wait in the queue. The answer
    `{"hold": "h1-...", "secs": n}` comes once nothing of the game's is in flight. `409 held`
-   while another hold is held; `503 hold_unavailable` with no persistence; `504
-   hold_timeout` when the queue did not drain in 30 s (nothing is held then).
+   while another hold is held or a [mod apply or undo](#v1mods-mod-packs) has reserved the
+   world; `503 hold_unavailable` with no persistence; `504 hold_timeout` when the queue did
+   not drain in 30 s (nothing is held then).
 2. The editor writes the world tables (not the single-writer guard: the hold stands in for
    it while it lasts).
 3. `POST /v1/world-hold/{id}/reload` reloads the world as `/v1/reload-world` does, then ends
@@ -239,8 +240,9 @@ the game running, and nobody is disconnected:
    (`{"ended": true}`). Either is `404 no_such_hold` once the hold is over.
 
 A hold that is not ended within its `secs` ends by itself, with no reload, and the server
-logs a warning. `GET /v1/world-hold` shows the hold held now. Holds are audited like any
-other call (`hold` and `secs` on the row that took it).
+logs a warning. `GET /v1/world-hold` shows the editor hold held now; while a mod apply or
+undo reserves the world it answers `{"hold": null}`, and taking a hold is `409 held`. Holds
+are audited like any other call (`hold` and `secs` on the row that took it).
 
 ### Moderation
 
@@ -441,13 +443,17 @@ old records back and reloads again (`rolled_back`). `GET /v1/mods` lists the rec
 first without `changes` and `readmes` (`change_count` instead); `GET /v1/mods/{id}` is one
 whole record (`404 no_such_mod`).
 
+An apply or undo on a running server reserves the world before planning and keeps it until
+it finishes, so an editor's [world hold](#v1world-hold-publishing-into-the-running-game)
+cannot be taken in the middle. While an editor hold is active, or another mod is reserved,
+the route answers `409 {"error":"held",...}`.
+
 `POST /v1/mods/{id}/undo` puts back what the mod changed, with the same backup, hold and
-rollback. A failure answers with the record and its `error_code`:
+rollback. A mod failure answers with the record and its `error_code`:
 
 | Status | `error_code` | When |
 |---|---|---|
 | 400 | `no_file`, `bad_existing`, `bad_table`, `bad_pack` | no body, a bad parameter, or not an NMR `.mdb` or a `.zip` of them |
-| 409 | `held` | an editor's [world hold](#v1world-hold-publishing-into-the-running-game) is held |
 | 409 | `later_mods` | undo: a mod applied later changed the same records (`force=true` to go on) |
 | 409 | `not_applied` | undo: the mod is not applied (failed, or undone already) |
 | 500 | `backup_failed`, `store_failed`, `save_failed`, `hold_unavailable` | nothing was written |
