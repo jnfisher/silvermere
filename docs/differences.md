@@ -144,6 +144,13 @@ Stated here so they are not read as differences from a stock install.
 - **MAP sends a `%` as it stands.** The original passed each line of a room's map file to `prf` as its
   format string, so a `%` in the file was read as a format. silvermere sends the
   line literally; no stock map file has a `%` ([info code](../crates/silvermere-engine/src/commands/info.rs)).
+- **Held abilities are not stripped on save or load.** The original removed Smash, Perfect
+  Stealth and Meditate unless the class and level matched its compiled tables, and See Hidden
+  from every race but the Gaunt One. silvermere leaves them to the text blocks that grant
+  them: a record keeps what it holds across save and load, including one imported from the
+  original and later changed in its one-time race or class window, a delevelled or
+  sysop-edited record, and a custom class or race's grant. Stock play is unchanged because
+  the grant blocks refuse the same cases ([player record](engine/player-record.md#loading)).
 
 ## MajorMUD Plus
 

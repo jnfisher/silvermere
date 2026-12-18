@@ -84,8 +84,7 @@ Shutdown (`finrou`, T-059) saves every character and sends `PersistRequest::Flus
 
 `save_player` writes nothing for a session without a character, a character that is not
 complete (`PlayerSession::created`, set by `load_player` and by creation) or one whose
-name is not validated (`PlayerSettings::VALIDATED`). Before writing it strips the
-level-gated abilities, as `load_player` does.
+name is not validated (`PlayerSettings::VALIDATED`).
 
 ## Save points
 
@@ -154,23 +153,21 @@ What is, in order:
 
 1. The session state of the last user is cleared.
 2. An unknown race becomes 10, an unknown class 14.
-3. Smash, Perfect Stealth and Meditate are stripped unless the class keeps them at this
-   level; See Hidden is stripped from every race but 13.
-4. `reduce_level_to_exp`.
-5. No group, rank middle, no movement.
-6. Notices, in this order: the hang-up pair, then `PlayerFlags::PROMOTED`, `DEMOTED`,
+3. `reduce_level_to_exp`.
+4. No group, rank middle, no movement.
+5. Notices, in this order: the hang-up pair, then `PlayerFlags::PROMOTED`, `DEMOTED`,
    `HOUSECLOSED`, `HOUSEITEMS`, then a disbanded or vanished gang, then the stat reset, and last the one-life warning.
    `status` and `status2` are cleared after the hang-up check.
-7. Chat limits default to `def_chat_rate`; a readied item that is gone or no
+6. Chat limits default to `def_chat_rate`; a readied item that is gone or no
    longer a light is put away.
-8. Stats more than 50 above the race maximum or below `max(min-30, 5)` reset
+7. Stats more than 50 above the race maximum or below `max(min-30, 5)` reset
    the character: `PlayerStatus2::STATRESET`, the reincarnation room on map 1 (the evil one from 40
    evil points), spells ended, `roll_stats`, and the character points of every level
    returned.
-9. Random hit points above `hplevel*level`, or 0, are rolled again;
+8. Random hit points above `hplevel*level`, or 0, are rolled again;
    `totalcp` is recomputed; mana and hit points are capped;
    `recalculate` with `CalcMode::KeepCurrent`.
-10. `lastdate`, `PlayerSettings::VALIDATED`, the palette, evil and key-slot repairs, the
+9. `lastdate`, `PlayerSettings::VALIDATED`, the palette, evil and key-slot repairs, the
     class title, `PlayerSettings::OLDBLOCKENT`, the custom statline text from the
     profile, and the spell book packed.
 

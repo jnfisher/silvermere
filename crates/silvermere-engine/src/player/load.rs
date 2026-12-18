@@ -39,8 +39,6 @@ use crate::world::World;
 pub const DEFAULT_RACE: RaceNo = RaceNo(10);
 /// The class an unknown class becomes (Ranger in the stock data).
 pub const DEFAULT_CLASS: ClassNo = ClassNo(14);
-/// The only race that keeps See Hidden (the Gaunt One).
-pub const SEE_HIDDEN_RACE: RaceNo = RaceNo(13);
 
 /// Why a character could not be loaded.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -294,7 +292,6 @@ pub fn load_player(
     if !world.classes.contains_key(&c.class) {
         c.class = DEFAULT_CLASS;
     }
-    super::save::strip_level_gated(&mut c);
     if !c.flags.contains(PlayerFlags::NEWEXP) {
         restructure_experience(&mut c);
     }
@@ -505,13 +502,6 @@ pub fn load_player(
             .map(|p| p.statfmt.clone());
         if let (Some(text), Some(s)) = (text, world.sessions.get_mut(&id)) {
             s.ust.statline = text;
-        }
-    }
-    if c.race != SEE_HIDDEN_RACE {
-        for slot in &mut c.abils {
-            if slot.0 == Ability::SeeHidden {
-                *slot = (Ability::None, 0);
-            }
         }
     }
     // pack the spell book; after a move the scan resumes past the slot filled.

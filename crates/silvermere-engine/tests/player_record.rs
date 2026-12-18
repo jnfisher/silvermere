@@ -8,7 +8,6 @@ use std::sync::mpsc::Receiver;
 use std::time::Instant;
 
 use silvermere_engine::player::profile::{self, Retire};
-use silvermere_engine::player::save::strip_level_gated;
 use silvermere_engine::player::secondary::StealthSource;
 use silvermere_engine::player::{
     CalcMode, LoadError, SavePoint, class_title, create_player, load_player, recalculate,
@@ -464,66 +463,43 @@ fn status_words_merge() {
     assert_eq!(c.status2, PlayerStatus2::STATRESET);
 }
 
-// ---------------------------------------------------------------------------------------
-// Level-gated abilities
-// ---------------------------------------------------------------------------------------
-
-// load_player; save_player
+// load_player; save_player: the record keeps the abilities it holds, whether or not a
+// stock grant block would give them to its class, level and race (issue #81)
 #[test]
-fn level_gated_abilities_by_class_and_level() {
-    let table: [(Ability, &[(u16, u16)]); 3] = [
-        (
-            Ability::Smash,
-            &[(1, 22), (2, 20), (3, 25), (4, 27), (11, 27), (14, 22)],
-        ),
-        (
-            Ability::PerfectStealth,
-            &[
-                (6, 25),
-                (7, 20),
-                (8, 20),
-                (9, 25),
-                (10, 25),
-                (14, 20),
-                (15, 27),
-            ],
-        ),
-        (
-            Ability::Meditate,
-            &[
-                (3, 27),
-                (4, 23),
-                (5, 20),
-                (6, 23),
-                (9, 27),
-                (10, 23),
-                (11, 23),
-                (12, 20),
-                (13, 20),
-                (14, 27),
-            ],
-        ),
+fn held_abilities_survive_load_and_save() {
+    let held = [
+        (Ability::Smash, 7),
+        (Ability::PerfectStealth, 3),
+        (Ability::Meditate, 5),
+        (Ability::SeeHidden, 1),
     ];
-    let kept = |ability: Ability, class: u16, level: u16| {
-        let mut c = silvermere_engine::clear_player();
-        c.class = ClassNo(class);
-        c.level = level;
-        c.abils[3] = (ability, 7);
-        strip_level_gated(&mut c);
-        c.abils[3].0 == ability
+    let mut w = world();
+    let id = session(&mut w, 1);
+    let mut c = kasimir(&w, 1);
+    c.class = ClassNo(2);
+    c.level = 1;
+    c.race = RaceNo(11);
+    for (slot, (ability, value)) in c.abils.iter_mut().take(held.len()).zip(held) {
+        *slot = (ability, value);
+    }
+    load_player(&mut w, id, c, TODAY).unwrap();
+    let loaded = w.sessions[&id].character.clone().unwrap();
+    for (slot, want) in loaded.abils.iter().zip(held) {
+        assert_eq!(*slot, want);
+    }
+
+    let mut w = world();
+    let id = session(&mut w, 1);
+    put(&mut w, id, loaded.clone());
+    let (mut engine, _clock, rx) = engine_over(w);
+    assert!(save_player(&mut engine.world, id));
+    engine.flush();
+    let saved = match persists(&rx).as_slice() {
+        [PersistRequest::Character { character, .. }] => (**character).clone(),
+        other => panic!("{other:?}"),
     };
-    for (ability, rows) in table {
-        for class in 1..=16u16 {
-            let from = rows.iter().find(|r| r.0 == class).map(|r| r.1);
-            for level in [1u16, 19, 20, 21, 22, 23, 25, 27, 50] {
-                let want = from.is_some_and(|f| level >= f);
-                assert_eq!(
-                    kept(ability, class, level),
-                    want,
-                    "{ability:?} class {class} level {level}"
-                );
-            }
-        }
+    for (slot, want) in saved.abils.iter().zip(held) {
+        assert_eq!(*slot, want);
     }
 }
 
@@ -822,7 +798,7 @@ fn runtime_repairs() {
     assert_eq!((c.race, c.class), (RaceNo(10), ClassNo(14)));
     assert_eq!(c.pagemax, 1); // the default chat rate
     assert_eq!(c.palette, 0);
-    assert_eq!(c.abils[0].0, Ability::None);
+    assert_eq!(c.abils[0], (Ability::SeeHidden, 1));
     assert_eq!(&c.spellbook[..3], &[SpellNo(4), SpellNo(9), SpellNo(0)]);
     assert!(c.settings.contains(PlayerSettings::VALIDATED));
     assert_eq!(c.lastdate, TODAY);
@@ -870,7 +846,7 @@ fn save_guards() {
 }
 
 // save_player at each of our 30 save points and the two race/class change writes;
-// stripping
+// the abilities it holds are kept
 #[test]
 fn each_save_point_saves_once() {
     let mut w = world();
@@ -879,8 +855,7 @@ fn each_save_point_saves_once() {
     c.abils[5] = (Ability::Smash, 3); // Witchunter keeps it only from 20
     put(&mut w, id, c.clone());
     let (mut engine, _clock, rx) = engine_over(w);
-    let mut expected = c;
-    expected.abils[5].0 = Ability::None;
+    let expected = c;
     for point in SavePoint::ALL {
         assert!(save_at(&mut engine.world, id, point), "{point:?}");
         engine.flush();

@@ -45,9 +45,8 @@
 //! The deleting deaths call [`delete_player`] instead, through
 //! [`super::profile::retire`].
 
-use silvermere_types::enums::Ability;
 use silvermere_types::flags::PlayerSettings;
-use silvermere_types::ids::{AccountId, ClassNo, SessionId};
+use silvermere_types::ids::{AccountId, SessionId};
 use silvermere_types::records::Character;
 
 use crate::event_loop::{EngineOutput, PersistRequest};
@@ -128,59 +127,9 @@ impl SavePoint {
     ];
 }
 
-/// Smash: the classes that keep it and the level from which they may. Class numbers as in
-/// the stock WCCCLASS data.
-const SMASH: [(u16, u16); 6] = [(1, 22), (2, 20), (3, 25), (4, 27), (11, 27), (14, 22)];
-/// Perfect Stealth.
-const PERFECT_STEALTH: [(u16, u16); 7] = [
-    (6, 25),
-    (7, 20),
-    (8, 20),
-    (9, 25),
-    (10, 25),
-    (14, 20),
-    (15, 27),
-];
-/// Meditate.
-const MEDITATE: [(u16, u16); 10] = [
-    (3, 27),
-    (4, 23),
-    (5, 20),
-    (6, 23),
-    (9, 27),
-    (10, 23),
-    (11, 23),
-    (12, 20),
-    (13, 20),
-    (14, 27),
-];
-
-fn entitled(table: &[(u16, u16)], class: ClassNo, level: u16) -> bool {
-    table.iter().any(|&(c, l)| class.0 == c && level >= l)
-}
-
-/// The level-gated abilities, stripped as [`load_player`](super::load_player) and
-/// [`save_player`] both do: a Smash, Perfect Stealth or Meditate slot the class may not
-/// keep at this level is emptied. Only the ability number is cleared; the value stays.
-pub fn strip_level_gated(c: &mut Character) {
-    let (class, level) = (c.class, c.level);
-    for slot in &mut c.abils {
-        let table: &[(u16, u16)] = match slot.0 {
-            Ability::Smash => &SMASH,
-            Ability::PerfectStealth => &PERFECT_STEALTH,
-            Ability::Meditate => &MEDITATE,
-            _ => continue,
-        };
-        if !entitled(table, class, level) {
-            slot.0 = Ability::None;
-        }
-    }
-}
-
 /// Saves the session's character. Nothing is written for an empty session, a character
 /// not yet created, or one whose name is
-/// not validated (`PS_VALIDATED`); otherwise the level-gated abilities are stripped and
-/// the record goes to the persistence channel.
+/// not validated (`PS_VALIDATED`); otherwise the record goes to the persistence channel.
 /// Returns whether a request was queued.
 pub fn save_player(world: &mut World, id: SessionId) -> bool {
     let Some(s) = world.sessions.get_mut(&id) else {
@@ -202,7 +151,6 @@ pub fn save_player(world: &mut World, id: SessionId) -> bool {
     if c.userid.is_empty() || !c.settings.contains(PlayerSettings::VALIDATED) {
         return false;
     }
-    strip_level_gated(c);
     if let Some(d) = dragging {
         c.dragging = d;
     }

@@ -237,17 +237,18 @@ mod scripts {
     use silvermere_engine::player::save::save_player;
     use silvermere_engine::player_session::AccountRef;
     use silvermere_engine::scripts::{
-        Clause, Keyword, STOCK_TELEPORTS, pattern_lines, whole_lines,
+        Clause, Keyword, STOCK_TELEPORTS, pattern_lines, run_text_block, whole_lines,
     };
     use silvermere_engine::tell::palette_of;
     use silvermere_engine::world::blank;
     use silvermere_engine::{EngineOutput, PersistRequest, SeededRng, SessionId, World};
     use silvermere_types::enums::{
-        Alignment, Direction, ExitType, GroupRole, ItemType, MessageLevel, MonsterType, RoomType,
+        Ability, Alignment, Direction, ExitType, GroupRole, ItemType, MessageLevel, MonsterType,
+        RoomType,
     };
     use silvermere_types::flags::{ActiveMonsterFlags, ExitFlags, PlayerSettings};
     use silvermere_types::ids::{
-        AccountId, ActiveMonsterId, ClassNo, ItemNo, MessageNo, MonsterNo, RoomId, RoomKey,
+        AccountId, ActiveMonsterId, ClassNo, ItemNo, MessageNo, MonsterNo, RaceNo, RoomId, RoomKey,
         SpellNo, TextBlockNo,
     };
     use silvermere_types::records::{
@@ -885,6 +886,102 @@ mod scripts {
             out,
             "\u{1b}[79D\u{1b}[KThe fanatic screams \"Death to those who oppose the Blood God!\"\r\n<P>"
         );
+    }
+
+    /// Runs stock text block `number` for a character of `class`, `level` and `race`,
+    /// carrying `item` when one is given, and returns the character's abilities and what
+    /// the player saw.
+    fn grant(
+        st: &Stock,
+        number: i32,
+        class: u16,
+        level: u16,
+        race: u16,
+        item: Option<i32>,
+    ) -> (Vec<(Ability, i16)>, String) {
+        let mut w = st.world();
+        for n in [2087, 2089, 2613, 2614, 2639, 2640] {
+            let row = super::stock_records::by_number("WCCMSG", i64::from(n));
+            let msgs = row["msgs"].as_array().unwrap();
+            let text = |i: usize| msgs[i].as_str().unwrap().to_owned();
+            w.messages.insert(
+                MessageNo(n),
+                Message {
+                    number: MessageNo(n),
+                    msgs: [text(0), text(1), text(2)],
+                },
+            );
+        }
+        if let Some(n) = item {
+            let mut it = blank::clear_item(ItemNo(n));
+            it.name = format!("item {n}");
+            w.items.insert(ItemNo(n), it);
+        }
+        let id = enter(&mut w, "Kang", 2224, MessageLevel::High);
+        {
+            let c = w.session_mut(id).unwrap().character.as_mut().unwrap();
+            c.class = ClassNo(class);
+            c.level = level;
+            c.race = RaceNo(race);
+            if let Some(n) = item {
+                c.items[0] = ItemNo(n);
+                c.itemuses[0] = -2;
+            }
+        }
+        run_text_block(&mut w, id, TextBlockNo(number));
+        let palette = palette_of(&w, id);
+        let s = w.session_mut(id).unwrap();
+        let out = String::from_utf8_lossy(&s.output.render(palette, b"")).into_owned();
+        let abilities = s.character.as_ref().unwrap().abils.to_vec();
+        (abilities, out)
+    }
+
+    fn has(abilities: &[(Ability, i16)], ability: Ability) -> bool {
+        abilities.iter().any(|&(a, _)| a == ability)
+    }
+
+    // issue #81: the stock text blocks are the authority for the four class- and
+    // race-gated grants. Run each block's own lines at a class's boundary and for a class
+    // it refuses or messages.
+    #[test]
+    fn stock_grant_blocks_gate_their_abilities() {
+        let st = stock();
+
+        // 2942: Smash (32), class 1 from level 22; class 5 is only told no.
+        let (abilities, out) = grant(&st, 2942, 1, 21, 11, Some(1247));
+        assert!(!has(&abilities, Ability::Smash));
+        assert!(out.contains("Thou are not worthy!"), "{out:?}");
+        let (abilities, _) = grant(&st, 2942, 1, 22, 11, Some(1247));
+        assert!(has(&abilities, Ability::Smash));
+        let (abilities, out) = grant(&st, 2942, 5, 22, 11, Some(1247));
+        assert!(!has(&abilities, Ability::Smash));
+        assert!(out.contains("Thou are not worthy!"), "{out:?}");
+
+        // 9029: Perfect Stealth (186), class 6 from level 25; class 1 never.
+        let (abilities, _) = grant(&st, 9029, 6, 24, 11, None);
+        assert!(!has(&abilities, Ability::PerfectStealth));
+        let (abilities, _) = grant(&st, 9029, 6, 25, 11, None);
+        assert!(has(&abilities, Ability::PerfectStealth));
+        let (abilities, _) = grant(&st, 9029, 1, 25, 11, None);
+        assert!(!has(&abilities, Ability::PerfectStealth));
+
+        // 9046: Meditate (187), class 3 from level 27; class 1 gets the quest reward but
+        // no meditation.
+        let (abilities, _) = grant(&st, 9046, 3, 26, 11, Some(1351));
+        assert!(!has(&abilities, Ability::Meditate));
+        let (abilities, _) = grant(&st, 9046, 3, 27, 11, Some(1351));
+        assert!(has(&abilities, Ability::Meditate));
+        let (abilities, _) = grant(&st, 9046, 1, 27, 11, Some(1351));
+        assert!(!has(&abilities, Ability::Meditate));
+
+        // 2698: See Hidden (57), race 13 from level 15; another race is refused.
+        let (abilities, out) = grant(&st, 2698, 1, 14, 13, None);
+        assert!(!has(&abilities, Ability::SeeHidden));
+        assert!(out.contains("too young"), "{out:?}");
+        let (abilities, _) = grant(&st, 2698, 1, 15, 13, None);
+        assert!(has(&abilities, Ability::SeeHidden));
+        let (abilities, _) = grant(&st, 2698, 1, 15, 11, None);
+        assert!(!has(&abilities, Ability::SeeHidden));
     }
 
     // T-054 Done-when: the quest flags (`qflags`, `qflags2`) go
