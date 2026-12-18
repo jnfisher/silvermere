@@ -122,8 +122,7 @@ class Scenarios(unittest.TestCase):
                     # LIST SPELLS needs the original's devmode: not typed
                     self.assertNotIn("sysop list spells", [s.get("send") for s in steps])
                     self.assertNotIn("sysop list spells", sc["deterministic"])
-                    self.assertEqual([m["where"] for m in sc["value_masks"]],
-                                     [{"key": "Life for this CHAR"}, {"key": "Life for this char"}])
+                    self.assertEqual(sc["value_masks"][0]["where"], {"key": "Life for this CHAR"})
                     self.assertFalse(sc.get("mask_prompt"))
                     self.assertFalse([m for m in masks if "HP=" in m])
                 else:

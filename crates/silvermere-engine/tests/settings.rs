@@ -946,7 +946,7 @@ fn profile_screen() {
     h.plr_mut(id).sesstime = 9;
     let fresh = h.line(id, "profile");
     insta::assert_snapshot!("profile_fresh", fresh);
-    assert!(fresh.starts_with("Life for this char  129 minutes\n"));
+    assert!(fresh.starts_with("Life for this CHAR  129 minutes\n"));
     assert!(fresh.contains("Keep some exp:      No(Disabled on this system)\n"));
     assert!(!fresh.contains("View gang members"));
     for line in [

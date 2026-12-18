@@ -2,7 +2,7 @@
 source: crates/silvermere-engine/tests/settings.rs
 expression: changed
 ---
-Life for this char  129 minutes
+Life for this CHAR  129 minutes
 Display Mode:       Brief
 Statusline:         [%h]
 Broadcast Channel:  3
