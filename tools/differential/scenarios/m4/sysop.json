@@ -99,15 +99,6 @@
    "fields": [
     "val"
    ]
-  },
-  {
-   "event": "settings_line",
-   "where": {
-    "key": "Life for this char"
-   },
-   "fields": [
-    "val"
-   ]
   }
  ],
  "unknown_value_masks": [

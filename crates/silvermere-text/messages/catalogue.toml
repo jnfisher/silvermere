@@ -671,11 +671,11 @@ pattern = "item_returned"
 example = { item = "ruby" }
 note = "An item set to be destroyed on death, or one that cannot be placed in the room or along the trail."
 [messages.suicide_deleted]
-text = "{@ANSI_LTREDBLK}\rAfter a long thought, you take your own life\r{@ANSI_NORMAL}"
+text = "{@ANSI_LTREDBLK}\rAfter a LONG thought, you take your own life\r{@ANSI_NORMAL}"
 pattern = "suicide"
 note = "The character is deleted (last life, SUICIDE NOW or REROLL): no full stop, unlike the life-lost line. The main menu and ANSI_NORMAL follow."
 [messages.suicide_life_lost]
-text = "{@ANSI_LTREDBLK}\rAfter a long thought, you take your own life.\rYou now have {lives} lives remaining.\r"
+text = "{@ANSI_LTREDBLK}\rAfter a LONG thought, you take your own life.\rYou now have {lives} lives remaining.\r"
 pattern = "suicide"
 args = { lives = "i32" }
 example = { lives = "2" }
@@ -2181,7 +2181,7 @@ text = "Valid utf8 options: ON, OFF\r"
 pattern = "set_options"
 note = "[new] The refusal of `SET UTF8`, worded as the game's others."
 [messages.profile_life]
-text = "{@ANSI_NORMAL}{@ANSI_CLRLINE}Life for this char  {minutes} minutes\r"
+text = "{@ANSI_NORMAL}{@ANSI_CLRLINE}Life for this CHAR  {minutes} minutes\r"
 pattern = "settings_line"
 args = { minutes = "u64" }
 example = { minutes = "125" }
@@ -3537,7 +3537,7 @@ pattern = "gods_tell"
 example = { text = "behave" }
 
 [messages.sysop_name_too_long]
-text = "That name is too long.\r"
+text = "That name is too LONG.\r"
 
 [messages.sysop_name_refused]
 text = "You may not use that name.\r"
@@ -4005,7 +4005,7 @@ text = "You are not experienced enough to start your own gang!\r"
 text = "You are already in one gang.  You cannot create another one.\r"
 
 [messages.gang_create_too_long]
-text = "The name you have chosen is too long: {name}\r"
+text = "The name you have chosen is too LONG: {name}\r"
 example = { name = "The Very Long Gang Name" }
 
 [messages.gang_create_none]

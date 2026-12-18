@@ -829,8 +829,8 @@
   {
    "name": "suicide",
    "cat": "death",
-   "rx": "After a (?:long|LONG) thought, you take your own life\\.?|(?P<who>.+) took their own life!",
-   "example": "After a long thought, you take your own life.",
+   "rx": "After a LONG thought, you take your own life\\.?|(?P<who>.+) took their own life!",
+   "example": "After a LONG thought, you take your own life.",
    "seen": "C",
    "prio": 50,
    "groups": [
@@ -4082,7 +4082,7 @@
   {
    "name": "settings_line",
    "cat": "system",
-   "rx": "(?P<key>Life for this (?:char|CHAR)|Display Mode|Broadcast Channel|Talking speed|Follow Mode|Attack Interrupts|Receive Items|Warn on Evil|Allow Telepaths|Block Entrance Msg|Allow Gossip|Allow Auction|View gang members|Keep some exp|Messages|Paging|Talking Responses|Style|Colour Palette):?\\s+(?P<val>.+)",
+   "rx": "(?P<key>Life for this CHAR|Display Mode|Broadcast Channel|Talking speed|Follow Mode|Attack Interrupts|Receive Items|Warn on Evil|Allow Telepaths|Block Entrance Msg|Allow Gossip|Allow Auction|View gang members|Keep some exp|Messages|Paging|Talking Responses|Style|Colour Palette):?\\s+(?P<val>.+)",
    "example": "Display Mode:       Verbose",
    "seen": "C",
    "prio": 90,
