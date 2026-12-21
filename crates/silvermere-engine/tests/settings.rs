@@ -21,7 +21,7 @@ use silvermere_engine::{
 use silvermere_text::{Msg, strip_ansi_str};
 use silvermere_types::enums::{InGame, MessageLevel, SessionState, StatlineMode};
 use silvermere_types::flags::{PlayerFlags, PlayerSettings};
-use silvermere_types::ids::{AccountId, RoomKey};
+use silvermere_types::ids::{AccountId, ClassNo, RaceNo, RoomKey};
 use silvermere_types::records::{Character, Coins};
 
 const TODAY: i64 = 1_760_000_000;
@@ -760,6 +760,103 @@ fn statline_custom_templates() {
         p,
         PersistRequest::Profile { record, .. } if record.statfmt == "[%h/%H]:"
     )));
+}
+
+// docs/text.md:160 and silvermere-rules' old-formula tests: `%X` prints the remainder at the current level
+#[test]
+fn statline_x_shows_remaining_experience() {
+    let mut h = Harness::with(|w| {
+        w.races.get_mut(&RaceNo(1)).unwrap().exp = 25;
+        w.classes.get_mut(&ClassNo(1)).unwrap().exp = 25;
+    });
+    let id = h.player("Ann");
+    {
+        let plr = h.plr_mut(id);
+        plr.level = 2;
+        plr.exp = 100;
+    }
+    // calc_exp_needed_old(2, 25 + 25) = 3000, minus 100.
+    assert_eq!(h.line(id, "set statline custom X=%X x=%x"), "X=2900 x=100");
+
+    // A different level and modifier pin the old formula and the current, not previous, level.
+    h.engine.world.races.get_mut(&RaceNo(1)).unwrap().exp = 20;
+    h.engine.world.classes.get_mut(&ClassNo(1)).unwrap().exp = 0;
+    {
+        let plr = h.plr_mut(id);
+        plr.level = 3;
+        plr.exp = 33;
+    }
+    // calc_exp_needed_old(3, 20 + 0) = 4400, minus 33.
+    assert_eq!(h.line(id, "set statline custom X=%X"), "X=4367");
+}
+
+// docs/text.md:160 and silvermere-text's `%X` tests (exp_left_floors_at_zero): `%X` floors the remainder at zero
+#[test]
+fn statline_x_floors_at_zero() {
+    let mut h = Harness::with(|w| {
+        w.races.get_mut(&RaceNo(1)).unwrap().exp = 25;
+        w.classes.get_mut(&ClassNo(1)).unwrap().exp = 25;
+    });
+    let id = h.player("Ann");
+    {
+        let plr = h.plr_mut(id);
+        plr.level = 2;
+        plr.exp = 5000;
+    }
+    assert_eq!(h.line(id, "set statline custom X=%X x=%x"), "X=0 x=5000");
+}
+
+// docs/text.md:160 and silvermere-text's `%X` tests (exp_left_floors_at_zero): without both records `%X` falls back to the plain letter
+#[test]
+fn statline_x_without_a_race_or_class_is_bare() {
+    let mut h = Harness::with(|w| {
+        w.races.get_mut(&RaceNo(1)).unwrap().exp = 25;
+        w.classes.get_mut(&ClassNo(1)).unwrap().exp = 25;
+    });
+    let id = h.player("Ann");
+    {
+        let plr = h.plr_mut(id);
+        plr.level = 2;
+        plr.exp = 100;
+    }
+    h.plr_mut(id).class = ClassNo(99);
+    assert_eq!(h.line(id, "set statline custom X=%X x=%x"), "X=X x=100");
+    {
+        let plr = h.plr_mut(id);
+        plr.class = ClassNo(1);
+        plr.race = RaceNo(99);
+    }
+    assert_eq!(h.line(id, "set statline custom X=%X x=%x"), "X=X x=100");
+}
+
+// docs/text.md:160 and silvermere's queued-prompt capture (tell.rs PromptState): a queued prompt renders with its captured level and experience
+#[test]
+fn statline_x_uses_the_captured_prompt_state() {
+    let mut h = Harness::with(|w| {
+        w.races.get_mut(&RaceNo(1)).unwrap().exp = 25;
+        w.classes.get_mut(&ClassNo(1)).unwrap().exp = 25;
+    });
+    let id = h.player("Ann");
+    {
+        let plr = h.plr_mut(id);
+        plr.level = 2;
+        plr.exp = 100;
+    }
+    assert_eq!(h.line(id, "set statline custom X=%X x=%x"), "X=2900 x=100");
+    h.engine.world.session_mut(id).unwrap().push_prompt();
+    {
+        let plr = h.plr_mut(id);
+        plr.level = 3;
+        plr.exp = 9999;
+    }
+    let world = &h.engine.world;
+    let bytes = world.session(id).unwrap().output.render_in(
+        world,
+        id,
+        silvermere_text::colour::Palette::default(),
+    );
+    let rendered = strip_ansi_str(&String::from_utf8_lossy(&bytes)).replace("\r\n", "\n");
+    assert_eq!(rendered, "X=2900 x=100");
 }
 
 // STATLINE as a command takes ON/OFF/FULL only
