@@ -25,6 +25,28 @@ fn fixture(name: &str) -> Vec<u8> {
     std::fs::read(&p).unwrap_or_else(|e| panic!("{}: {e}", p.display()))
 }
 
+/// Patch the central-directory declared uncompressed size for `name`.
+fn forge_central_size(zip: &mut [u8], name: &str, size: u32) {
+    let eocd = zip
+        .windows(4)
+        .rposition(|w| w == 0x0605_4b50u32.to_le_bytes())
+        .expect("EOCD");
+    let count = u16::from_le_bytes([zip[eocd + 10], zip[eocd + 11]]) as usize;
+    let mut at = u32::from_le_bytes(zip[eocd + 16..eocd + 20].try_into().unwrap()) as usize;
+    for _ in 0..count {
+        assert_eq!(&zip[at..at + 4], &0x0201_4b50u32.to_le_bytes());
+        let name_len = u16::from_le_bytes([zip[at + 28], zip[at + 29]]) as usize;
+        let extra_len = u16::from_le_bytes([zip[at + 30], zip[at + 31]]) as usize;
+        let comment_len = u16::from_le_bytes([zip[at + 32], zip[at + 33]]) as usize;
+        if &zip[at + 46..at + 46 + name_len] == name.as_bytes() {
+            zip[at + 24..at + 28].copy_from_slice(&size.to_le_bytes());
+            return;
+        }
+        at += 46 + name_len + extra_len + comment_len;
+    }
+    panic!("entry {name} not found");
+}
+
 /// The folder the database at `url` is in: the server's data folder in these tests.
 fn folder_of(url: &str) -> PathBuf {
     Path::new(url.trim_start_matches("sqlite://"))
@@ -162,6 +184,37 @@ async fn mods_apply_and_undo_on_a_running_server() {
         (400, Some("bad_pack")),
         "{rec}"
     );
+    // a forged oversized archive is refused before unpacking, with no record or scratch left
+    let mut bomb = silvermere_import::zip::write(&[("bomb.mdb".to_string(), b"tiny".to_vec())]);
+    let over = u32::try_from(silvermere_import::nmr::source::ARCHIVE_MAX_UNPACKED + 1).unwrap();
+    forge_central_size(&mut bomb, "bomb.mdb", over);
+    let (code, rec) = http(
+        admin,
+        "POST",
+        "/v1/mods/preview?name=bomb.zip",
+        WRITER,
+        &bomb,
+    )
+    .await;
+    assert_eq!(
+        (code, rec["error_code"].as_str()),
+        (400, Some("bad_pack")),
+        "{rec}"
+    );
+    assert!(rec["error"].as_str().unwrap().contains("limit"), "{rec}");
+    let scratch: Vec<_> = std::fs::read_dir(&data)
+        .unwrap()
+        .flatten()
+        .map(|e| e.file_name().to_string_lossy().into_owned())
+        .filter(|n| n.starts_with(".mods-"))
+        .collect();
+    assert!(
+        scratch.is_empty(),
+        "no .mods-* scratch folders left: {scratch:?}"
+    );
+    let (code, list) = http(admin, "GET", "/v1/mods", WRITER, b"").await;
+    assert_eq!(code, 200);
+    assert_eq!(list["mods"].as_array().unwrap().len(), 0, "no record kept");
     let (code, _) = http(admin, "POST", "/v1/mods/preview?name=x.mdb", ADMIN, b"").await;
     assert_eq!(code, 400, "no file");
 
