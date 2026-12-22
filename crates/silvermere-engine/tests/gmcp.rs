@@ -64,7 +64,7 @@ impl Harness {
         s.rooms.extend([west, middle, north, other]);
         let (tx, rx) = std::sync::mpsc::channel();
         let clock = TestClock::new();
-        let world = World::load(test_config(), 16, s).expect("world loads");
+        let world = World::load(test_config(), 16, s, 0).expect("world loads");
         let engine = Engine::new(world, clock.clone(), SeededRng::new(201), tx);
         Self { engine, clock, rx }
     }

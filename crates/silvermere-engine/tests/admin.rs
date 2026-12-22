@@ -103,7 +103,7 @@ fn reload_brings_the_monsters_in_play_up_to_date() {
         copy(3, BETRAM, "Bob", 1000),
         copy(4, MonsterNo(2), "Betram", 1000),
     ];
-    let world = World::load(common::test_config(), 4, s.clone()).unwrap();
+    let world = World::load(common::test_config(), 4, s.clone(), 0).unwrap();
     let (tx, out) = channel();
     let mut engine = Engine::new(world, common::TestClock::new(), SeededRng::new(1), tx);
     let other_before = engine
@@ -204,7 +204,7 @@ fn reload_moves_energy_with_its_maximum() {
         m
     };
     s.active_monsters = vec![copy(1, 400), copy(2, 350)];
-    let mut world = World::load(common::test_config(), 4, s.clone()).unwrap();
+    let mut world = World::load(common::test_config(), 4, s.clone(), 0).unwrap();
     let m = |w: &World, n: i32| {
         let m = w.active_monsters.peek(ActiveMonsterId(n)).unwrap();
         (m.maxenergy, m.energy)

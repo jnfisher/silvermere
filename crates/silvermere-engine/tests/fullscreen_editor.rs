@@ -79,7 +79,7 @@ fn snapshot() -> silvermere_engine::WorldSnapshot {
 
 fn new_engine() -> (TestEngine, Receiver<EngineOutput>) {
     let (tx, rx) = std::sync::mpsc::channel();
-    let world = World::load(test_config(), 8, snapshot()).expect("loads");
+    let world = World::load(test_config(), 8, snapshot(), 0).expect("loads");
     (
         Engine::new(world, TestClock::new(), SeededRng::new(1), tx),
         rx,

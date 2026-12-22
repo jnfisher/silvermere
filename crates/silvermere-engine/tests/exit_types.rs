@@ -172,7 +172,8 @@ fn world() -> World {
 }
 
 fn world_with(max_sessions: u16) -> World {
-    let mut w = World::load(GameConfig::default(), max_sessions, snapshot()).expect("world loads");
+    let mut w =
+        World::load(GameConfig::default(), max_sessions, snapshot(), 0).expect("world loads");
     w.rng = SeededRng::new(26);
     w
 }

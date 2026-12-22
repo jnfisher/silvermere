@@ -31,7 +31,7 @@ impl Harness {
         let clock = TestClock::new();
         common::install_text();
         let mut world =
-            World::load(test_config(), 8, common::tiny_snapshot()).expect("world loads");
+            World::load(test_config(), 8, common::tiny_snapshot(), 0).expect("world loads");
         edit(&mut world);
         let mut engine = Engine::new(world, clock.clone(), SeededRng::new(7), tx);
         engine.handle(EngineInput::Connected {

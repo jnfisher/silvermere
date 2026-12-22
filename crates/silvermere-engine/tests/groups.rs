@@ -84,7 +84,7 @@ impl Harness {
     fn new() -> Self {
         let (tx, rx) = std::sync::mpsc::channel();
         let clock = TestClock::new();
-        let mut world = World::load(test_config(), 16, snapshot()).expect("world loads");
+        let mut world = World::load(test_config(), 16, snapshot(), 0).expect("world loads");
         world.rng = SeededRng::new(43);
         let engine = Engine::new(world, clock.clone(), SeededRng::new(7), tx);
         Self {

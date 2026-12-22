@@ -118,7 +118,7 @@ type TestEngine = Engine<TestClock, SeededRng>;
 
 fn new_engine(max_sessions: u16) -> (TestEngine, Receiver<EngineOutput>) {
     let (tx, rx) = std::sync::mpsc::channel();
-    let world = World::load(common::test_config(), max_sessions, snapshot()).expect("loads");
+    let world = World::load(common::test_config(), max_sessions, snapshot(), 0).expect("loads");
     let engine = Engine::new(world, TestClock::new(), SeededRng::new(1), tx);
     (engine, rx)
 }

@@ -42,7 +42,7 @@ fn world() -> World {
         k.curalive = 8;
         s.monsters.push(k);
     }
-    let mut w = World::load(test_config(), 8, s).expect("world loads");
+    let mut w = World::load(test_config(), 8, s, 0).expect("world loads");
     w.rng = SeededRng::new(7);
     w
 }
