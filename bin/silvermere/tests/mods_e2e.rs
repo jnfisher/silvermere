@@ -124,6 +124,28 @@ async fn mods_apply_and_undo_on_a_running_server() {
     let repent = fixture("Repent_System_v1.0.zip");
     let q = "?name=Repent_System_v1.0.zip";
 
+    // an editor's world hold refuses a mod apply or undo until it is ended
+    let (code, held) = http(admin, "POST", "/v1/world-hold", ADMIN, b"").await;
+    assert_eq!(code, 200, "{held}");
+    let hold_id = held["hold"].as_str().unwrap().to_owned();
+    let (code, err) = http(admin, "POST", &format!("/v1/mods/apply{q}"), ADMIN, &repent).await;
+    assert_eq!((code, err["error"].as_str()), (409, Some("held")), "{err}");
+    let (code, err) = http(admin, "POST", "/v1/mods/none/undo", ADMIN, b"").await;
+    assert_eq!((code, err["error"].as_str()), (409, Some("held")), "{err}");
+    let (code, ended) = http(
+        admin,
+        "DELETE",
+        &format!("/v1/world-hold/{hold_id}"),
+        ADMIN,
+        b"",
+    )
+    .await;
+    assert_eq!(
+        (code, ended["ended"].clone()),
+        (200, serde_json::json!(true))
+    );
+    assert!(!has_2067(&r).await, "the refused apply changed nothing");
+
     // a preview changes nothing, and a write token may ask for one
     let (code, rec) = http(
         admin,
@@ -258,6 +280,19 @@ async fn mods_apply_and_undo_on_a_running_server() {
     // only once
     let (code, rec) = http(admin, "POST", &format!("/v1/mods/{id}/undo"), ADMIN, b"").await;
     assert_eq!(code, 409, "{rec}");
+    // the mod's reservation is gone, so an editor can hold the world again
+    let (code, held) = http(admin, "POST", "/v1/world-hold", ADMIN, b"").await;
+    assert_eq!(code, 200, "{held}");
+    let hold_id = held["hold"].as_str().unwrap();
+    let (code, _) = http(
+        admin,
+        "DELETE",
+        &format!("/v1/world-hold/{hold_id}"),
+        ADMIN,
+        b"",
+    )
+    .await;
+    assert_eq!(code, 200);
 
     tokio::time::timeout(Duration::from_secs(10), r.stop())
         .await

@@ -40,6 +40,11 @@ for the original server (engine add-ons) are code, not data, and cannot be appli
 
 ## What an apply does
 
+On a running server an apply or an undo reserves the world for the whole operation below:
+an editor's [`/v1/world-hold`](admin-api.md#v1world-hold-publishing-into-the-running-game)
+is refused with `409 held` until it finishes, and an active editor hold refuses the mod
+with `409 held`. The game's own writes are still held only from step 4.
+
 1. **read** the pack and its files;
 2. **plan**: read the world's content from the database and work the pack out over it, field
    by field. Nothing is written if every record is already as the pack has it ("changes

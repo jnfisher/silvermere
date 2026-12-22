@@ -137,6 +137,79 @@ impl silvermere_api::Moderator for FakeModerator {
     }
 }
 
+/// A mod installer whose apply/undo wait until the test releases them.
+struct GateMods {
+    entered: Arc<tokio::sync::Notify>,
+    release: Arc<tokio::sync::Notify>,
+    calls: Arc<AtomicU64>,
+    fail: Arc<AtomicBool>,
+}
+
+impl GateMods {
+    fn new() -> Arc<Self> {
+        Arc::new(Self {
+            entered: Arc::new(tokio::sync::Notify::new()),
+            release: Arc::new(tokio::sync::Notify::new()),
+            calls: Arc::new(AtomicU64::new(0)),
+            fail: Arc::new(AtomicBool::new(false)),
+        })
+    }
+
+    async fn call(&self, status: &str) -> Result<Value, silvermere_api::ModFailure> {
+        self.calls.fetch_add(1, Ordering::SeqCst);
+        self.entered.notify_one();
+        self.release.notified().await;
+        if self.fail.load(Ordering::SeqCst) {
+            Err(silvermere_api::ModFailure {
+                status: axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                code: "store_failed",
+                record: json!({ "status": "failed", "error": "the database refused it" }),
+            })
+        } else {
+            Ok(json!({ "id": "m1", "status": status }))
+        }
+    }
+}
+
+impl silvermere_api::ModInstaller for GateMods {
+    fn list(&self) -> silvermere_api::events::BoxFuture<'_, Result<Value, String>> {
+        Box::pin(async { Ok(json!({ "mods": [] })) })
+    }
+
+    fn get(
+        &self,
+        _id: String,
+    ) -> silvermere_api::events::BoxFuture<'_, Result<Option<Value>, String>> {
+        Box::pin(async { Ok(None) })
+    }
+
+    fn preview(
+        &self,
+        _req: silvermere_api::ModRequest,
+    ) -> silvermere_api::events::BoxFuture<'_, Result<Value, silvermere_api::ModFailure>> {
+        Box::pin(async { Ok(json!({ "id": "", "status": "preview" })) })
+    }
+
+    fn apply(
+        &self,
+        _req: silvermere_api::ModRequest,
+        _by: String,
+        _game: silvermere_api::Game,
+    ) -> silvermere_api::events::BoxFuture<'_, Result<Value, silvermere_api::ModFailure>> {
+        Box::pin(async move { self.call("applied").await })
+    }
+
+    fn undo(
+        &self,
+        _id: String,
+        _by: String,
+        _force: bool,
+        _game: silvermere_api::Game,
+    ) -> silvermere_api::events::BoxFuture<'_, Result<Value, silvermere_api::ModFailure>> {
+        Box::pin(async move { self.call("undone").await })
+    }
+}
+
 struct Server {
     addr: std::net::SocketAddr,
     state: ApiState,
@@ -150,6 +223,10 @@ struct Server {
 }
 
 async fn server() -> Server {
+    server_with_mods(Arc::new(silvermere_api::NoMods)).await
+}
+
+async fn server_with_mods(mods: Arc<dyn silvermere_api::ModInstaller>) -> Server {
     log_sink();
     let (tx, rx) = channel::<EngineInput>();
     let reloads = Arc::new(Mutex::new(0));
@@ -207,7 +284,7 @@ async fn server() -> Server {
         backup: Arc::new(FakeBackups),
         shutdown: shutdown.clone(),
         moderation: moderator.clone(),
-        mods: Arc::new(silvermere_api::NoMods),
+        mods,
         console: Some(Token::new("web-console", "console-secret", &[Scope::Admin])),
         tokens: Arc::new(
             TOKENS
@@ -1271,4 +1348,144 @@ async fn a_world_hold_is_taken_once_and_ended_by_its_reload_or_its_time() {
         (r.status, r.json()["error"].clone()),
         (503, json!("hold_unavailable"))
     );
+}
+
+/// A mod apply or undo reserves the world before it starts and keeps it until it is done;
+/// an editor cannot take a hold in the middle, and `GET /v1/world-hold` still reports no
+/// editor hold.
+#[tokio::test]
+async fn mod_apply_and_undo_refuse_editor_holds_until_done() {
+    let mods = GateMods::new();
+    let srv = server_with_mods(mods.clone()).await;
+    let addr = srv.addr;
+    let root = Some("root-secret");
+
+    // an apply blocked inside the installer
+    let apply = {
+        tokio::spawn(async move {
+            request(
+                addr,
+                "POST",
+                "/v1/mods/apply?name=x.zip",
+                root,
+                Some("pack"),
+            )
+            .await
+        })
+    };
+    tokio::time::timeout(Duration::from_secs(5), mods.entered.notified())
+        .await
+        .expect("apply started");
+    let r = request(addr, "GET", "/v1/world-hold", root, None).await;
+    assert_eq!(r.json(), json!({ "hold": null }));
+    let r = request(addr, "POST", "/v1/world-hold", root, None).await;
+    assert_eq!((r.status, r.json()["error"].clone()), (409, json!("held")));
+    let r = request(
+        addr,
+        "POST",
+        "/v1/mods/apply?name=y.zip",
+        root,
+        Some("pack"),
+    )
+    .await;
+    assert_eq!((r.status, r.json()["error"].clone()), (409, json!("held")));
+    assert_eq!(
+        mods.calls.load(Ordering::SeqCst),
+        1,
+        "the second did not run"
+    );
+    let r = request(addr, "DELETE", "/v1/world-hold/h0-0", root, None).await;
+    assert_eq!(r.status, 404, "no editor hold to end");
+    mods.release.notify_one();
+    let r = apply.await.unwrap();
+    assert_eq!(r.status, 200, "{}", r.body);
+    assert_eq!(r.json()["status"], "applied");
+    let r = request(addr, "GET", "/v1/world-hold", root, None).await;
+    assert_eq!(r.json(), json!({ "hold": null }));
+
+    // an undo blocked the same way
+    let undo = {
+        tokio::spawn(async move { request(addr, "POST", "/v1/mods/m1/undo", root, None).await })
+    };
+    tokio::time::timeout(Duration::from_secs(5), mods.entered.notified())
+        .await
+        .expect("undo started");
+    let r = request(addr, "POST", "/v1/world-hold", root, None).await;
+    assert_eq!((r.status, r.json()["error"].clone()), (409, json!("held")));
+    mods.release.notify_one();
+    let r = undo.await.unwrap();
+    assert_eq!(r.status, 200, "{}", r.body);
+    assert_eq!(r.json()["status"], "undone");
+
+    // a failed apply releases the reservation too
+    mods.fail.store(true, Ordering::SeqCst);
+    let apply = {
+        tokio::spawn(async move {
+            request(
+                addr,
+                "POST",
+                "/v1/mods/apply?name=x.zip",
+                root,
+                Some("pack"),
+            )
+            .await
+        })
+    };
+    tokio::time::timeout(Duration::from_secs(5), mods.entered.notified())
+        .await
+        .expect("failing apply started");
+    mods.release.notify_one();
+    let r = apply.await.unwrap();
+    assert_eq!(r.status, 500, "{}", r.body);
+    let r = request(addr, "POST", "/v1/world-hold", root, None).await;
+    assert_eq!(r.status, 200, "{}", r.body);
+    let id = r.json()["hold"].as_str().unwrap().to_owned();
+    let r = request(addr, "DELETE", &format!("/v1/world-hold/{id}"), root, None).await;
+    assert_eq!(r.status, 200, "{}", r.body);
+}
+
+/// An editor hold refuses mod apply and undo until it is ended.
+#[tokio::test]
+async fn an_editor_hold_refuses_mod_apply_and_undo() {
+    let mods = GateMods::new();
+    let srv = server_with_mods(mods.clone()).await;
+    let addr = srv.addr;
+    let root = Some("root-secret");
+    let r = request(addr, "POST", "/v1/world-hold", root, None).await;
+    assert_eq!(r.status, 200, "{}", r.body);
+    let id = r.json()["hold"].as_str().unwrap().to_owned();
+    let r = request(
+        addr,
+        "POST",
+        "/v1/mods/apply?name=x.zip",
+        root,
+        Some("pack"),
+    )
+    .await;
+    assert_eq!((r.status, r.json()["error"].clone()), (409, json!("held")));
+    let r = request(addr, "POST", "/v1/mods/m1/undo", root, None).await;
+    assert_eq!((r.status, r.json()["error"].clone()), (409, json!("held")));
+    assert_eq!(mods.calls.load(Ordering::SeqCst), 0);
+    let r = request(addr, "DELETE", &format!("/v1/world-hold/{id}"), root, None).await;
+    assert_eq!(r.status, 200, "{}", r.body);
+
+    let apply = {
+        tokio::spawn(async move {
+            request(
+                addr,
+                "POST",
+                "/v1/mods/apply?name=x.zip",
+                root,
+                Some("pack"),
+            )
+            .await
+        })
+    };
+    tokio::time::timeout(Duration::from_secs(5), mods.entered.notified())
+        .await
+        .expect("apply started");
+    mods.release.notify_one();
+    let r = apply.await.unwrap();
+    assert_eq!(r.status, 200, "{}", r.body);
+    assert_eq!(mods.calls.load(Ordering::SeqCst), 1);
 }
