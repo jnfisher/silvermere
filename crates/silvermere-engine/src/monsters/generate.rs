@@ -154,7 +154,7 @@ pub fn generate_monster(world: &mut World, room: RoomKey, req: Request) -> Optio
         }
         save_known_monster(world, known_no);
     }
-    let number = world.active_monsters.numbers.take();
+    let number = world.active_monsters.take_number();
     let mut newmon = new_record(world, &kmon, number, room);
     // carried items: each by its chance; a limited monster never killed carries
     // them all

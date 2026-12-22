@@ -1317,3 +1317,96 @@ fn any_action_target_finds_a_cached_monster_by_part_of_its_name() {
     ));
     assert!(matches!(find_any_action_target(&w, "elf"), Target::None));
 }
+
+// Silvermere's documented normalization (docs/differences.md): removing, killing or
+// deleting 65535 leaves the record and room state alone, frees nothing, and writes
+// nothing.
+#[test]
+fn removing_or_deleting_65535_leaves_the_record_alone() {
+    use silvermere_engine::EngineInput;
+    use silvermere_engine::world::blank;
+    let (tx, rx) = std::sync::mpsc::channel();
+    let mut eng = Engine::new(world(), TestClock::new(), SeededRng::new(35), tx);
+    let mut sentinel = blank::clear_active_monster(silvermere_engine::monsters::active::NOACTNUM);
+    sentinel.map = silvermere_types::ids::MapId(1);
+    sentinel.room = RoomId(ARENA);
+    sentinel.genroom = RoomId(ARENA);
+    sentinel.hp = -1;
+    eng.world.active_monsters.insert(sentinel);
+    let k = key(ARENA);
+    {
+        let rs = eng.world.room_state.get_mut(&k).unwrap();
+        rs.nummonsters = 1;
+        rs.monsters[0] = silvermere_engine::monsters::active::NOACTNUM;
+    }
+    eng.handle(EngineInput::Custom {
+        session: None,
+        run: Box::new(|_| {}),
+    });
+    let _ = drain(&rx);
+    remove_active_monster(
+        &mut eng.world,
+        silvermere_engine::monsters::active::NOACTNUM,
+        true,
+    );
+    assert!(!silvermere_engine::combat::check_kill_monster(
+        &mut eng.world,
+        silvermere_engine::monsters::active::NOACTNUM,
+        None,
+    ));
+    assert!(
+        eng.world
+            .active_monsters
+            .peek(silvermere_engine::monsters::active::NOACTNUM)
+            .is_some()
+    );
+    assert_eq!(eng.world.room_state[&k].nummonsters, 1);
+    assert_eq!(
+        eng.world.room_state[&k].monsters[0],
+        silvermere_engine::monsters::active::NOACTNUM
+    );
+    silvermere_engine::monsters::active::delete_active_record(
+        &mut eng.world,
+        silvermere_engine::monsters::active::NOACTNUM,
+    );
+    assert!(
+        eng.world
+            .active_monsters
+            .peek(silvermere_engine::monsters::active::NOACTNUM)
+            .is_some()
+    );
+    let hits = eng.world.active_monsters.cache().hits();
+    let last = eng.world.active_monsters.cache().last_used_slot();
+    assert!(
+        eng.world
+            .active_monsters
+            .by_number(silvermere_engine::monsters::active::NOACTNUM)
+            .is_none()
+    );
+    assert!(
+        silvermere_engine::combat::monster_slot(
+            &eng.world,
+            silvermere_engine::monsters::active::NOACTNUM
+        )
+        .is_none()
+    );
+    assert_eq!(eng.world.active_monsters.cache().hits(), hits);
+    assert_eq!(eng.world.active_monsters.cache().last_used_slot(), last);
+    assert!(
+        !eng.world
+            .active_monsters
+            .numbers
+            .waiting()
+            .any(|n| n == silvermere_engine::monsters::active::NOACTNUM)
+    );
+    eng.handle(EngineInput::Custom {
+        session: None,
+        run: Box::new(|_| {}),
+    });
+    let drained = drain(&rx);
+    assert!(!drained.iter().any(|o| matches!(
+        o,
+        EngineOutput::Persist(PersistRequest::ActiveMonsterDelete(n))
+            if *n == silvermere_engine::monsters::active::NOACTNUM
+    )));
+}

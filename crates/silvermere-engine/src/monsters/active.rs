@@ -31,8 +31,10 @@ pub const NOACTNUM: ActiveMonsterId = ActiveMonsterId(65535);
 pub struct FreeList {
     /// Head (newest) at the front, tail (oldest) at the back.
     free: VecDeque<ActiveMonsterId>,
-    /// The last number issued.
+    /// The last number issued, or the highest loaded number before the first allocation.
     last: i32,
+    /// Whether the first allocation still has to read the highest active number.
+    lazy: bool,
 }
 
 impl FreeList {
@@ -43,17 +45,33 @@ impl FreeList {
         let used: std::collections::BTreeSet<i32> = in_use.map(|n| n.0).collect();
         let last = used.iter().copied().max().unwrap_or(0).max(0);
         let mut free = VecDeque::new();
-        for n in 1..last {
+        for n in 1..last.min(super::MAXACTMONS) {
             if !used.contains(&n) && n != NOACTNUM.0 {
                 free.push_front(ActiveMonsterId(n));
             }
         }
-        Self { free, last }
+        Self {
+            free,
+            last,
+            lazy: true,
+        }
+    }
+
+    /// The first allocation reads the highest active number at that time.
+    fn start(&mut self, highest: i32) {
+        if self.lazy {
+            self.lazy = false;
+            self.last = highest.max(0);
+        }
     }
 
     /// A new monster's number: the oldest freed number, else one above the last issued.
+    /// The sentinel 65535 is not a monster number and is skipped.
     pub fn take(&mut self) -> ActiveMonsterId {
         if let Some(n) = self.free.pop_back() {
+            // a high freed number must not leave `last` below a number now in use, or
+            // the next fresh allocation would repeat it
+            self.last = self.last.max(n.0);
             return n;
         }
         self.last += 1;
@@ -139,9 +157,13 @@ impl std::ops::Index<ActiveSlot> for ActiveMonsters {
 
 impl ActiveMonsters {
     /// The monsters of a snapshot: all of them as last written, the free list built.
+    /// Sentinel 65535 records are ignored: it is not a monster.
     pub fn load(monsters: &[ActiveMonster]) -> Self {
         let mut out = Self::default();
         for m in monsters {
+            if m.number == NOACTNUM {
+                continue;
+            }
             out.insert(m.clone());
             out.saved.insert(m.number, m.clone());
         }
@@ -205,12 +227,18 @@ impl ActiveMonsters {
     /// ([`Self::touch`]). Code that works on a record it already has uses
     /// [`Self::peek`].
     pub fn by_number(&self, n: ActiveMonsterId) -> Option<&ActiveMonster> {
+        if n == NOACTNUM {
+            return None;
+        }
         self.touch(n);
         self.peek(n)
     }
 
     /// A look-up by number, mutable.
     pub fn by_number_mut(&mut self, n: ActiveMonsterId) -> Option<&mut ActiveMonster> {
+        if n == NOACTNUM {
+            return None;
+        }
         self.touch(n);
         self.peek_mut(n)
     }
@@ -256,6 +284,11 @@ impl ActiveMonsters {
     /// [`Self::touch`] with a raw 32-bit number, for callers that
     /// pass a number cut to 16 bits and sign-extended.
     pub fn touch_raw(&self, monnum: u32) -> Lookup {
+        // the sentinel is not a monster: it is never read into the cache
+        if monnum == NOACTNUM.0 as u32 {
+            self.note_evictions();
+            return Lookup::Missing;
+        }
         let exists = i32::try_from(monnum)
             .ok()
             .is_some_and(|n| self.slot_of(ActiveMonsterId(n)).is_some());
@@ -402,6 +435,19 @@ impl ActiveMonsters {
         v.sort_unstable();
         v
     }
+
+    /// The next active-monster number, reading the highest active number first on the
+    /// first allocation after a load.
+    pub fn take_number(&mut self) -> ActiveMonsterId {
+        if self.numbers.lazy {
+            let highest = self
+                .by_number
+                .last_key_value()
+                .map_or(0, |(n, _)| n.0.max(0));
+            self.numbers.start(highest);
+        }
+        self.numbers.take()
+    }
 }
 
 /// Queues a persistence request.
@@ -473,6 +519,9 @@ pub fn write_back_evicted(world: &mut World) {
     for e in evictions {
         match e {
             Eviction::Written(m) => {
+                if m.number.0 <= 0 || m.number == NOACTNUM {
+                    continue;
+                }
                 world.active_monsters.saved.insert(m.number, (*m).clone());
                 persist(world, PersistRequest::ActiveMonster(m));
             }
@@ -549,6 +598,9 @@ pub fn take_monster_from_room(
 /// alive (and with `settime` notes now as its kill time), its record is deleted and its
 /// number goes to the head of the free list.
 pub fn remove_active_monster(world: &mut World, n: ActiveMonsterId, settime: bool) {
+    if n == NOACTNUM {
+        return;
+    }
     let Some(slot) = world.active_monsters.slot_of(n) else {
         return;
     };
@@ -610,6 +662,9 @@ pub fn remove_active_monster(world: &mut World, n: ActiveMonsterId, settime: boo
 /// and its number goes to the head of the free list (65535, `NOACTNUM`, has no record and
 /// is not freed).
 pub fn delete_active_record(world: &mut World, n: ActiveMonsterId) {
+    if n == NOACTNUM {
+        return;
+    }
     // the number is read into the cache, then its slot is freed (T-086)
     let exists = world.active_monsters.slot_of(n).is_some();
     world.active_monsters.cache_mut().delete(n.0 as u32, exists);
@@ -628,9 +683,6 @@ pub fn delete_active_record(world: &mut World, n: ActiveMonsterId) {
             Eviction::Written(m) => m.number != n,
             Eviction::Kept(k) => *k != n,
         });
-    if n == NOACTNUM {
-        return;
-    }
     persist(world, PersistRequest::ActiveMonsterDelete(n));
     world.active_monsters.numbers.give_back(n);
 }
@@ -807,5 +859,90 @@ mod tests {
         assert_eq!(f.take(), ActiveMonsterId(3));
         assert_eq!(f.take(), ActiveMonsterId(4));
         assert_eq!(f.take(), ActiveMonsterId(6));
+    }
+
+    /// An MBBSEmu run of the original (2026-12-24): with active numbers 1-39999 and
+    /// 65534, two new monsters were numbered 65535 then 65536. Silvermere's documented
+    /// normalization skips 65535 (docs/differences.md).
+    #[test]
+    fn an_allocation_above_65534_skips_the_sentinel() {
+        let mut f = FreeList {
+            last: 65534,
+            ..Default::default()
+        };
+        assert_eq!(f.take(), ActiveMonsterId(65536));
+        assert_eq!(f.take(), ActiveMonsterId(65537));
+    }
+
+    /// An MBBSEmu run of the original (2026-12-24): with active numbers 1-39999 and
+    /// 45000, a new monster was numbered 45001, not 40000. The startup free list stops
+    /// below MAXACTMONS while `last` still tracks the real highest active number.
+    #[test]
+    fn build_stops_the_gaps_at_maxactmons() {
+        let used = [ActiveMonsterId(45_000)];
+        let mut f = FreeList::build(used.iter());
+        assert_eq!(f.last, 45_000);
+        let waiting: Vec<ActiveMonsterId> = f.waiting().collect();
+        assert_eq!(waiting.len(), 39_999);
+        assert_eq!(waiting.first(), Some(&ActiveMonsterId(39_999)));
+        assert_eq!(waiting.last(), Some(&ActiveMonsterId(1)));
+        assert_eq!(f.take(), ActiveMonsterId(1));
+    }
+
+    /// The first allocation after a load reads the highest active number then, not the
+    /// one loaded (the MBBSEmu run above: 1-39999 and 45000 active, a new monster 45001).
+    #[test]
+    fn first_allocation_reads_the_highest_active_number_lazily() {
+        let mk = |n| crate::world::blank::clear_active_monster(ActiveMonsterId(n));
+        let mut a = ActiveMonsters::load(&[mk(1), mk(2), mk(3), mk(4), mk(5)]);
+        let slot = a.slot_of(ActiveMonsterId(5)).unwrap();
+        a.remove(slot);
+        assert_eq!(a.take_number(), ActiveMonsterId(5));
+        assert!(a.by_number(ActiveMonsterId(65535)).is_none());
+    }
+
+    /// A freed high number reused after the highest active number went down does not make
+    /// the next new number repeat an active one.
+    #[test]
+    fn reusing_a_freed_high_number_does_not_repeat_it() {
+        let mk = |n| crate::world::blank::clear_active_monster(ActiveMonsterId(n));
+        let mut a = ActiveMonsters::load(&[mk(1), mk(2), mk(3)]);
+        let slot = a.slot_of(ActiveMonsterId(3)).unwrap();
+        a.remove(slot);
+        a.numbers.give_back(ActiveMonsterId(3));
+        assert_eq!(a.take_number(), ActiveMonsterId(3));
+        assert_eq!(a.take_number(), ActiveMonsterId(4));
+    }
+
+    /// Silvermere's documented normalization (docs/differences.md): a new active monster
+    /// skips 65535; the original allocated 65535 then 65536 in the MBBSEmu run above.
+    #[test]
+    fn active_number_skips_the_sentinel() {
+        let mut a = ActiveMonsters {
+            numbers: FreeList {
+                last: 65534,
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+        assert_eq!(a.take_number(), ActiveMonsterId(65536));
+    }
+
+    /// Silvermere's documented normalization (docs/differences.md): loading or looking up
+    /// 65535 never yields a live record.
+    #[test]
+    fn the_sentinel_is_not_a_live_record() {
+        let sentinel = crate::world::blank::clear_active_monster(NOACTNUM);
+        let a = ActiveMonsters::load(&[sentinel]);
+        assert!(a.peek(NOACTNUM).is_none());
+        let mut a = ActiveMonsters::default();
+        a.insert(crate::world::blank::clear_active_monster(NOACTNUM));
+        let hits = a.cache().hits();
+        let last = a.cache().last_used_slot();
+        assert!(a.by_number(NOACTNUM).is_none());
+        assert!(a.by_number_mut(NOACTNUM).is_none());
+        assert_eq!(a.touch(NOACTNUM), super::super::cache::Lookup::Missing);
+        assert_eq!(a.cache().hits(), hits);
+        assert_eq!(a.cache().last_used_slot(), last);
     }
 }
