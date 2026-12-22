@@ -76,6 +76,7 @@ fn before_exit(
                 m.flags.remove(ActiveMonsterFlags::DOWN);
             }
         }
+        world.active_monsters.mark_dirty(monnum);
         return Err(Moved::No);
     }
     let start = RoomKey {
