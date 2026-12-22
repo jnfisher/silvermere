@@ -19,7 +19,7 @@ use silvermere_import::nmr::source::ModSource;
 
 use super::api_client::{call_bytes, reach, token_for};
 use crate::config::{Config, TokenScope};
-use crate::mods::{Installer, Record, options};
+use crate::mods::{Installer, Record, Status, options};
 
 /// How long a running server may take over an apply (a backup, a large pack).
 const TIMEOUT: Duration = Duration::from_secs(600);
@@ -211,7 +211,7 @@ fn list(dir: &Path, json: bool) {
         println!(
             "{}  {:<11} {}  {a} added, {u} changed  by {}{}",
             r.id,
-            format!("{:?}", r.status).to_lowercase(),
+            r.status.as_str(),
             r.source,
             r.by,
             r.error
@@ -317,7 +317,11 @@ fn finish(out: Outcome, fields: bool, json: bool, dry: bool) -> ExitCode {
             (e, Some(r)) => {
                 print_record(&r, fields, json);
                 if !json {
-                    eprintln!("mod not applied: {e}");
+                    let what = match r.status {
+                        Status::Applied | Status::Undone | Status::RollbackFailed => "mod failed",
+                        _ => "mod not applied",
+                    };
+                    eprintln!("{what}: {e}");
                 }
                 ExitCode::from(1)
             }
@@ -500,5 +504,10 @@ mod tests {
         assert!(s.contains("backup: /data/backups/silvermere-1.db"), "{s}");
         r.status = Status::Applied;
         assert!(r.render(false).starts_with("x.zip: applied"));
+        r.status = Status::RollbackFailed;
+        let s = r.render(false);
+        assert!(s.starts_with("x.zip: FAILED: the rollback failed"), "{s}");
+        assert!(!s.contains("nothing was changed"), "{s}");
+        assert_eq!(Status::RollbackFailed.as_str(), "rollback_failed");
     }
 }

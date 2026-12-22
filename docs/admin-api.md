@@ -430,14 +430,16 @@ cancelled.`; `{"cancelled": false}` when none was planned. Audited as `admin.shu
 | `file` | a file of a zip of several, repeated for more; by default every `.mdb` but undo files |
 
 Both answer with the mod's **record**: `id`, `source`, `status` (`preview`, `unchanged`,
-`applied`, `failed`, `rolled_back`, `undone`), `at`, `by` (the token's name, or
+`applied`, `failed`, `rolled_back`, `rollback_failed`, `undone`), `at`, `by` (the token's name, or
 `web:<sysop>`), `packs` (each file with its NMR `info` and rows per table), `left_out`,
 `readmes`, `counts` per table (`added`, `updated`, `unchanged`, `skipped`), `changes` (every
 record: `table`, `key`, `name`, `kind`, and for an update `fields` with `before` and
 `after`), `warnings`, `steps` (`{"step":"backup","ok":true,"detail":"..."}` in order),
 `backup`, `error` and `undone`. A preview writes nothing. An apply takes a backup, holds the
 game's writes, writes in one transaction and reloads; when the reload is refused it writes the
-old records back and reloads again (`rolled_back`). `GET /v1/mods` lists the records newest
+old records back and reloads again (`rolled_back`). If putting the old records back fails too,
+the status is `rollback_failed`, the error names the backup, and the database may still hold the
+change. `GET /v1/mods` lists the records newest
 first without `changes` and `readmes` (`change_count` instead); `GET /v1/mods/{id}` is one
 whole record (`404 no_such_mod`).
 
@@ -451,7 +453,8 @@ rollback. A failure answers with the record and its `error_code`:
 | 409 | `later_mods` | undo: a mod applied later changed the same records (`force=true` to go on) |
 | 409 | `not_applied` | undo: the mod is not applied (failed, or undone already) |
 | 500 | `backup_failed`, `store_failed`, `save_failed`, `hold_unavailable` | nothing was written |
-| 500 | `reload_failed` | the game refused the new world; the record says whether the rollback worked |
+| 500 | `reload_failed` | the game refused the new world; the record says whether the rollback worked (`rolled_back` or `rollback_failed`) |
+| 500 | `record_save_failed` | the world was changed, but `record.json` could not be saved; the record keeps its `applied` or `undone` status and the error names the path |
 
 ### Single-writer guard
 

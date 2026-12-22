@@ -57,7 +57,9 @@ for the original server (engine add-ons) are code, not data, and cannot be appli
 If the game refuses the new world (its checks fail, say a special room is missing), the
 apply is **rolled back**: the records the pack replaced are written back, the records it added
 are removed, and the game reloads the world as it was. The report says so, with the reason,
-and the backup from step 3 is still there.
+and the backup from step 3 is still there. If putting the old records back fails too, the
+report's status is `rollback_failed`, not `failed` or `rolled_back`, and its error names the
+backup to restore; the world may still hold the pack's changes.
 
 The live parts of the records stay as play left them: what lies on a room's floor, a shop's
 stock, a limited item's copies in play, a known monster's alive count and its last kill. A
@@ -128,7 +130,10 @@ Each mod applied is kept in `<data_dir>/mods/<id>/`:
 | the file as given | the pack itself |
 
 so the history and the undo survive restarts and upgrades. `silvermere mod list` and the
-console list them, newest first; a mod that failed or was rolled back is listed too, with why.
+console list them, newest first; a mod that failed, was rolled back or whose rollback failed
+is listed too, with why. If `record.json` cannot be saved after a committed apply or undo, the
+command reports `record_save_failed` with the record's committed status (`applied` or
+`undone`) and the path, so the changed world is not hidden.
 
 `silvermere mod undo ID` (or **Undo…** on the console) takes a backup, writes back the records
 the mod replaced, removes the ones it added, and reloads, with the same hold and rollback as an

@@ -374,6 +374,22 @@ mod tests {
         );
     }
 
+    #[tokio::test]
+    async fn failures_keep_the_code_and_committed_status() {
+        let r = failed(ModFailure {
+            status: StatusCode::INTERNAL_SERVER_ERROR,
+            code: "record_save_failed",
+            record: json!({ "status": "applied", "error": "record.json was not saved" }),
+        });
+        assert_eq!(r.status(), StatusCode::INTERNAL_SERVER_ERROR);
+        let bytes = axum::body::to_bytes(r.into_body(), usize::MAX)
+            .await
+            .unwrap();
+        let v: Value = serde_json::from_slice(&bytes).unwrap();
+        assert_eq!(v["error_code"], "record_save_failed");
+        assert_eq!(v["status"], "applied");
+    }
+
     #[test]
     fn a_request_needs_a_file_and_known_options() {
         let q = |s: &str| Some(s.to_string());
