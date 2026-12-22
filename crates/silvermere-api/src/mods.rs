@@ -5,10 +5,10 @@
 //! `existing=update|skip`, `only=spells,items` and `file=` (repeatable, to pick packs from
 //! a zip of several). `bin` does the work ([`ModInstaller`]): it reads the pack, works out
 //! the changes, backs the database up and writes them in one transaction. This module
-//! gives it the two steps only the API can take: holding the game's writes while the
-//! tables change (as `/v1/world-hold` does) and having the game take the new world (as
-//! `/v1/reload-world` does). A reload the game refuses has the change undone and the world
-//! reloaded again.
+//! reserves the world from before planning until it is done (so no editor hold is taken
+//! meanwhile), holds the game's writes while the tables change (as `/v1/world-hold` does)
+//! and has the game take the new world (as `/v1/reload-world` does). A reload the game
+//! refuses has the change undone and the world reloaded again.
 //!
 //! Every answer is the mod's record: what it changed (or would change), the backup, and
 //! on a failure what happened and what was put back.
@@ -312,9 +312,10 @@ pub async fn apply(
     if let Err(e) = require(&caller, Scope::Admin) {
         return e.into_response();
     }
-    if state.world_hold.is_held() {
-        return ApiError(StatusCode::CONFLICT, "held").into_response();
-    }
+    let _reservation = match state.world_hold.reserve_mod() {
+        Some(r) => r,
+        None => return ApiError(StatusCode::CONFLICT, "held").into_response(),
+    };
     let req = match request(query, body) {
         Ok(r) => r,
         Err(e) => return e.into_response(),
@@ -339,9 +340,10 @@ pub async fn undo(
     if let Err(e) = require(&caller, Scope::Admin) {
         return e.into_response();
     }
-    if state.world_hold.is_held() {
-        return ApiError(StatusCode::CONFLICT, "held").into_response();
-    }
+    let _reservation = match state.world_hold.reserve_mod() {
+        Some(r) => r,
+        None => return ApiError(StatusCode::CONFLICT, "held").into_response(),
+    };
     let force = q.get("force").is_some_and(|v| v == "true" || v == "1");
     match state
         .mods
