@@ -33,7 +33,9 @@ use silvermere_types::flags::{PlayerFlags, PlayerSettings, PlayerStatus2};
 use silvermere_types::ids::{ClassNo, RaceNo, SessionId};
 use silvermere_types::records::Character;
 
+use crate::commands::parse::CommandLine;
 use crate::gmcp::Gmcp;
+use crate::help::help_text;
 use crate::state::login::{menu_bytes, show_menu};
 use crate::state::{Input, Outcome};
 use crate::world::World;
@@ -197,19 +199,18 @@ pub(crate) fn clear_and_menu(world: &mut World, id: SessionId, msg: Msg) {
 }
 
 /// The `?`/`HELP` branch of the list prompts: `?` alone prints the list again; `? topic`
-/// is the help text of the second word.
-///
-/// TODO T-027: `help_text` is T-027's; a topic prints nothing yet.
+/// is the help on the rest of the line, as HELP in the game. Neither reprints the prompt.
 pub(crate) fn help_or_list(
     world: &mut World,
     id: SessionId,
-    w: &[&str],
+    line: &str,
     list: fn(&mut World, SessionId),
 ) {
-    if w.len() == 1 {
+    let line = CommandLine::parse(line);
+    if line.argc() <= 1 {
         list(world, id);
     } else {
-        tracing::debug!(?id, topic = w[1], "help topic at the creation list: T-027");
+        help_text(world, id, Some(line.rest_from(1)), line.argc(), line.arg(2));
     }
 }
 
@@ -226,7 +227,7 @@ pub fn on_race(world: &mut World, input: Input<'_>) -> Outcome {
         return Outcome::Continue;
     }
     if first.starts_with('?') || first.eq_ignore_ascii_case("help") {
-        help_or_list(world, id, &w, display_race_list);
+        help_or_list(world, id, input.line, display_race_list);
         return Outcome::Continue;
     }
     // The race number is the first word's leading number; the race must exist in the race
@@ -269,7 +270,7 @@ pub fn on_class(world: &mut World, input: Input<'_>) -> Outcome {
         return Outcome::Continue;
     }
     if first.starts_with('?') || first.eq_ignore_ascii_case("help") {
-        help_or_list(world, id, &w, display_class_list);
+        help_or_list(world, id, input.line, display_class_list);
         return Outcome::Continue;
     }
     // The class number is the first word's leading number.

@@ -340,6 +340,46 @@ fn race_and_class_lists() {
     );
 }
 
+// an MBBSEmu run of the original (2026-12-22): at both lists `? topic` and `help topic` show the
+// topic's help, an unknown topic the refusal, and the prompt is not reprinted
+#[test]
+fn help_topics_at_the_lists() {
+    let help = common::install_text().help();
+    let body = |word: &str| {
+        let t = help
+            .topics
+            .iter()
+            .find(|t| silvermere_engine::help::matches_any_word(word, &t.words))
+            .unwrap();
+        // the longest line of letters in the help
+        let shown = plain(t.text.as_bytes());
+        let letters = |l: &&str| l.chars().filter(char::is_ascii_alphabetic).count();
+        let longest = shown.split(['\r', '\n']).max_by_key(letters).unwrap();
+        longest
+            .trim_matches(|c: char| !c.is_ascii())
+            .trim()
+            .to_owned()
+    };
+    const NONE: &str = "Sorry, no help is available for that topic!\r\n";
+    let (mut engine, rx) = new_engine(4);
+    let (id, _) = start(&mut engine, &rx, "KASIMIR");
+    for step in [NewCharStep::Race, NewCharStep::Class] {
+        // several words are one topic
+        for (typed, topic) in [
+            ("? kang", "kang"),
+            ("help witchunter", "witchunter"),
+            ("? class powers", "class powers"),
+        ] {
+            let out = plain(&line(&mut engine, &rx, id, typed));
+            assert!(out.contains(&body(topic)), "{step:?} {typed}: {out}");
+            assert!(!out.contains("Please choose your"), "{step:?} {typed}");
+            assert_eq!(state(&engine, id), SessionState::NewChar(step));
+        }
+        assert_eq!(plain(&line(&mut engine, &rx, id, "? xyzzy")), NONE);
+        line(&mut engine, &rx, id, "11");
+    }
+}
+
 // the refusals reprint exactly
 #[test]
 fn invalid_and_empty_answers_at_the_lists_and_the_lawful_question() {
