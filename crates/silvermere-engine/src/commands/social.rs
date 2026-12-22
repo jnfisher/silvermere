@@ -132,10 +132,10 @@ pub fn render(
     let Some(plr) = world.session(id).and_then(|s| s.player()) else {
         return String::new();
     };
-    fill_names(&substitute_for(plr, template, target), names)
+    fill_names(&substitute_for(world, plr, template, target), names)
 }
 
-fn substitute_for(plr: &Character, template: &str, target: Option<&str>) -> String {
+fn substitute_for(world: &World, plr: &Character, template: &str, target: Option<&str>) -> String {
     let (possessive, object) = pronouns(plr.sex);
     let ctx = StatlineCtx {
         hp: i32::from(plr.hp),
@@ -143,8 +143,7 @@ fn substitute_for(plr: &Character, template: &str, target: Option<&str>) -> Stri
         mana: i32::from(plr.mana),
         maxmana: i32::from(plr.maxmana),
         exp: plr.exp,
-        // as tell::prompt_bytes: the exp needed and the wealth are other cards'
-        exp_needed: None,
+        exp_needed: crate::tell::exp_needed(world, plr.race, plr.class, plr.level),
         wealth_copper: 0,
         first_name: &plr.firstname,
         evil_warn: plr.settings.contains(PlayerSettings::EVILWARN),
@@ -356,7 +355,27 @@ pub fn display_list_of_actions(world: &mut World, id: SessionId) {
 
 #[cfg(test)]
 mod tests {
-    use super::fill_names;
+    use super::*;
+    use silvermere_types::config::GameConfig;
+    use silvermere_types::ids::{ClassNo, RaceNo, RoomKey};
+
+    use crate::player_session::clear_player;
+    use crate::world::{WorldSnapshot, blank};
+
+    fn world_with(race_exp: i16, class_exp: i16) -> World {
+        let mut s = WorldSnapshot::default();
+        let g = GameConfig::default();
+        for n in [g.start_room, g.reinc_room, g.evil_reinc_room, g.jail_room] {
+            s.rooms.push(blank::clear_room(RoomKey::new(1, n)));
+        }
+        let mut race = blank::clear_race(RaceNo(1));
+        race.exp = race_exp;
+        let mut class = blank::clear_class(ClassNo(1));
+        class.exp = class_exp;
+        s.races.push(race);
+        s.classes.push(class);
+        World::load(g, 4, s).expect("world loads")
+    }
 
     // each `%s` takes the next name; a `%s` too many prints nothing.
     #[test]
@@ -369,5 +388,19 @@ mod tests {
         assert_eq!(fill_names("%s waves!", &["Al", "her"]), "Al waves!");
         assert_eq!(fill_names("100%% sure", &[]), "100% sure");
         assert_eq!(fill_names("a % b", &[]), "a % b");
+    }
+
+    // docs/text.md:160 and silvermere-text's `%X` tests: action text gets `%X` from the actor's race, class and level
+    #[test]
+    fn substitute_for_renders_x_from_the_actors_records() {
+        let w = world_with(25, 25);
+        let mut plr = clear_player();
+        plr.race = RaceNo(1);
+        plr.class = ClassNo(1);
+        plr.level = 2;
+        plr.exp = 100;
+        assert_eq!(substitute_for(&w, &plr, "X=%X x=%x", None), "X=2900 x=100");
+        plr.class = ClassNo(99);
+        assert_eq!(substitute_for(&w, &plr, "X=%X x=%x", None), "X=X x=100");
     }
 }
