@@ -101,7 +101,7 @@ impl Harness {
     fn new() -> Self {
         let (tx, rx) = std::sync::mpsc::channel();
         let clock = TestClock::new();
-        let world = World::load(test_config(), 16, snapshot()).expect("world loads");
+        let world = World::load(test_config(), 16, snapshot(), 0).expect("world loads");
         let engine = Engine::new(world, clock.clone(), SeededRng::new(26), tx);
         Self {
             engine,
@@ -297,7 +297,7 @@ fn room_of(world: &World, id: SessionId) -> u32 {
 // The departure and arrival lines; the noise next door
 #[test]
 fn three_sessions_see_a_walk_in_order() {
-    let mut w = World::load(test_config(), 16, snapshot()).unwrap();
+    let mut w = World::load(test_config(), 16, snapshot(), 0).unwrap();
     w.rng = SeededRng::new(3);
     let walker = player(&mut w, "Aldric", MIDDLE);
     let stays = player(&mut w, "Bob", MIDDLE);
@@ -333,7 +333,7 @@ fn three_sessions_see_a_walk_in_order() {
 // display_entry_movement before the lines; the order in one batch
 #[test]
 fn noise_reaches_the_rooms_beside_the_new_room_first() {
-    let mut w = World::load(test_config(), 16, snapshot()).unwrap();
+    let mut w = World::load(test_config(), 16, snapshot(), 0).unwrap();
     w.rng = SeededRng::new(3);
     let walker = player(&mut w, "Aldric", WEST_END);
     let middle = player(&mut w, "Bob", MIDDLE);
@@ -359,7 +359,7 @@ fn noise_reaches_the_rooms_beside_the_new_room_first() {
 // bytes; up and down have their own
 #[test]
 fn departure_wordings() {
-    let mut w = World::load(test_config(), 16, snapshot()).unwrap();
+    let mut w = World::load(test_config(), 16, snapshot(), 0).unwrap();
     let watcher = player(&mut w, "Bob", MIDDLE);
     let mut seen = std::collections::BTreeSet::new();
     for seed in 0..12u64 {
@@ -396,7 +396,7 @@ fn departure_wordings() {
 // The party line, no room when following blind
 #[test]
 fn a_follower_is_told_where_the_march_went() {
-    let mut w = World::load(test_config(), 16, snapshot()).unwrap();
+    let mut w = World::load(test_config(), 16, snapshot(), 0).unwrap();
     w.rng = SeededRng::new(3);
     let leader = player(&mut w, "Aldric", MIDDLE);
     let follower = player(&mut w, "Bob", MIDDLE);
@@ -773,7 +773,7 @@ fn bash_relocks_after_exitpar3_steps() {
 // give_monsters_a_free_attack; handle_following_monsters
 #[test]
 fn a_monster_strikes_and_a_follower_comes_along() {
-    let mut w = World::load(test_config(), 16, snapshot()).unwrap();
+    let mut w = World::load(test_config(), 16, snapshot(), 0).unwrap();
     w.rng = SeededRng::new(3);
     let id = player(&mut w, "Aldric", MIDDLE);
     let watcher = player(&mut w, "Bob", MIDDLE);
@@ -947,7 +947,7 @@ fn doors_set(world: &mut World, room: u32, dir: usize, state: u32) {
 // A sneaker who is noticed
 #[test]
 fn a_failed_sneak_is_noticed_in_both_rooms() {
-    let mut w = World::load(test_config(), 16, snapshot()).unwrap();
+    let mut w = World::load(test_config(), 16, snapshot(), 0).unwrap();
     w.rng = SeededRng::new(5);
     let id = player(&mut w, "Aldric", MIDDLE);
     let watcher = player(&mut w, "Bob", MIDDLE);
@@ -992,7 +992,7 @@ fn a_failed_sneak_is_noticed_in_both_rooms() {
 // Perfect Stealth from a worn item (not the record's own slots) sneaks unseen with no roll
 #[test]
 fn perfect_stealth_from_a_worn_item_sneaks_unseen() {
-    let mut w = World::load(test_config(), 16, snapshot()).unwrap();
+    let mut w = World::load(test_config(), 16, snapshot(), 0).unwrap();
     w.rng = SeededRng::new(5);
     let id = player(&mut w, "Aldric", MIDDLE);
     let watcher = player(&mut w, "Bob", MIDDLE);

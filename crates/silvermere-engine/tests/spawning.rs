@@ -109,7 +109,7 @@ fn snapshot() -> WorldSnapshot {
 
 fn world_of(s: WorldSnapshot) -> World {
     let keep: BTreeSet<ActiveMonsterId> = s.active_monsters.iter().map(|m| m.number).collect();
-    let mut w = World::load(test_config(), 32, s).expect("world loads");
+    let mut w = World::load(test_config(), 32, s, 0).expect("world loads");
     // The sparse room walk reaches the fixture's lairs at 2300, 3000 and 4000 during the
     // start-up pass and fills them; remove what start-up placed so a test starts from the
     // empty rooms it sets up, keeping any monsters supplied by the snapshot.

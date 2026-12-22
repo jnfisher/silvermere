@@ -30,7 +30,7 @@ fn load_populates_the_maps_with_the_fixture_counts() {
 fn load_refuses_without_the_special_rooms() {
     let mut s = common::tiny_snapshot();
     s.rooms.retain(|r| r.key != RoomKey::new(1, 376));
-    let err = World::load(GameConfig::default(), 4, s).err().unwrap();
+    let err = World::load(GameConfig::default(), 4, s, 0).err().unwrap();
     assert_eq!(
         err,
         WorldError::MissingSpecialRoom {
@@ -39,7 +39,7 @@ fn load_refuses_without_the_special_rooms() {
         }
     );
     assert_eq!(
-        World::load(GameConfig::default(), 4, WorldSnapshot::default()).err(),
+        World::load(GameConfig::default(), 4, WorldSnapshot::default(), 0).err(),
         Some(WorldError::NoRooms)
     );
 }
@@ -92,7 +92,7 @@ fn load_puts_the_placed_items_back() {
     other.items[0].count = 1;
     let top = common::special_rooms().into_iter().max().unwrap();
     common::dense_map1(&mut s, top);
-    let world = World::load(GameConfig::default(), 4, s).unwrap();
+    let world = World::load(GameConfig::default(), 4, s, 0).unwrap();
     let st = &world.room_state[&room];
     let visible: Vec<_> = st.items.iter().filter(|i| i.item.0 != 0).collect();
     let hidden: Vec<_> = st.hiditems.iter().filter(|i| i.item.0 != 0).collect();
@@ -137,7 +137,7 @@ fn reload_content_keeps_what_play_changed_in_the_content_records() {
             regenpct: 0,
         }),
     });
-    let mut world = World::load(GameConfig::default(), 4, s.clone()).unwrap();
+    let mut world = World::load(GameConfig::default(), 4, s.clone(), 0).unwrap();
     let item = *world.items.keys().next().unwrap();
     let monster = *world.monsters.keys().next().unwrap();
     world.items.get_mut(&item).unwrap().active = 3;
@@ -219,7 +219,7 @@ fn reload_content_stocks_an_item_added_to_a_shop() {
         trainclass: silvermere_types::ids::ClassNo(0),
         stock,
     });
-    let mut world = World::load(GameConfig::default(), 4, s.clone()).unwrap();
+    let mut world = World::load(GameConfig::default(), 4, s.clone(), 0).unwrap();
     // play sold three
     world.shops.get_mut(&ShopNo(8)).unwrap().stock[0].qty = 2;
     let queued = |w: &World, slot: usize| {

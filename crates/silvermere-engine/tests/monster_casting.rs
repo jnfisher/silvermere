@@ -368,7 +368,7 @@ fn world() -> World {
     let mut race = blank::clear_race(RaceNo(11));
     race.name = "Kang".into();
     s.races.push(race);
-    let mut w = World::load(test_config(), 16, s).expect("world loads");
+    let mut w = World::load(test_config(), 16, s, 0).expect("world loads");
     w.rng = SeededRng::new(52);
     w
 }

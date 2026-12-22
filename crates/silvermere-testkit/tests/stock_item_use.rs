@@ -238,7 +238,7 @@ mod items {
             static SNAPSHOT: std::sync::OnceLock<silvermere_engine::WorldSnapshot> =
                 std::sync::OnceLock::new();
             let s = SNAPSHOT.get_or_init(snapshot).clone();
-            let mut w = World::load(test_config(), 8, s).expect("world loads");
+            let mut w = World::load(test_config(), 8, s, 1_767_225_600).expect("world loads");
             w.rng = SeededRng::new(7);
             w
         }

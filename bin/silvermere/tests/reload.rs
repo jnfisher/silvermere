@@ -25,7 +25,7 @@ async fn reload_keeps_the_startup_only_game_options() {
         max_top: 10,
         ..Default::default()
     };
-    let world = World::load(running, 8, load_snapshot(&db).await.unwrap()).unwrap();
+    let world = World::load(running, 8, load_snapshot(&db).await.unwrap(), 0).unwrap();
     let (tx, _rx) = std::sync::mpsc::channel();
     let mut engine = Engine::new(world, SystemClock, SeededRng::new(1), tx);
 

@@ -39,7 +39,7 @@ impl Harness {
         crate::common::install_text();
         let (tx, rx) = std::sync::mpsc::channel();
         let clock = TestClock::new();
-        let mut world = World::load(config, max_sessions, snapshot()).expect("world loads");
+        let mut world = World::load(config, max_sessions, snapshot(), 0).expect("world loads");
         edit(&mut world);
         let engine = Engine::new(world, clock.clone(), SeededRng::new(7), tx);
         Self {

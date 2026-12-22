@@ -62,7 +62,9 @@ async fn start(coalesce: bool) -> (Vec<Vec<String>>, usize) {
     let (_dir, url) = common::stock::fresh_db();
     let db = Arc::new(Db::connect(&url).await.unwrap());
     let snapshot = load_snapshot(&db).await.unwrap();
-    let world = World::load_seeded(GameConfig::default(), 8, snapshot, 113, coalesce).unwrap();
+    const WALL: i64 = 1_767_225_600;
+    let world =
+        World::load_seeded(GameConfig::default(), 8, snapshot, WALL, 113, coalesce).unwrap();
     let (outputs, from_engine) = std::sync::mpsc::channel();
     let mut engine = Engine::new(world, SystemClock, SeededRng::new(1), outputs);
     engine.handle(EngineInput::Custom {

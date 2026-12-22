@@ -168,7 +168,7 @@ pub fn holds_moved(out: &str, key: &str) -> bool {
 /// The tiny world, loaded, with room for `max_sessions` sessions; the stock text installed.
 pub fn tiny_world(max_sessions: u16) -> World {
     install_text();
-    World::load(test_config(), max_sessions, tiny_snapshot()).expect("tiny world loads")
+    World::load(test_config(), max_sessions, tiny_snapshot(), 0).expect("tiny world loads")
 }
 
 /// An engine over the tiny world, with its clock and the output receiver.

@@ -835,7 +835,7 @@ mod tests {
                     1, room,
                 )));
         }
-        let world = World::load(config, 8, snapshot).expect("world");
+        let world = World::load(config, 8, snapshot, 0).expect("world");
         let (tx, rx) = std::sync::mpsc::channel();
         let mut engine = Engine::new(world, SystemClock, SeededRng::new(1), tx);
         engine.handle(EngineInput::Connected {

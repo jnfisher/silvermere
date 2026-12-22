@@ -98,7 +98,7 @@ mod tests {
             jail_room: 1,
             ..GameConfig::default()
         };
-        World::load(config, 8, snapshot).expect("world loads")
+        World::load(config, 8, snapshot, 0).expect("world loads")
     }
 
     // the stock `.vir` import: every shipped map's room numbers are dense 1..=N, so decoding

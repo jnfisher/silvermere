@@ -149,7 +149,7 @@ fn world() -> World {
     elf.basecp = 100;
     s.races.extend([kang, elf]);
     s.spells.push(strength_spell());
-    World::load(test_config(), 8, s).expect("world loads")
+    World::load(test_config(), 8, s, 0).expect("world loads")
 }
 
 struct Harness {

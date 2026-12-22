@@ -88,7 +88,7 @@ mod gang {
         });
         let mut config = test_config();
         config.exp_in_top_gang = true;
-        World::load(config, 8, snap).expect("the gang world loads")
+        World::load(config, 8, snap, 0).expect("the gang world loads")
     }
 
     struct Harness {
@@ -381,7 +381,7 @@ mod gang {
         // a new world from what the store holds
         let mut snap = tiny_snapshot();
         snap.gangs.push(saved.clone());
-        let w = World::load(test_config(), 8, snap).unwrap();
+        let w = World::load(test_config(), 8, snap, 0).unwrap();
         assert_eq!(w.gangs["WOLVES"], saved);
         assert_eq!(
             (saved.members, saved.exp, saved.leader.as_str()),

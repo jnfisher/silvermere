@@ -3,8 +3,9 @@
 //! The MBBSEmu package (`WCCMMUD_1.11p_DOS_MBBSEmu_v2.zip`) and the archives inside it
 //! (`WCCHSE.ZIP` and the other description files `WCCMISC.BAT` unpacks) hold only stored
 //! (method 0) and deflated (method 8) members. This reads the central directory, inflates
-//! each member with `miniz_oxide` and checks its CRC-32; anything else (encryption, other
-//! methods, ZIP64, multi-disk archives) is refused with [`ZipError`].
+//! each member with `miniz_oxide`, refuses a stored member whose packed and unpacked sizes
+//! disagree, and checks its CRC-32; anything else (encryption, other methods, ZIP64,
+//! multi-disk archives) is refused with [`ZipError`].
 
 use std::path::{Path, PathBuf};
 
@@ -68,6 +69,11 @@ impl Entry {
     /// The name without any directory part.
     pub fn file_name(&self) -> &str {
         self.name.rsplit(['/', '\\']).next().unwrap_or(&self.name)
+    }
+
+    /// The uncompressed size the central directory declares for the member.
+    pub fn size(&self) -> usize {
+        self.size
     }
 }
 
@@ -169,6 +175,12 @@ impl<'a> Archive<'a> {
         let at = e.local_offset;
         if u32_at(self.bytes, at) != Some(LOCAL) {
             return Err(unsupported("local header signature missing".into()));
+        }
+        if e.method == 0 && e.compressed != e.size {
+            return Err(unsupported(format!(
+                "stored member is {} bytes packed, the directory says {} unpacked",
+                e.compressed, e.size
+            )));
         }
         let name_len = usize::from(u16_at(self.bytes, at + 26).unwrap_or(0));
         let extra_len = usize::from(u16_at(self.bytes, at + 28).unwrap_or(0));
@@ -291,9 +303,111 @@ pub fn crc32(data: &[u8]) -> u32 {
 mod tests {
     use super::*;
 
+    /// A zip of stored (method 0) members with matching packed/unpacked sizes and CRCs.
+    fn stored_zip(files: &[(&str, &[u8])]) -> Vec<u8> {
+        let mut out = Vec::new();
+        let mut central = Vec::new();
+        let le16 = |v: &mut Vec<u8>, x: u16| v.extend_from_slice(&x.to_le_bytes());
+        let le32 = |v: &mut Vec<u8>, x: u32| v.extend_from_slice(&x.to_le_bytes());
+        for (name, data) in files {
+            let crc = crc32(data);
+            let offset = out.len() as u32;
+            let n = name.as_bytes();
+            le32(&mut out, LOCAL);
+            le16(&mut out, 20);
+            le16(&mut out, 0x0800);
+            le16(&mut out, 0); // stored
+            le32(&mut out, 0);
+            le32(&mut out, crc);
+            le32(&mut out, data.len() as u32);
+            le32(&mut out, data.len() as u32);
+            le16(&mut out, n.len() as u16);
+            le16(&mut out, 0);
+            out.extend_from_slice(n);
+            out.extend_from_slice(data);
+            le32(&mut central, CENTRAL);
+            le16(&mut central, 20);
+            le16(&mut central, 20);
+            le16(&mut central, 0x0800);
+            le16(&mut central, 0);
+            le32(&mut central, 0);
+            le32(&mut central, crc);
+            le32(&mut central, data.len() as u32);
+            le32(&mut central, data.len() as u32);
+            le16(&mut central, n.len() as u16);
+            le16(&mut central, 0);
+            le16(&mut central, 0);
+            le16(&mut central, 0);
+            le16(&mut central, 0);
+            le32(&mut central, 0);
+            le32(&mut central, offset);
+            central.extend_from_slice(n);
+        }
+        let at = out.len() as u32;
+        let size = central.len() as u32;
+        out.extend_from_slice(&central);
+        le32(&mut out, EOCD);
+        le32(&mut out, 0);
+        le16(&mut out, files.len() as u16);
+        le16(&mut out, files.len() as u16);
+        le32(&mut out, size);
+        le32(&mut out, at);
+        le16(&mut out, 0);
+        out
+    }
+
+    /// Patch the central directory's declared uncompressed size for `name`.
+    fn patch_central_size(zip: &mut [u8], name: &str, size: u32) {
+        let eocd = zip
+            .windows(4)
+            .rposition(|w| w == EOCD.to_le_bytes())
+            .expect("EOCD");
+        let count = u16_at(zip, eocd + 10).unwrap() as usize;
+        let mut at = u32_at(zip, eocd + 16).unwrap() as usize;
+        for _ in 0..count {
+            if u32_at(zip, at) != Some(CENTRAL) {
+                panic!("central directory signature");
+            }
+            let name_len = usize::from(u16_at(zip, at + 28).unwrap());
+            let extra_len = usize::from(u16_at(zip, at + 30).unwrap());
+            let comment_len = usize::from(u16_at(zip, at + 32).unwrap());
+            if &zip[at + 46..at + 46 + name_len] == name.as_bytes() {
+                zip[at + 24..at + 28].copy_from_slice(&size.to_le_bytes());
+                return;
+            }
+            at += 46 + name_len + extra_len + comment_len;
+        }
+        panic!("entry {name} not found");
+    }
+
     #[test]
     fn crc32_check_value() {
         assert_eq!(crc32(b"123456789"), 0xCBF4_3926);
+    }
+
+    #[test]
+    fn stored_member_reads_back() {
+        let zip = stored_zip(&[("readme.txt", b"stored bytes")]);
+        let a = Archive::new("t.zip", &zip).unwrap();
+        let e = &a.entries()[0];
+        assert_eq!(e.size(), 12);
+        assert_eq!(&a.read(e).unwrap(), b"stored bytes");
+    }
+
+    #[test]
+    fn stored_member_with_mismatched_sizes_is_refused() {
+        let mut zip = stored_zip(&[("readme.txt", b"stored bytes")]);
+        patch_central_size(&mut zip, "readme.txt", 99);
+        let a = Archive::new("t.zip", &zip).unwrap();
+        let err = a.read(&a.entries()[0]).unwrap_err();
+        match err {
+            ZipError::Unsupported { member, reason, .. } => {
+                assert_eq!(member, "readme.txt");
+                assert!(reason.contains("stored member"), "{reason}");
+                assert!(reason.contains("12") && reason.contains("99"), "{reason}");
+            }
+            other => panic!("expected an unsupported size mismatch, got {other:?}"),
+        }
     }
 
     #[test]

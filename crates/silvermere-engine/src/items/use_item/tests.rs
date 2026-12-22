@@ -22,7 +22,7 @@ fn world() -> World {
     elixir.item_type = ItemType::Drink;
     elixir.abilities[0] = (Ability::Heal, 10);
     s.items.push(elixir);
-    World::load(GameConfig::default(), 4, s).expect("world loads")
+    World::load(GameConfig::default(), 4, s, 0).expect("world loads")
 }
 
 #[test]

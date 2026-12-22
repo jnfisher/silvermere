@@ -247,7 +247,7 @@ fn snapshot() -> WorldSnapshot {
 
 fn world() -> World {
     crate::common::install_text();
-    World::load(test_config(), 16, snapshot()).expect("world loads")
+    World::load(test_config(), 16, snapshot(), 0).expect("world loads")
 }
 
 /// Aldric Stonebrook as the capture shows him: a level 1 Human Warrior in the Newhaven

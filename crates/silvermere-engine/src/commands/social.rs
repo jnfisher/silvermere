@@ -374,7 +374,7 @@ mod tests {
         class.exp = class_exp;
         s.races.push(race);
         s.classes.push(class);
-        World::load(g, 4, s).expect("world loads")
+        World::load(g, 4, s, 0).expect("world loads")
     }
 
     // each `%s` takes the next name; a `%s` too many prints nothing.

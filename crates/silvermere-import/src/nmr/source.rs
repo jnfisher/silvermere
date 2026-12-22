@@ -14,7 +14,13 @@ use super::NmrError;
 use super::modpack::ModPack;
 
 /// The largest readme kept for the report.
-const README_MAX: usize = 64 * 1024;
+pub const README_MAX: usize = 64 * 1024;
+
+/// The most `.mdb` and readme entries an archive may declare unpacked, in total.
+pub const ARCHIVE_MAX_UNPACKED: u64 = 512 * 1024 * 1024;
+
+/// The most `.mdb` and readme entries a source archive may hold.
+pub const ARCHIVE_MAX_MEMBERS: usize = 4096;
 
 /// Why a source could not be read.
 #[derive(Debug, thiserror::Error)]
@@ -34,6 +40,18 @@ pub enum SourceError {
         from: String,
         name: String,
         holds: String,
+    },
+    #[error("{from}: holds {count} .mdb/readme files; the limit is {limit}")]
+    TooManyMembers {
+        from: String,
+        count: usize,
+        limit: usize,
+    },
+    #[error("{from}: .mdb and readme files declare {bytes} bytes unpacked; the limit is {limit}")]
+    UnpackedTooLarge {
+        from: String,
+        bytes: u64,
+        limit: u64,
     },
     #[error("{0}")]
     Zip(#[from] crate::zip::ZipError),
@@ -187,6 +205,33 @@ impl ModSource {
             });
         } else if bytes.starts_with(b"PK\x03\x04") || bytes.starts_with(b"PK\x05\x06") {
             let zip = crate::zip::Archive::new(name, bytes)?;
+            let mut members = 0usize;
+            let mut declared: u64 = 0;
+            for e in zip.entries().iter().filter(|e| !e.is_dir()) {
+                if is_mdb(&e.name) {
+                    members += 1;
+                    declared = declared.saturating_add(e.size() as u64);
+                } else if is_readme(&e.name) {
+                    members += 1;
+                    if e.size() <= README_MAX {
+                        declared = declared.saturating_add(e.size() as u64);
+                    }
+                }
+            }
+            if members > ARCHIVE_MAX_MEMBERS {
+                return Err(SourceError::TooManyMembers {
+                    from: name.to_string(),
+                    count: members,
+                    limit: ARCHIVE_MAX_MEMBERS,
+                });
+            }
+            if declared > ARCHIVE_MAX_UNPACKED {
+                return Err(SourceError::UnpackedTooLarge {
+                    from: name.to_string(),
+                    bytes: declared,
+                    limit: ARCHIVE_MAX_UNPACKED,
+                });
+            }
             for (i, e) in zip.entries().iter().filter(|e| !e.is_dir()).enumerate() {
                 if is_mdb(&e.name) {
                     let p = dir.join(format!("{i}.mdb"));
@@ -195,7 +240,7 @@ impl ModSource {
                         name: e.name.replace('\\', "/"),
                         path: p,
                     });
-                } else if is_readme(&e.name) {
+                } else if is_readme(&e.name) && e.size() <= README_MAX {
                     readmes.push((e.name.replace('\\', "/"), text(&zip.read(e)?)));
                 }
             }

@@ -381,7 +381,7 @@ mod tests {
         class.exp = class_exp;
         s.races.push(race);
         s.classes.push(class);
-        World::load(g, 4, s).expect("world loads")
+        World::load(g, 4, s, 0).expect("world loads")
     }
 
     // docs/text.md:160 and silvermere-rules' old-formula tests: `%X` uses the old formula and needs both records

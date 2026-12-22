@@ -91,7 +91,7 @@ async fn an_offline_edit_racing_a_hang_up_keeps_the_hang_up() {
         max_hup_items: 1,
         ..GameConfig::default()
     };
-    let world = World::load(config, 8, load_snapshot(&db).await.unwrap()).unwrap();
+    let world = World::load(config, 8, load_snapshot(&db).await.unwrap(), 0).unwrap();
     let (tx, rx) = std::sync::mpsc::channel();
     let mut engine = Engine::new(world, SystemClock, SeededRng::new(1), tx);
 
