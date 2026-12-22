@@ -10,6 +10,7 @@ mod stock;
 
 mod support {
     pub mod btrieve_v5;
+    pub mod scratch;
     pub mod world_digest;
 }
 
