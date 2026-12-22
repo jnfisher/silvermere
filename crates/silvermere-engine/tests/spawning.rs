@@ -8,7 +8,7 @@
 
 use crate::common;
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::time::Duration;
 
 use common::{TestClock, drain, enter, test_config, tiny_snapshot};
@@ -108,7 +108,22 @@ fn snapshot() -> WorldSnapshot {
 }
 
 fn world_of(s: WorldSnapshot) -> World {
+    let keep: BTreeSet<ActiveMonsterId> = s.active_monsters.iter().map(|m| m.number).collect();
     let mut w = World::load(test_config(), 32, s).expect("world loads");
+    // The sparse room walk reaches the fixture's lairs at 2300, 3000 and 4000 during the
+    // start-up pass and fills them; remove what start-up placed so a test starts from the
+    // empty rooms it sets up, keeping any monsters supplied by the snapshot.
+    let placed: Vec<ActiveMonsterId> = w
+        .active_monsters
+        .numbers_in_use()
+        .into_iter()
+        .filter(|n| !keep.contains(n))
+        .collect();
+    for n in placed {
+        remove_active_monster(&mut w, n, false);
+    }
+    let remaining = w.active_monsters.numbers_in_use();
+    w.active_monsters.numbers = silvermere_engine::monsters::FreeList::build(remaining.iter());
     w.rng = SeededRng::new(35);
     w.set_wall(1_000_000_000);
     w
@@ -957,7 +972,7 @@ fn active_monsters_persist_and_load_back() {
     let (tx, rx) = std::sync::mpsc::channel();
     let clock = TestClock::new();
     clock.advance(Duration::from_secs(1_000_000_000));
-    let mut world = World::load(test_config(), 32, s.clone()).unwrap();
+    let mut world = world_of(s.clone());
     let id = player(&mut world, "Aldric", LAIR);
     let mut engine = Engine::new(world, clock.clone(), SeededRng::new(9), tx);
     let mut rows = BTreeMap::new();
@@ -991,7 +1006,7 @@ fn active_monsters_persist_and_load_back() {
     let lair = s2.rooms.iter_mut().find(|r| r.key.room.0 == LAIR).unwrap();
     lair.monsters = w.room_state[&key(LAIR)].monsters;
     lair.nummonsters = w.room_state[&key(LAIR)].nummonsters;
-    let mut back = World::load(test_config(), 32, s2).unwrap();
+    let mut back = world_of(s2);
     for m in rows.values() {
         assert_eq!(back.active_monsters.by_number(m.number), Some(m));
     }
@@ -1051,7 +1066,7 @@ fn one_rng_replays() {
     let run = |seed: u64, reseed: Option<u64>| {
         let (tx, rx) = std::sync::mpsc::channel();
         let clock = TestClock::new();
-        let mut world = World::load(test_config(), 32, snapshot()).unwrap();
+        let mut world = world_of(snapshot());
         player(&mut world, "Aldric", ARENA);
         let mut engine = Engine::new(world, clock.clone(), SeededRng::new(seed), tx);
         if let Some(r) = reseed {

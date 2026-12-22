@@ -27,8 +27,8 @@ use silvermere_types::records::{
     BankBook, Character, EvilRecord, Gang, Item, PermanentRecord, RoomItem,
 };
 
-// The fixture world: map 1, rooms 1..=6 numbered without gaps so that
-// `room_walk` (50 missing numbers end a map) reaches them all.
+// The fixture world: map 1, rooms 1..=6 numbered without gaps like the stock maps, so the
+// shared room walk reaches them all.
 const START: u32 = 1;
 const REINC: u32 = 2;
 const EVIL_REINC: u32 = 3;
@@ -630,10 +630,9 @@ mod cleanup {
         )));
     }
 
-    // (sic) the walk of a map ends at its 50th missing
-    // room number, so a room numbered past that is never swept
+    // a room numbered past 50 missing numbers is in the shared walk and swept by cleanup
     #[test]
-    fn the_room_walk_stops_after_fifty_gaps() {
+    fn a_room_past_fifty_gaps_is_swept() {
         let mut h = offline_harness();
         let far = RoomKey::new(1, 60);
         let mut r = blank::clear_room(far);
@@ -642,9 +641,68 @@ mod cleanup {
             .room_state
             .insert(far, silvermere_engine::RoomState::of(&r));
         h.w().rooms.insert(far, r);
-        assert!(!job::walk_order(&h.engine.world).contains(&far));
+        assert!(job::walk_order(&h.engine.world).contains(&far));
         h.run_cleanup();
-        assert_eq!(h.w().room_state[&far].items[0].item, ItemNo(102));
+        assert_eq!(
+            h.w().room_state[&far].items[0].item,
+            ItemNo(0),
+            "the far room is swept"
+        );
+    }
+
+    // sparse maps like 6, 8, 12, 15 and 17: rooms past 50 gaps on each map are swept in
+    // (map, room) order
+    #[test]
+    fn sparse_map_rooms_past_fifty_gaps_are_swept_in_map_and_room_order() {
+        let mut h = offline_harness();
+        for map in [6u32, 8, 12, 15, 17] {
+            let start = RoomKey::new(map, 1);
+            let r = blank::clear_room(start);
+            h.w()
+                .room_state
+                .insert(start, silvermere_engine::RoomState::of(&r));
+            h.w().rooms.insert(start, r);
+        }
+        let targets = [
+            RoomKey::new(6, 60),
+            RoomKey::new(8, 60),
+            RoomKey::new(12, 60),
+            RoomKey::new(12, 75),
+            RoomKey::new(15, 60),
+            RoomKey::new(17, 60),
+        ];
+        for &k in &targets {
+            let mut r = blank::clear_room(k);
+            r.items[0] = slot(101, -1, 0);
+            h.w()
+                .room_state
+                .insert(k, silvermere_engine::RoomState::of(&r));
+            h.w().rooms.insert(k, r);
+        }
+        let order = job::walk_order(&h.engine.world);
+        let walked: Vec<RoomKey> = order
+            .iter()
+            .copied()
+            .filter(|k| targets.contains(k))
+            .collect();
+        assert_eq!(walked, targets);
+        let mark = h.log.len();
+        h.run_cleanup();
+        for &k in &targets {
+            let st = &h.w().room_state[&k];
+            assert_eq!(st.items[0].item, ItemNo(0), "{k:?}: visible swept");
+            assert_eq!(st.hiditems[0].item, ItemNo(101), "{k:?}: hidden");
+        }
+        let saved: Vec<RoomKey> = h.log[mark..]
+            .iter()
+            .filter_map(|o| match o {
+                EngineOutput::Persist(PersistRequest::RoomState(s)) if targets.contains(&s.key) => {
+                    Some(s.key)
+                }
+                _ => None,
+            })
+            .collect();
+        assert_eq!(saved, targets);
     }
 
     // The scheduled run (`Routine::DailyCleanup`) at `game.cleanup.at`, with two players on

@@ -806,20 +806,43 @@ fn a_failed_spell_trap_fails_then_goes_off() {
     );
 }
 
+/// Leaves the hall's north exit disarmed, as play would; the start-up re-arms traps.
+fn leave_disarmed(w: &mut World, state: silvermere_types::records::TrapState) {
+    let k = RoomKey::new(1, HALL);
+    let p = silvermere_engine::movement::exits::live_exit(
+        w,
+        k,
+        silvermere_types::enums::Direction::North,
+    )
+    .unwrap()
+    .params()
+    .with_trap_state(state);
+    silvermere_engine::movement::exits::set_exit_state(
+        w,
+        k,
+        silvermere_types::enums::Direction::North,
+        p,
+    );
+}
+
 #[test]
 fn nothing_to_disarm() {
     let fail = format!(
         "{NORMAL}{CLR}\x1b[1;31mYou failed to disarm any trap to the {NORTH_NAME}.\r\n{PROMPT}"
     );
     // a normal exit, and a trap already disarmed
-    for north in [exit(NORTH, ExitType::Normal), trap(ExitType::Trap, 1)] {
-        let mut w = world_with(north);
-        let a = aldric(&mut w);
-        plr(&mut w, a).disarm = 200;
-        assert_eq!(run(&mut w, a, "disarm trap n"), fail);
-    }
+    let mut w = world_with(exit(NORTH, ExitType::Normal));
+    let a = aldric(&mut w);
+    plr(&mut w, a).disarm = 200;
+    assert_eq!(run(&mut w, a, "disarm trap n"), fail);
+    let mut w = world_with(trap(ExitType::Trap, 1));
+    leave_disarmed(&mut w, silvermere_types::records::TrapState::Disarmed);
+    let a = aldric(&mut w);
+    plr(&mut w, a).disarm = 200;
+    assert_eq!(run(&mut w, a, "disarm trap n"), fail);
     // a spell trap that is not armed says nothing at all (sic)
     let mut w = world_with(trap(ExitType::SpellTrap, 4));
+    leave_disarmed(&mut w, silvermere_types::records::TrapState::DisarmedThrows);
     let a = aldric(&mut w);
     assert_eq!(run(&mut w, a, "disarm trap n"), format!("{NORMAL}{PROMPT}"));
     // not a direction: nothing
