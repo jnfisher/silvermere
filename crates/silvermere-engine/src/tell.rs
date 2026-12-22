@@ -4,12 +4,13 @@
 //! channel order, appending to each listener's [`OutputBatch`] the colour prefix, the
 //! message and the prompt. The message is a `Msg` value here; nothing is formatted twice.
 
+use silvermere_rules::progression::calc_exp_needed_old;
 use silvermere_text::colour::{Palette, TELL_NOCOLOR};
 use silvermere_text::prompt::{DebugInfo, PromptInput};
 use silvermere_text::{Msg, StatlineCtx, render_prompt};
 use silvermere_types::enums::{DebugLevel, MessageLevel, trb, trn};
 use silvermere_types::flags::{PlayerFlags, PlayerStatus, PlayerStatus2};
-use silvermere_types::ids::{RoomKey, SessionId};
+use silvermere_types::ids::{ClassNo, RaceNo, RoomKey, SessionId};
 
 use crate::world::World;
 
@@ -244,6 +245,14 @@ pub fn prompt_bytes(world: &World, id: SessionId) -> Vec<u8> {
         .unwrap_or_default()
 }
 
+/// `%X`: `calc_exp_needed(level, race.exp + class.exp)` (the old 32-bit formula);
+/// `None` when either record is missing, which makes `%X` print a bare `X`.
+pub(crate) fn exp_needed(world: &World, race: RaceNo, class: ClassNo, level: u16) -> Option<i32> {
+    let rac = world.races.get(&race)?;
+    let cls = world.classes.get(&class)?;
+    Some(calc_exp_needed_old(level as i16, rac.exp.wrapping_add(cls.exp)) as i32)
+}
+
 /// What `prf_prompt` reads from the character and the channel, taken when the prompt is
 /// queued, so two prompts in one batch show the hit points of their own moments, as the
 /// original's do. The class's magery is
@@ -255,7 +264,9 @@ pub struct PromptState {
     maxhp: i32,
     mana: i32,
     maxmana: i32,
-    class: silvermere_types::ids::ClassNo,
+    class: ClassNo,
+    race: RaceNo,
+    level: u16,
     resting: bool,
     meditating: bool,
     mode: silvermere_types::enums::StatlineMode,
@@ -279,6 +290,8 @@ impl PromptState {
             mana: i32::from(plr.mana),
             maxmana: i32::from(plr.maxmana),
             class: plr.class,
+            race: plr.race,
+            level: plr.level,
             resting: plr.status.contains(PlayerStatus::RESTING),
             meditating: plr.status2.contains(PlayerStatus2::MEDITATING),
             mode: plr.statline,
@@ -322,8 +335,7 @@ impl PromptState {
             mana: self.mana,
             maxmana: self.maxmana,
             exp: self.exp,
-            // The experience needed is T-016's; until it lands `%X` prints a bare `X`.
-            exp_needed: None,
+            exp_needed: exp_needed(world, self.race, self.class, self.level),
             // The currency total is T-030's; the custom statline's `%c` shows 0 until then.
             wealth_copper: 0,
             first_name: &self.first_name,
@@ -346,5 +358,43 @@ pub(crate) fn pronouns(sex: u8) -> (&'static str, &'static str) {
         b'F' => ("her", "her"),
         b'M' => ("his", "him"),
         _ => ("its", "it"),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use silvermere_types::config::GameConfig;
+    use silvermere_types::ids::RoomKey;
+
+    use crate::world::{WorldSnapshot, blank};
+
+    fn world_with(race_exp: i16, class_exp: i16) -> World {
+        let mut s = WorldSnapshot::default();
+        let g = GameConfig::default();
+        for n in [g.start_room, g.reinc_room, g.evil_reinc_room, g.jail_room] {
+            s.rooms.push(blank::clear_room(RoomKey::new(1, n)));
+        }
+        let mut race = blank::clear_race(RaceNo(1));
+        race.exp = race_exp;
+        let mut class = blank::clear_class(ClassNo(1));
+        class.exp = class_exp;
+        s.races.push(race);
+        s.classes.push(class);
+        World::load(g, 4, s).expect("world loads")
+    }
+
+    // docs/text.md:160 and silvermere-rules' old-formula tests: `%X` uses the old formula and needs both records
+    #[test]
+    fn exp_needed_uses_the_old_formula_and_needs_both_records() {
+        let w = world_with(25, 25);
+        assert_eq!(
+            exp_needed(&w, RaceNo(1), ClassNo(1), 2),
+            Some(calc_exp_needed_old(2, 50) as i32)
+        );
+        assert_eq!(exp_needed(&w, RaceNo(1), ClassNo(1), 2), Some(3000));
+        assert_eq!(exp_needed(&w, RaceNo(1), ClassNo(1), 3), Some(5500));
+        assert_eq!(exp_needed(&w, RaceNo(2), ClassNo(1), 2), None);
+        assert_eq!(exp_needed(&w, RaceNo(1), ClassNo(2), 2), None);
     }
 }
