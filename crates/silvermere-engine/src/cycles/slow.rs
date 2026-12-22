@@ -10,6 +10,7 @@ use silvermere_types::ids::{ActiveMonsterId, SessionId, TextBlockNo};
 use silvermere_types::sizes::{NDIRS, NROOMMONS};
 
 use super::{monsters, prompt, room_of};
+use crate::items::room_items::mark_changed;
 use crate::tell::{Noise, TellBlind, tell_room};
 use crate::world::World;
 
@@ -240,6 +241,7 @@ pub fn perform_random_event(world: &mut World, roll: i32) {
                     if let Some(rs) = world.room_state.get_mut(&key) {
                         rs.monsters[i] = ActiveMonsterId(0);
                     }
+                    mark_changed(world, key);
                 }
             }
             // The count is compared before it goes up.

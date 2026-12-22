@@ -9,13 +9,14 @@
 
 use crate::common;
 
-use common::{enter, tiny_snapshot};
+use common::{TestClock, drain_persist, enter, tiny_snapshot};
+use silvermere_engine::commands::cast::{Found, find_action_target};
 use silvermere_engine::commands::info::{cmd_look_room, display_visible_exits};
-use silvermere_engine::display::room_items::{search_room, users_hidden_in_room};
+use silvermere_engine::display::room_items::{items_here, search_room, users_hidden_in_room};
 use silvermere_engine::display::{Assets, RoomMode, display_entry_movement, display_room};
 use silvermere_engine::tell::palette_of;
 use silvermere_engine::world::blank;
-use silvermere_engine::{SeededRng, SessionId, World, WorldSnapshot};
+use silvermere_engine::{Engine, PersistRequest, SeededRng, SessionId, World, WorldSnapshot};
 use silvermere_text::wrap::from_mbbsemu;
 use silvermere_types::config::GameConfig;
 use silvermere_types::enums::{
@@ -736,13 +737,16 @@ fn capture_monster_colours() {
 
 // A monster listed here but recorded in another room that lists it
 // is dropped from this room; one no room lists is moved here (and not shown this time);
-// a monster that is gone is dropped
+// a monster that is gone is dropped; each dropped slot marks the room changed and the
+// moved monster is marked changed
 #[test]
 fn monster_list_repair() {
     let mut w = world();
     let id = player(&mut w, "Aldric", BARE);
     monster(&mut w, 1, BARE, "stray", Alignment::Good);
     monster(&mut w, 2, BARE, "lost", Alignment::Good);
+    silvermere_engine::monsters::active::save_active_monster(&mut w, ActiveMonsterId(1));
+    silvermere_engine::monsters::active::save_active_monster(&mut w, ActiveMonsterId(2));
     w.room_state
         .get_mut(&RoomKey::new(1, BARE))
         .unwrap()
@@ -756,24 +760,177 @@ fn monster_list_repair() {
             m.room = RoomId(SLUM);
         }
     }
-    let ls = lines(&show(&mut w, id, RoomMode::SHORT));
-    assert_eq!(ls[1], "Obvious exits: NONE!!!");
-    let here = w.room_state[&RoomKey::new(1, BARE)].monsters;
-    assert_eq!(
-        &here[..3],
-        &[ActiveMonsterId(0), ActiveMonsterId(2), ActiveMonsterId(0)]
-    );
+    let (tx, rx) = std::sync::mpsc::channel();
+    let mut eng = Engine::new(w, TestClock::new(), SeededRng::new(36), tx);
+    let _ = drain_persist(&mut eng, &rx);
+    {
+        let w = &mut eng.world;
+        let ls = lines(&show(w, id, RoomMode::SHORT));
+        assert_eq!(ls[1], "Obvious exits: NONE!!!");
+        let here = w.room_state[&RoomKey::new(1, BARE)].monsters;
+        assert_eq!(
+            &here[..3],
+            &[ActiveMonsterId(0), ActiveMonsterId(2), ActiveMonsterId(0)]
+        );
+    }
+    let reqs = drain_persist(&mut eng, &rx);
+    assert!(reqs.iter().any(|r| matches!(
+        r,
+        PersistRequest::RoomState(s)
+            if s.key == RoomKey::new(1, BARE)
+                && s.monsters[0] == ActiveMonsterId(0)
+                && s.monsters[2] == ActiveMonsterId(0)
+    )));
+    let w = &mut eng.world;
     let lost = w
         .active_monsters
         .values()
         .find(|m| m.number.0 == 2)
         .unwrap();
     assert_eq!(lost.room, RoomId(BARE));
+    assert!(w.active_monsters.is_dirty(ActiveMonsterId(2)));
     // next time the corrected monster shows
+    assert_eq!(lines(&show(w, id, RoomMode::SHORT))[1], "Also here: lost.");
+}
+
+// A monster recorded on another map, listed in this room and in no room of its own:
+// the display moves it here and marks it changed; the next display shows it.
+#[test]
+fn monster_list_repair_cross_map_marks_the_monster_dirty() {
+    let mut w = world();
+    let id = player(&mut w, "Aldric", BARE);
+    monster(&mut w, 1, BARE, "lost", Alignment::Good);
+    silvermere_engine::monsters::active::save_active_monster(&mut w, ActiveMonsterId(1));
+    {
+        let m = w.active_monsters.peek_mut(ActiveMonsterId(1)).unwrap();
+        m.map = MapId(17);
+        m.room = RoomId(302);
+    }
+    let (tx, rx) = std::sync::mpsc::channel();
+    let mut eng = Engine::new(w, TestClock::new(), SeededRng::new(36), tx);
+    let _ = drain_persist(&mut eng, &rx);
+    {
+        let w = &mut eng.world;
+        let ls = lines(&show(w, id, RoomMode::SHORT));
+        assert_eq!(ls[1], "Obvious exits: NONE!!!");
+        let m = w.active_monsters.peek(ActiveMonsterId(1)).unwrap();
+        assert_eq!((m.map, m.room), (MapId(1), RoomId(BARE)));
+        assert!(w.active_monsters.is_dirty(ActiveMonsterId(1)));
+    }
+    let _ = drain_persist(&mut eng, &rx);
+    silvermere_engine::monsters::active::save_active_monsters(&mut eng.world);
+    let reqs = drain_persist(&mut eng, &rx);
+    assert!(reqs.iter().any(|r| matches!(
+        r,
+        PersistRequest::ActiveMonster(m)
+            if m.number == ActiveMonsterId(1)
+                && m.map == MapId(1)
+                && m.room == RoomId(BARE)
+    )));
     assert_eq!(
-        lines(&show(&mut w, id, RoomMode::SHORT))[1],
+        lines(&show(&mut eng.world, id, RoomMode::SHORT))[1],
         "Also here: lost."
     );
+}
+
+// Missing room monster slots are dropped by target search and the room is marked changed.
+#[test]
+fn target_search_drops_a_missing_room_monster_and_persists() {
+    let (tx, rx) = std::sync::mpsc::channel();
+    let mut eng = Engine::new(world(), TestClock::new(), SeededRng::new(36), tx);
+    {
+        let w = &mut eng.world;
+        let id = player(w, "Aldric", BARE);
+        monster(w, 1, BARE, "lost", Alignment::Good);
+        let slots = &mut w
+            .room_state
+            .get_mut(&RoomKey::new(1, BARE))
+            .unwrap()
+            .monsters;
+        slots[3] = slots[0];
+        slots[0] = ActiveMonsterId(0);
+        slots[2] = ActiveMonsterId(99);
+        let kinds = silvermere_rules::spells::MatchKinds {
+            monsters: true,
+            ..Default::default()
+        };
+        assert_eq!(
+            find_action_target(w, id, "lost", kinds),
+            Found::Monster(ActiveMonsterId(1))
+        );
+        let here = w.room_state[&RoomKey::new(1, BARE)].monsters;
+        assert_eq!(here[2], ActiveMonsterId(0));
+    }
+    let reqs = drain_persist(&mut eng, &rx);
+    assert!(reqs.iter().any(|r| matches!(
+        r,
+        PersistRequest::RoomState(s)
+            if s.key == RoomKey::new(1, BARE) && s.monsters[2] == ActiveMonsterId(0)
+    )));
+}
+
+// Missing hidden/visible item slots seen during room display and search are cleared and the
+// room marked changed; a search that finds an item marks its found mask and count.
+#[test]
+fn search_and_room_items_persist_their_room_changes() {
+    let (tx, rx) = std::sync::mpsc::channel();
+    let mut eng = Engine::new(world(), TestClock::new(), SeededRng::new(36), tx);
+    let key = RoomKey::new(1, BARE);
+    let id = {
+        let w = &mut eng.world;
+        let id = player(w, "Aldric", BARE);
+        let st = w.room_state.get_mut(&key).unwrap();
+        st.items[0] = RoomItem {
+            item: ItemNo(9999),
+            uses: -1,
+            count: 0,
+        };
+        assert!(items_here(w, key).is_none());
+        assert_eq!(w.room_state[&key].items[0].item, ItemNo(0));
+        id
+    };
+    let reqs = drain_persist(&mut eng, &rx);
+    assert!(reqs.iter().any(|r| matches!(
+        r,
+        PersistRequest::RoomState(s) if s.key == key && s.items[0].item == ItemNo(0)
+    )));
+
+    {
+        let w = &mut eng.world;
+        let st = w.room_state.get_mut(&key).unwrap();
+        st.hiditems[0] = RoomItem {
+            item: ItemNo(11),
+            uses: -1,
+            count: 0,
+        };
+        edit(w, id, |c| c.perception = 120);
+        assert!(search_room(w, id));
+        assert_ne!(w.room_state[&key].foundmask & 1, 0);
+        assert_eq!(w.room_state[&key].searchers, 1);
+    }
+    let reqs = drain_persist(&mut eng, &rx);
+    assert!(reqs.iter().any(|r| matches!(
+        r,
+        PersistRequest::RoomState(s)
+            if s.key == key && s.foundmask & 1 != 0 && s.searchers == 1
+    )));
+
+    {
+        let w = &mut eng.world;
+        let st = w.room_state.get_mut(&key).unwrap();
+        st.hiditems[1] = RoomItem {
+            item: ItemNo(9999),
+            uses: -1,
+            count: 0,
+        };
+        let _ = search_room(w, id);
+        assert_eq!(w.room_state[&key].hiditems[1].item, ItemNo(0));
+    }
+    let reqs = drain_persist(&mut eng, &rx);
+    assert!(reqs.iter().any(|r| matches!(
+        r,
+        PersistRequest::RoomState(s) if s.key == key && s.hiditems[1].item == ItemNo(0)
+    )));
 }
 
 // ---------------------------------------------------------------------------------------

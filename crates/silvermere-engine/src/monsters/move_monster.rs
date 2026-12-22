@@ -17,7 +17,7 @@ use silvermere_types::ids::{ActiveMonsterId, RoomId, RoomKey, SessionId};
 use silvermere_types::records::{ActiveMonster, ExitParams, KnownMonster, Lock, TrapState};
 use silvermere_types::sizes::{NAMTRAIL, NDIRS, NROOMMONS};
 
-use super::active::{add_monster_to_room, save_room, take_monster_from_room};
+use super::active::{add_monster_to_room, take_monster_from_room};
 use super::monster_has_ability;
 use crate::display::movement_noise::display_entry_movement;
 use crate::movement::dirname;
@@ -229,11 +229,9 @@ pub fn move_monster(
                 m.trail.copy_within(0..NAMTRAIL - 1, 1);
                 m.trail[0] = to.room;
             }
-            save_room(world, to);
         } else {
             add_monster_to_room(world, start, monnum);
         }
-        save_room(world, start);
     }
     // a leader that moved on its own takes its group along
     if moved == Moved::Yes && !follow && mon.grouprole == GroupRole::Leader {

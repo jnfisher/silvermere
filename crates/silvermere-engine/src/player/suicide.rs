@@ -27,7 +27,7 @@ use silvermere_types::sizes::NWORN;
 use super::EVIL_OUTLAW;
 use super::profile::{self, Retire};
 use super::secondary::{CalcMode, recalculate};
-use crate::event_loop::{EchoMode, EngineOutput, GameEvent};
+use crate::event_loop::{EchoMode, EngineOutput, GameEvent, PersistRequest};
 use crate::items::equip::unequip_record;
 use crate::items::inventory::update_weight_carried;
 use crate::items::limited::{self, Holder};
@@ -93,6 +93,7 @@ pub fn commit_suicide(world: &mut World, id: SessionId, today: i64) -> Suicide {
         rooms,
         room_state,
         config,
+        outbox,
         ..
     } = world;
     let Some(session) = sessions.get_mut(&id) else {
@@ -132,8 +133,13 @@ pub fn commit_suicide(world: &mut World, id: SessionId, today: i64) -> Suicide {
         }
     }
     // he no longer counts as having searched this room (only with a room record)
-    if room_state.contains_key(&key) {
-        crate::movement::move_user::clear_search_flags_of(plr, room_state.get_mut(&key));
+    if room_state.contains_key(&key)
+        && crate::movement::move_user::clear_search_flags_of(plr, room_state.get_mut(&key))
+        && let Some(state) = room_state.get(&key)
+    {
+        outbox.push(EngineOutput::Persist(PersistRequest::RoomState(Box::new(
+            state.clone(),
+        ))));
     }
     plr.coins = Coins::default();
 

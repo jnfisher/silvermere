@@ -542,21 +542,28 @@ pub fn calc_hide_sneak_chance(
 /// The player stops counting as a searcher of `room`; when the last one goes, the found
 /// slots hide again.
 pub fn clear_search_flags(world: &mut World, id: SessionId, room: RoomKey) {
-    let World {
-        sessions,
-        room_state,
-        ..
-    } = world;
-    if let Some(plr) = sessions.get_mut(&id).and_then(|s| s.character.as_mut()) {
-        clear_search_flags_of(plr, room_state.get_mut(&room));
+    let changed = {
+        let World {
+            sessions,
+            room_state,
+            ..
+        } = world;
+        sessions
+            .get_mut(&id)
+            .and_then(|s| s.character.as_mut())
+            .is_some_and(|plr| clear_search_flags_of(plr, room_state.get_mut(&room)))
+    };
+    if changed {
+        crate::items::room_items::mark_changed(world, room);
     }
 }
 
 /// [`clear_search_flags`] for a caller that already holds the character and the room's
-/// state (`commit_suicide`, which has the `World` taken apart).
-pub fn clear_search_flags_of(plr: &mut Character, state: Option<&mut RoomState>) {
+/// state (`commit_suicide`, which has the `World` taken apart). Returns whether the room
+/// needs saving.
+pub fn clear_search_flags_of(plr: &mut Character, state: Option<&mut RoomState>) -> bool {
     if !plr.status.contains(PlayerStatus::SEARCHED) {
-        return;
+        return false;
     }
     plr.status.remove(PlayerStatus::SEARCHED);
     if let Some(state) = state
@@ -566,7 +573,9 @@ pub fn clear_search_flags_of(plr: &mut Character, state: Option<&mut RoomState>)
         if state.searchers == 0 {
             state.foundmask = 0;
         }
+        return true;
     }
+    false
 }
 
 /// The character into `room` without any of the walking checks or messages. Unless

@@ -1408,15 +1408,24 @@ fn start_state(h: &Harness) -> (u8, u32) {
     (st.searchers, st.foundmask)
 }
 
-// hangup calls clear_search_flags: the last searcher gone hides the found slots again; with
-// another searcher left the count drops by one and the slots stay found.
+// hangup clears the search flags and marks the room changed: the last searcher gone hides
+// the found slots again; with another searcher left the count drops by one and the slots
+// stay found.
 #[test]
 fn hang_up_clears_the_search_flags() {
     let mut h = Harness::default();
     let id = h.playing(aldric());
     searching(&mut h, &[id], 1);
+    let mark = h.log.len();
     h.handle(EngineInput::Disconnect { id });
     assert_eq!(start_state(&h), (0, 0));
+    assert!(h.log[mark..].iter().any(|o| matches!(
+        o,
+        EngineOutput::Persist(PersistRequest::RoomState(s))
+            if s.key == RoomKey::new(1, special_rooms()[0])
+                && s.searchers == 0
+                && s.foundmask == 0
+    )));
     assert!(
         !h.last_save()
             .unwrap()
@@ -1428,8 +1437,16 @@ fn hang_up_clears_the_search_flags() {
     let wanda = h.playing(character("Wanda", special_rooms()[0]));
     let id = h.playing(aldric());
     searching(&mut h, &[wanda, id], 2);
+    let mark = h.log.len();
     h.handle(EngineInput::Disconnect { id });
     assert_eq!(start_state(&h), (1, 1));
+    assert!(h.log[mark..].iter().any(|o| matches!(
+        o,
+        EngineOutput::Persist(PersistRequest::RoomState(s))
+            if s.key == RoomKey::new(1, special_rooms()[0])
+                && s.searchers == 1
+                && s.foundmask == 1
+    )));
 }
 
 // X, the exit's wait over: the same, before the character is saved.

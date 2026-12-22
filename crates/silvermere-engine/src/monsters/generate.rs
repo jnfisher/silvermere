@@ -22,7 +22,9 @@ use silvermere_types::ids::{ActiveMonsterId, MonsterNo, RoomKey, SessionId, Text
 use silvermere_types::records::{ActiveMonster, Coins, KnownMonster};
 use silvermere_types::sizes::NROOMMONS;
 
-use super::active::{add_monster_to_room, save_active_monster, save_known_monster, save_room};
+use super::active::{
+    add_monster_to_room_unsaved, save_active_monster, save_known_monster, save_room,
+};
 use crate::display::movement_noise::display_entry_movement;
 use crate::items::limited::{Holder, acquire};
 use crate::movement::dirname;
@@ -189,7 +191,7 @@ pub fn generate_monster(world: &mut World, room: RoomKey, req: Request) -> Optio
     let name = newmon.name.clone();
     world.active_monsters.insert(newmon);
     // into the room, the counters
-    if add_monster_to_room(world, room, number).is_none() {
+    if add_monster_to_room_unsaved(world, room, number).is_none() {
         // unreachable after the slot check above; undo rather than leave a stray record
         super::active::remove_active_monster(world, number, false);
         return None;
