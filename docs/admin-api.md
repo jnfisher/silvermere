@@ -422,7 +422,7 @@ cancelled.`; `{"cancelled": false}` when none was planned. Audited as `admin.shu
 
 [Nightmare Redux mod packs](mods.md), as `silvermere mod` and the console apply them.
 `POST /v1/mods/preview` and `/v1/mods/apply` take the file itself as the request body (an
-`.mdb` or a `.zip`, up to 256 MB, any `Content-Type`) and these in the query:
+`.mdb` or a `.zip`, up to 256 MiB, any `Content-Type`) and these in the query:
 
 | Parameter | Meaning |
 |---|---|
@@ -430,6 +430,10 @@ cancelled.`; `{"cancelled": false}` when none was planned. Audited as `admin.shu
 | `existing` | `update` (default) or `skip`: leave the records the world has alone |
 | `only` | tables, comma separated or repeated (`only=spells,items`); all by default |
 | `file` | a file of a zip of several, repeated for more; by default every `.mdb` but undo files |
+
+An uploaded zip may hold at most 4096 `.mdb` and readme members and declare at most 512 MiB
+unpacked across them; a readme declared over 64 KiB is skipped. Exceeding either limit is
+`400 bad_pack`.
 
 Both answer with the mod's **record**: `id`, `source`, `status` (`preview`, `unchanged`,
 `applied`, `failed`, `rolled_back`, `rollback_failed`, `undone`), `at`, `by` (the token's name, or
@@ -455,7 +459,7 @@ rollback. A mod failure answers with the record and its `error_code`:
 
 | Status | `error_code` | When |
 |---|---|---|
-| 400 | `no_file`, `bad_existing`, `bad_table`, `bad_pack` | no body, a bad parameter, or not an NMR `.mdb` or a `.zip` of them |
+| 400 | `no_file`, `bad_existing`, `bad_table`, `bad_pack` | no body, a bad parameter, not an NMR `.mdb` or a `.zip` of them, or over the upload limits above |
 | 409 | `later_mods` | undo: a mod applied later changed the same records (`force=true` to go on) |
 | 409 | `not_applied` | undo: the mod is not applied (failed, or undone already) |
 | 500 | `backup_failed`, `store_failed`, `save_failed`, `hold_unavailable` | nothing was written |

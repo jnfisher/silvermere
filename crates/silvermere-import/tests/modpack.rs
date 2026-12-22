@@ -244,7 +244,10 @@ async fn every_pack_in_a_folder_applies_over_stock() {
 
 use silvermere_db::ContentKey;
 use silvermere_import::nmr::modpack::{ChangeKind, Existing, ModPlan, ModTable};
-use silvermere_import::nmr::source::{ModSource, SourceError};
+use silvermere_import::nmr::source::{
+    ARCHIVE_MAX_MEMBERS, ARCHIVE_MAX_UNPACKED, ModSource, README_MAX, SourceError,
+};
+use silvermere_import::zip::{self, ZipError};
 use silvermere_types::ids::{ItemNo, MonsterNo, RoomKey, SpellNo};
 
 fn fixture(name: &str) -> PathBuf {
@@ -592,4 +595,216 @@ fn sources_say_what_they_are() {
     drop(up);
     assert!(!unpacked.exists());
     drop(mdb);
+}
+
+/// A zip of stored (method 0) entries with matching sizes and CRCs.
+fn stored_zip(entries: &[(String, Vec<u8>)]) -> Vec<u8> {
+    let mut out = Vec::new();
+    let mut central = Vec::new();
+    let le16 = |v: &mut Vec<u8>, x: u16| v.extend_from_slice(&x.to_le_bytes());
+    let le32 = |v: &mut Vec<u8>, x: u32| v.extend_from_slice(&x.to_le_bytes());
+    for (name, data) in entries {
+        let crc = zip::crc32(data);
+        let offset = out.len() as u32;
+        let n = name.as_bytes();
+        le32(&mut out, 0x0403_4b50);
+        le16(&mut out, 20);
+        le16(&mut out, 0x0800);
+        le16(&mut out, 0); // stored
+        le32(&mut out, 0);
+        le32(&mut out, crc);
+        le32(&mut out, data.len() as u32);
+        le32(&mut out, data.len() as u32);
+        le16(&mut out, n.len() as u16);
+        le16(&mut out, 0);
+        out.extend_from_slice(n);
+        out.extend_from_slice(data);
+        le32(&mut central, 0x0201_4b50);
+        le16(&mut central, 20);
+        le16(&mut central, 20);
+        le16(&mut central, 0x0800);
+        le16(&mut central, 0);
+        le32(&mut central, 0);
+        le32(&mut central, crc);
+        le32(&mut central, data.len() as u32);
+        le32(&mut central, data.len() as u32);
+        le16(&mut central, n.len() as u16);
+        le16(&mut central, 0);
+        le16(&mut central, 0);
+        le16(&mut central, 0);
+        le16(&mut central, 0);
+        le32(&mut central, 0);
+        le32(&mut central, offset);
+        central.extend_from_slice(n);
+    }
+    let at = out.len() as u32;
+    let size = central.len() as u32;
+    out.extend_from_slice(&central);
+    le32(&mut out, 0x0605_4b50);
+    le32(&mut out, 0);
+    le16(&mut out, entries.len() as u16);
+    le16(&mut out, entries.len() as u16);
+    le32(&mut out, size);
+    le32(&mut out, at);
+    le16(&mut out, 0);
+    out
+}
+
+/// Patch the central directory's declared uncompressed size for `name`.
+fn patch_central_size(zip: &mut [u8], name: &str, size: u32) {
+    let eocd = zip
+        .windows(4)
+        .rposition(|w| w == 0x0605_4b50u32.to_le_bytes())
+        .expect("EOCD");
+    let count = u16::from_le_bytes([zip[eocd + 10], zip[eocd + 11]]) as usize;
+    let mut at = u32::from_le_bytes(zip[eocd + 16..eocd + 20].try_into().unwrap()) as usize;
+    for _ in 0..count {
+        assert_eq!(&zip[at..at + 4], &0x0201_4b50u32.to_le_bytes());
+        let name_len = u16::from_le_bytes([zip[at + 28], zip[at + 29]]) as usize;
+        let extra_len = u16::from_le_bytes([zip[at + 30], zip[at + 31]]) as usize;
+        let comment_len = u16::from_le_bytes([zip[at + 32], zip[at + 33]]) as usize;
+        if &zip[at + 46..at + 46 + name_len] == name.as_bytes() {
+            zip[at + 24..at + 28].copy_from_slice(&size.to_le_bytes());
+            return;
+        }
+        at += 46 + name_len + extra_len + comment_len;
+    }
+    panic!("entry {name} not found");
+}
+
+fn test_dir(tag: &str) -> PathBuf {
+    let d = scratch().join(tag);
+    let _ = std::fs::remove_dir_all(&d);
+    std::fs::create_dir_all(&d).unwrap();
+    d
+}
+
+fn name_bytes(name: &str, data: &[u8]) -> (String, Vec<u8>) {
+    (name.to_string(), data.to_vec())
+}
+
+#[test]
+fn a_forged_declared_size_is_refused_before_unpacking() {
+    let dir = test_dir("zip-bounds-size");
+    let over = ARCHIVE_MAX_UNPACKED + 1;
+    let mut zip = zip::write(&[name_bytes("bomb.mdb", b"tiny")]);
+    patch_central_size(&mut zip, "bomb.mdb", u32::try_from(over).unwrap());
+    let err = ModSource::from_bytes("bomb.zip", &zip, &dir, &[]).unwrap_err();
+    match err {
+        SourceError::UnpackedTooLarge { from, bytes, limit } => {
+            assert_eq!(from, "bomb.zip");
+            assert_eq!(bytes, over);
+            assert_eq!(limit, ARCHIVE_MAX_UNPACKED);
+        }
+        other => panic!("expected the total-size error, got {other:?}"),
+    }
+    assert!(
+        std::fs::read_dir(&dir).unwrap().next().is_none(),
+        "no scratch folder should remain"
+    );
+
+    // Each entry fits under the cap, but together they exceed it.
+    let mut zip = zip::write(&[name_bytes("a.mdb", b"one"), name_bytes("b.mdb", b"two")]);
+    let each = u32::try_from(ARCHIVE_MAX_UNPACKED / 2 + 1).unwrap();
+    patch_central_size(&mut zip, "a.mdb", each);
+    patch_central_size(&mut zip, "b.mdb", each);
+    let err = ModSource::from_bytes("pair.zip", &zip, &dir, &[]).unwrap_err();
+    match err {
+        SourceError::UnpackedTooLarge { bytes, .. } => {
+            assert_eq!(bytes, u64::from(each) * 2);
+            assert!(bytes > ARCHIVE_MAX_UNPACKED);
+        }
+        other => panic!("expected the total-size error, got {other:?}"),
+    }
+}
+
+#[test]
+fn member_count_limit_is_exact() {
+    let dir = test_dir("zip-bounds-count");
+
+    // 4097 matching entries is refused.
+    let mut too_many = vec![name_bytes("pack.mdb", b"tiny")];
+    for i in 0..ARCHIVE_MAX_MEMBERS {
+        too_many.push(name_bytes(&format!("r{i}.txt"), b""));
+    }
+    assert_eq!(too_many.len(), ARCHIVE_MAX_MEMBERS + 1);
+    let zip = stored_zip(&too_many);
+    let err = ModSource::from_bytes("many.zip", &zip, &dir, &[]).unwrap_err();
+    match err {
+        SourceError::TooManyMembers { from, count, limit } => {
+            assert_eq!(from, "many.zip");
+            assert_eq!(count, ARCHIVE_MAX_MEMBERS + 1);
+            assert_eq!(limit, ARCHIVE_MAX_MEMBERS);
+        }
+        other => panic!("expected the member-limit error, got {other:?}"),
+    }
+
+    // Exactly 4096 is accepted, and unrelated entries do not count toward the limit.
+    let mut boundary = vec![name_bytes("pack.mdb", b"tiny")];
+    for i in 0..(ARCHIVE_MAX_MEMBERS - 1) {
+        boundary.push(name_bytes(&format!("r{i}.txt"), b""));
+    }
+    boundary.push(name_bytes("notes.dat", b"ignored"));
+    let zip = stored_zip(&boundary);
+    let src = ModSource::from_bytes("boundary.zip", &zip, &dir, &[]).unwrap();
+    assert_eq!(src.files.len(), 1);
+    assert_eq!(src.readmes.len(), ARCHIVE_MAX_MEMBERS - 1);
+}
+
+#[test]
+fn oversized_readmes_are_skipped_and_not_counted_in_the_budget() {
+    let dir = test_dir("zip-bounds-readme");
+
+    let over = stored_zip(&[
+        name_bytes("pack.mdb", b"tiny"),
+        name_bytes("big.txt", &vec![b'a'; README_MAX + 1]),
+    ]);
+    let src = ModSource::from_bytes("over.zip", &over, &dir, &[]).unwrap();
+    assert_eq!(src.files.len(), 1);
+    assert!(src.readmes.is_empty(), "oversized readme is skipped");
+
+    let exact = stored_zip(&[
+        name_bytes("pack.mdb", b"tiny"),
+        name_bytes("exact.txt", &vec![b'b'; README_MAX]),
+    ]);
+    let src = ModSource::from_bytes("exact.zip", &exact, &dir, &[]).unwrap();
+    assert_eq!(src.readmes.len(), 1);
+    assert_eq!(src.readmes[0].0, "exact.txt");
+    assert_eq!(src.readmes[0].1.len(), README_MAX);
+
+    let mut huge = stored_zip(&[
+        name_bytes("pack.mdb", b"tiny"),
+        name_bytes("huge.txt", b"small"),
+    ]);
+    patch_central_size(
+        &mut huge,
+        "huge.txt",
+        u32::try_from(ARCHIVE_MAX_UNPACKED + 1).unwrap(),
+    );
+    let src = ModSource::from_bytes("huge.zip", &huge, &dir, &[]).unwrap();
+    assert_eq!(src.files.len(), 1);
+    assert!(
+        src.readmes.is_empty(),
+        "an oversized readme is skipped rather than summed into the budget"
+    );
+}
+
+#[test]
+fn stored_entries_unpack_and_size_mismatches_are_refused() {
+    let dir = test_dir("zip-bounds-stored");
+
+    let zip = stored_zip(&[name_bytes("pack.mdb", b"stored mdb")]);
+    let src = ModSource::from_bytes("stored.zip", &zip, &dir, &[]).unwrap();
+    assert_eq!(std::fs::read(&src.files[0].path).unwrap(), b"stored mdb");
+
+    let mut bad = stored_zip(&[name_bytes("broken.mdb", b"abc")]);
+    patch_central_size(&mut bad, "broken.mdb", 99);
+    let err = ModSource::from_bytes("bad.zip", &bad, &dir, &[]).unwrap_err();
+    match err {
+        SourceError::Zip(ZipError::Unsupported { member, reason, .. }) => {
+            assert_eq!(member, "broken.mdb");
+            assert!(reason.contains("stored member"), "{reason}");
+        }
+        other => panic!("expected the stored-size error, got {other:?}"),
+    }
 }
