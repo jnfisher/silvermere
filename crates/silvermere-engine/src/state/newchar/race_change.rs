@@ -88,8 +88,8 @@ pub fn on_line(world: &mut World, input: Input<'_>, step: RaceChangeStep) -> Out
     let w = words(input.line);
     let yes = w.first().is_some_and(|a| eq_ignore_case(a, "yes"));
     match step {
-        RaceChangeStep::Race => return on_race(world, id, &w),
-        RaceChangeStep::Class => return on_class(world, id, &w),
+        RaceChangeStep::Race => return on_race(world, id, input.line, &w),
+        RaceChangeStep::Class => return on_class(world, id, input.line, &w),
         // anything but YES is the menu
         _ if !yes => back_to_menu(world, id),
         RaceChangeStep::ReadHelp => {
@@ -117,7 +117,7 @@ fn next(world: &mut World, id: SessionId, msg: Msg, step: RaceChangeStep) {
 /// `RaceChangeStep::Race`: no word, `X`, `?`/`HELP` as for a new character; a race number
 /// runs [`one_time_race_change`]; then the class list (`classchg`) or the done text and
 /// the menu state.
-fn on_race(world: &mut World, id: SessionId, w: &[&str]) -> Outcome {
+fn on_race(world: &mut World, id: SessionId, line: &str, w: &[&str]) -> Outcome {
     let Some(first) = w.first() else {
         tell(world, id, Msg::MustChooseRace);
         return Outcome::Continue;
@@ -127,7 +127,7 @@ fn on_race(world: &mut World, id: SessionId, w: &[&str]) -> Outcome {
         return Outcome::Continue;
     }
     if first.starts_with('?') || first.eq_ignore_ascii_case("help") {
-        help_or_list(world, id, w, display_race_list);
+        help_or_list(world, id, line, display_race_list);
         return Outcome::Continue;
     }
     let race = u16::try_from(leading_int(first)).ok().map(RaceNo);
@@ -146,7 +146,7 @@ fn on_race(world: &mut World, id: SessionId, w: &[&str]) -> Outcome {
 }
 
 /// `RaceChangeStep::Class`: as the race step, for the class.
-fn on_class(world: &mut World, id: SessionId, w: &[&str]) -> Outcome {
+fn on_class(world: &mut World, id: SessionId, line: &str, w: &[&str]) -> Outcome {
     let Some(first) = w.first() else {
         tell(world, id, Msg::MustChooseClass);
         return Outcome::Continue;
@@ -156,7 +156,7 @@ fn on_class(world: &mut World, id: SessionId, w: &[&str]) -> Outcome {
         return Outcome::Continue;
     }
     if first.starts_with('?') || first.eq_ignore_ascii_case("help") {
-        help_or_list(world, id, w, display_class_list);
+        help_or_list(world, id, line, display_class_list);
         return Outcome::Continue;
     }
     let class = u16::try_from(leading_int(first)).ok().map(ClassNo);
