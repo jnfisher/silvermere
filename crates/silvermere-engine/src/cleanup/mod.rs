@@ -517,38 +517,17 @@ fn name30(name: &str) -> String {
     name.chars().take(30).collect()
 }
 
-/// The rooms the cleanup sweeps, in order, as the original sweeps them: maps from 1 until
-/// 100 maps had no room 1 before their first gap, rooms from 1 until a map had 50 missing
-/// numbers. (sic) A map's walk stops at its 50th missing room number however far apart the
-/// gaps are, so rooms numbered past that are never swept.
+/// The rooms the cleanup sweeps, in order: the walk shared with the start-up room pass.
+/// Maps run from 1 until 100 maps have been counted empty and rooms from 1 through each
+/// map's highest present room; misses still advance the room count and the start-up slice
+/// count. A map ending on its 50th missing room or on the first miss past its highest
+/// present room is handled by [`crate::room_walk`].
+///
+/// No separate bound on the map number is needed: the 100-empty-map limit ends the scan
+/// before any last-map-plus-100 bound could, because every map past the world's last room
+/// map is empty and counted at its first miss.
 pub fn walk_order(world: &World) -> Vec<RoomKey> {
-    let mut maps: Vec<u32> = world.rooms.keys().map(|k| k.map.0).collect();
-    maps.sort_unstable();
-    maps.dedup();
-    let last_map = maps.last().copied().unwrap_or(0);
-    let mut order = Vec::new();
-    let mut nemptymaps = 0;
-    let mut map = 1u32;
-    while nemptymaps < 100 && map <= last_map.saturating_add(100) {
-        let (mut nemptyrooms, mut seen, mut counted) = (0, false, false);
-        let mut room = 1u32;
-        while nemptyrooms < 50 {
-            let key = RoomKey::new(map, room);
-            if world.rooms.contains_key(&key) {
-                seen = true;
-                order.push(key);
-            } else {
-                nemptyrooms += 1;
-                if !seen && !counted {
-                    nemptymaps += 1;
-                    counted = true;
-                }
-            }
-            room += 1;
-        }
-        map += 1;
-    }
-    order
+    crate::room_walk::rooms(world)
 }
 
 /// Pass 2: every room. Returns the number of items hidden.
