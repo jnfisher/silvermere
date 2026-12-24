@@ -360,9 +360,9 @@ impl ActiveMonsters {
     }
 
     /// Has active monster `n` changed since it was last written? Marked, or its record
-    /// differs from the copy written; the slow pass's `lastupd` and `lastdir` and the
-    /// fought and area-targeted flags do not count: the game sets them without marking the
-    /// record changed.
+    /// differs from the copy written; the slow pass's `lastupd` and `lastdir`, the
+    /// fought and area-targeted flags, and the knocked-down rounds and flag do not count:
+    /// the game sets them without marking the record changed.
     pub fn is_dirty(&self, n: ActiveMonsterId) -> bool {
         let Some(now) = self.peek(n) else {
             return false;
@@ -392,6 +392,11 @@ impl ActiveMonsters {
                 for quiet in [ActiveMonsterFlags::FOUGHT, ActiveMonsterFlags::TARGETED] {
                     was.flags.set(quiet, now.flags.contains(quiet));
                 }
+                was.downrounds = now.downrounds;
+                was.flags.set(
+                    ActiveMonsterFlags::DOWN,
+                    now.flags.contains(ActiveMonsterFlags::DOWN),
+                );
                 *now != was
             })
     }
@@ -453,6 +458,9 @@ pub fn coalesce_saves(outbox: &mut Vec<EngineOutput>, from: usize) {
 
 /// Writes active monster `n` now (insert or update) and notes it as saved.
 pub fn save_active_monster(world: &mut World, n: ActiveMonsterId) {
+    if n.0 <= 0 || n == NOACTNUM || !world.active_monsters.is_dirty(n) {
+        return;
+    }
     let Some(m) = world.active_monsters.peek(n).cloned() else {
         return;
     };

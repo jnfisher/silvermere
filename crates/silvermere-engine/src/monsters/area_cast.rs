@@ -237,10 +237,12 @@ pub fn monster_area_cast(
             {
                 m.energy = m.energy.wrapping_sub((energy / 2).max(1) as u16);
             }
+            world.active_monsters.mark_dirty(mon);
         } else {
             if let Some(m) = combat::monster_mut(world, mon) {
                 m.energy = m.energy.wrapping_sub(energy as u16);
             }
+            world.active_monsters.mark_dirty(mon);
             match cast_slots(world, mon, &known, room, &spl, slot, level, nhit) {
                 None => return AreaCastResult::Nothing,
                 Some(k) => killed = k,

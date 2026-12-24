@@ -199,6 +199,7 @@ pub fn cast_at_player(
             },
         );
         lose_half_energy(world, mon, cost);
+        world.active_monsters.mark_dirty(mon);
         crate::items::equip::recalc(world, id);
         return R::Resisted;
     }
@@ -225,6 +226,7 @@ pub fn cast_at_player(
             },
         );
         lose_half_energy(world, mon, cost);
+        world.active_monsters.mark_dirty(mon);
         crate::items::equip::recalc(world, id);
         return R::Failed;
     }
@@ -238,6 +240,7 @@ pub fn cast_at_player(
     if let Some(mm) = world.active_monsters.peek_mut(mon) {
         mm.energy = mm.energy.wrapping_sub(cost as u16);
     }
+    world.active_monsters.mark_dirty(mon);
     // the strength, with the level only for a cast from a slot
     let level = attack.map_or(0, |a| i32::from(a.max));
     let rolled = roll_monster_amount(&spl, level, &mut world.rng);
@@ -505,10 +508,11 @@ pub fn cast_self(world: &mut World, mon: ActiveMonsterId, spl: &Spell, level: i3
             mark_spell_slot(world, mon, out);
         }
         for s in effects.iter() {
-            if s.ability == Ability::Poison
-                && let Some(m) = world.active_monsters.peek_mut(mon)
-            {
-                m.poison = m.poison.wrapping_add(s.amount(value) as i16);
+            if s.ability == Ability::Poison {
+                if let Some(m) = world.active_monsters.peek_mut(mon) {
+                    m.poison = m.poison.wrapping_add(s.amount(value) as i16);
+                }
+                world.active_monsters.mark_dirty(mon);
             }
         }
     } else {
