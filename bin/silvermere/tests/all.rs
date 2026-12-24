@@ -11,6 +11,7 @@ mod backup_cli;
 mod backup_schedule;
 mod cleanup_store;
 mod cli;
+mod deletion_cleanup;
 mod docs_in_sync;
 mod first_start;
 mod inventory_persist;

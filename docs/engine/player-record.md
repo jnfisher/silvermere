@@ -33,8 +33,9 @@ The persistence requests and their rows:
 | `PersistRequest::DeleteCharacter { account }` | `delete_player` | `characters` |
 | `PersistRequest::Profile { account, record }` | `profile::save` | `character_profiles` |
 | `PersistRequest::EvilPoints { account, record }` | `profile::save_evil_points` | `evil_points` |
+| `PersistRequest::DeleteBankBook { account, bank }` | `profile::retire` | `bank_books` |
 
-All four are keyed by account: an account has one character. If that ever changes, the
+All are keyed by account: an account has one character. If that ever changes, the
 profile key (account or character slot) needs a decision from John.
 
 The gate reads the profile and evil-point rows at login (`gate::login_for`), and
@@ -200,8 +201,10 @@ the stat display does not show it for such a class.
 of a permanent end in the original's order: evil points kept (`evilkeep` percent unless
 the previous death was today), `deathdate = today`, the profile (with kept experience when
 both the player's `PlayerSettings::KEEPEXP` and the sysop's `keep_exp` are on), the reroll removed for a
-suicide (T-039), then the character row deleted. Gang, group and bank-book removal, the
-messages and the return to the menu belong to the calling cards.
+suicide (T-039), the gang (`remove_from_gang`; the suicide card has already removed it),
+the account's bank books (one `PersistRequest::DeleteBankBook` each), then the character
+row deleted. The group (`stop_following_all`), the messages and the return to the menu
+belong to the calling cards.
 
 Kept experience: above level 1, the larger of
 `new_calc_exp_needed(level/2) + 1` and a tenth of the experience, compared billions first.

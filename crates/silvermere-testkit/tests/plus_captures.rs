@@ -1,5 +1,5 @@
 //! The MBBS v10 MajorMUD Plus captures: each `plain.txt` is `raw_to_lines(raw.bin)` plus
-//! one send marker. They are kept apart from the twelve MBBSEmu T-005 scenarios because
+//! one send marker. They are kept apart from the thirteen MBBSEmu T-005 scenarios because
 //! they come from the real NT host and are fidelity evidence, not a replay target.
 
 use std::path::PathBuf;

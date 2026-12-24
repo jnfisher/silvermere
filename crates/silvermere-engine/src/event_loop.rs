@@ -425,6 +425,11 @@ pub enum PersistRequest {
         account: silvermere_types::ids::AccountId,
         book: silvermere_types::records::BankBook,
     },
+    /// Delete the account's bank book at `bank` (permanent character deletion).
+    DeleteBankBook {
+        account: silvermere_types::ids::AccountId,
+        bank: silvermere_types::ids::ShopNo,
+    },
     /// Save a room's live state.
     RoomState(Box<crate::world::RoomState>),
     /// Save a shop's stock levels (marked dirty, written back when its buffer is saved).

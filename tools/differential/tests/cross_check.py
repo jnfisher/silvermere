@@ -1,4 +1,4 @@
-"""Python and Rust normalisation agree on the twelve T-005 captures.
+"""Python and Rust normalisation agree on the thirteen T-005 captures.
 
 Runs `cargo run -p silvermere-testkit --bin normalise` over tests/captures/* and compares
 (name, fields with masks applied) event by event with normalise.events_for on the same raw.bin.
@@ -32,7 +32,7 @@ def rust_events(dirs):
 class CrossCheck(unittest.TestCase):
     def test_all_captures(self):
         dirs = sorted(os.path.dirname(p) for p in glob.glob(f"{ROOT}/tests/captures/*/script.json"))
-        self.assertEqual(len(dirs), 12)
+        self.assertEqual(len(dirs), 13)
         rust = rust_events(dirs)
         masks = normalise.load_masks()
         for d in dirs:

@@ -2,7 +2,7 @@
 
 Byte-level captures of the stock add-on on an **MBBS v10 R34** board, used as
 the behavioural oracle for silvermere's MajorMUD Plus support. They are kept
-apart from the twelve T-005 captures beside them: those replay the stock game
+apart from the thirteen T-005 captures beside them: those replay the stock game
 under MBBSEmu, while these come from the real NT host (MajorMUD 1.11p-WG3NT,
 Plus 1.0e-WG3NT, `Feb 17 2005 11:12:51`), where the add-on receives input
 normally.

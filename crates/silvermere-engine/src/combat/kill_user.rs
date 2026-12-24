@@ -66,8 +66,7 @@ pub fn knock_out_user(world: &mut World, id: SessionId) {
 /// Not carried: the developer-mode error reports (logged instead) and the split-screen
 /// mode's ending. Belonging to other cards and reached through their stand-ins:
 /// `cleanup_when_user_leaves` (T-034, T-043), the spells' ending messages (T-050), the item
-/// abilities taken back (`unequip_apply_item_abilities`: `recalculate` rebuilds them),
-/// `remove_from_gang` (T-044) and the bankbooks' removal (T-042).
+/// abilities taken back (`unequip_apply_item_abilities`: `recalculate` rebuilds them).
 pub fn check_kill_user(world: &mut World, id: SessionId) -> KillOutcome {
     let Some(plr) = player(world, id).cloned() else {
         return KillOutcome::Alive;
@@ -353,7 +352,6 @@ pub fn check_kill_user(world: &mut World, id: SessionId) -> KillOutcome {
     // no lives left: the character is gone
     let today = world.today;
     profile::retire(world, id, today, Retire::LastLife);
-    // the gang (T-044) and the bank books (T-042)
     tell_user(world, id, Msg::NoLivesRemaining);
     show_menu(world, id);
     // back to the main menu

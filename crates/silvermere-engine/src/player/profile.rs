@@ -201,13 +201,12 @@ pub enum Retire {
 }
 
 /// The bookkeeping of a character's permanent end, in this order: the evil points,
-/// `deathdate`, the profile with kept experience, leaving the top list, then
-/// `delete_player` and `clear_player`.
+/// `deathdate`, the profile with kept experience, leaving the top list, the gang
+/// (`remove_from_gang`), the account's bank books, then `delete_player` and `clear_player`.
 ///
-/// The gang (`remove_from_gang`, T-044), the group (`stop_following`, T-043), the bank
-/// books (T-042), the messages and the return to the menu
-/// belong to the death and suicide card (T-033), which calls this.
-pub fn retire(world: &mut World, id: SessionId, today: i64, _why: Retire) {
+/// The group (`stop_following_all`), the messages and the return to the menu belong to
+/// the death and suicide card, which calls this.
+pub fn retire(world: &mut World, id: SessionId, today: i64, why: Retire) {
     save_evil_points(world, id, today);
     let keepsome = match world.sessions.get_mut(&id) {
         Some(s) => match s.character.as_mut() {
@@ -224,5 +223,46 @@ pub fn retire(world: &mut World, id: SessionId, today: i64, _why: Retire) {
     // last life stayed listed until the next start-up. Every deleted character leaves the
     // list here (T-039).
     world.remove_from_top_list(id);
+    // The gang and bank books go only with a permanent deletion. A last-life death still
+    // has the gang; the suicide card removes it first, so this call is a no-op there.
+    match why {
+        Retire::LastLife | Retire::Suicide => {
+            let gang = world
+                .session(id)
+                .and_then(|s| s.player())
+                .map(|p| p.gang.clone())
+                .unwrap_or_default();
+            if !gang.is_empty() {
+                crate::gangs::remove_from_gang(world, id, &gang);
+            }
+            if let Some(account) = world
+                .session(id)
+                .and_then(|s| s.account.as_ref())
+                .map(|a| a.id)
+            {
+                remove_bank_books(world, account);
+            }
+        }
+    }
     super::save::delete_player(world, id);
+}
+
+/// Removes every bank book of `account` and queues a delete for each one. Books with a
+/// zero balance go too: none belongs to the account's next character.
+fn remove_bank_books(world: &mut World, account: AccountId) {
+    let banks: Vec<silvermere_types::ids::ShopNo> = world
+        .bank_books
+        .keys()
+        .filter(|(a, _)| *a == account)
+        .map(|(_, bank)| *bank)
+        .collect();
+    for bank in banks {
+        world.bank_books.remove(&(account, bank));
+        world
+            .outbox
+            .push(EngineOutput::Persist(PersistRequest::DeleteBankBook {
+                account,
+                bank,
+            }));
+    }
 }
