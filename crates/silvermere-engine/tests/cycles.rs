@@ -756,6 +756,32 @@ fn random_event_text_goes_to_the_room() {
     );
 }
 
+// A stale room-monster entry removed by a random event marks the room for saving.
+#[test]
+fn random_event_stale_slot_removal_is_persisted() {
+    use common::{TestClock, drain_persist};
+    use silvermere_engine::{Engine, PersistRequest};
+    let mut run = Run::new();
+    let id = kang(&mut run);
+    let key = RoomKey::new(1, special_rooms()[0]);
+    run.world.active_monsters.insert(active_monster(5, 1));
+    {
+        let rs = run.world.room_state.get_mut(&key).unwrap();
+        rs.monsters[0] = ActiveMonsterId(5);
+        rs.monsters[1] = ActiveMonsterId(6);
+    }
+    run.world.cycles.order = vec![id];
+    let world = std::mem::replace(&mut run.world, common::tiny_world(1));
+    let (tx, rx) = std::sync::mpsc::channel();
+    let mut eng = Engine::new(world, TestClock::new(), SeededRng::new(1), tx);
+    silvermere_engine::cycles::slow::perform_random_event(&mut eng.world, 0);
+    let reqs = drain_persist(&mut eng, &rx);
+    assert!(reqs.iter().any(|r| matches!(
+        r,
+        PersistRequest::RoomState(s) if s.key == key && s.monsters[1] == ActiveMonsterId(0)
+    )));
+}
+
 // A permutation of the sessions, new every slow cycle.
 #[test]
 fn shuffled_sessions_is_a_permutation() {

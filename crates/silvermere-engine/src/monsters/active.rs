@@ -523,12 +523,24 @@ pub fn save_known_monster(world: &mut World, n: MonsterNo) {
     }
 }
 
-/// Puts a monster in the first free slot of the room's list; `None` when the room is
-/// unknown or full.
-pub fn add_monster_to_room(world: &mut World, room: RoomKey, n: ActiveMonsterId) -> Option<usize> {
+/// Puts a monster in the first free slot of the room's list without writing the room:
+/// for a caller that also updates the room's counters before saving it once.
+pub(crate) fn add_monster_to_room_unsaved(
+    world: &mut World,
+    room: RoomKey,
+    n: ActiveMonsterId,
+) -> Option<usize> {
     let s = world.room_state.get_mut(&room)?;
     let i = s.monsters.iter().position(|m| m.0 == 0)?;
     s.monsters[i] = n;
+    Some(i)
+}
+
+/// Puts a monster in the first free slot of the room's list; `None` when the room is
+/// unknown or full.
+pub fn add_monster_to_room(world: &mut World, room: RoomKey, n: ActiveMonsterId) -> Option<usize> {
+    let i = add_monster_to_room_unsaved(world, room, n)?;
+    save_room(world, room);
     Some(i)
 }
 
@@ -538,9 +550,13 @@ pub fn take_monster_from_room(
     room: RoomKey,
     n: ActiveMonsterId,
 ) -> Option<usize> {
-    let s = world.room_state.get_mut(&room)?;
-    let i = s.monsters.iter().position(|m| *m == n)?;
-    s.monsters[i] = ActiveMonsterId(0);
+    let i = {
+        let s = world.room_state.get_mut(&room)?;
+        let i = s.monsters.iter().position(|m| *m == n)?;
+        s.monsters[i] = ActiveMonsterId(0);
+        i
+    };
+    save_room(world, room);
     Some(i)
 }
 
@@ -560,10 +576,12 @@ pub fn remove_active_monster(world: &mut World, n: ActiveMonsterId, settime: boo
         room: mon.genroom,
     };
     if let Some(ctl) = world.room(genkey).map(|r| r.ctlroom) {
+        let mut changed = false;
         if let Some(s) = world.room_state.get_mut(&genkey)
             && s.nummonsters > 0
         {
             s.nummonsters -= 1;
+            changed = true;
         }
         if ctl.0 != 0 {
             // the controlling room is the room itself or another of the same map
@@ -571,29 +589,41 @@ pub fn remove_active_monster(world: &mut World, n: ActiveMonsterId, settime: boo
                 map: mon.map,
                 room: ctl,
             };
-            if let Some(s) = world.room_state.get_mut(&c)
+            if c == genkey {
+                if let Some(s) = world.room_state.get_mut(&genkey)
+                    && s.areacount > 0
+                {
+                    s.areacount -= 1;
+                    changed = true;
+                }
+            } else if let Some(s) = world.room_state.get_mut(&c)
                 && s.areacount > 0
             {
                 s.areacount -= 1;
-                if c != genkey {
-                    save_room(world, c);
-                }
+                save_room(world, c);
             }
         }
-        save_room(world, genkey);
+        if changed {
+            save_room(world, genkey);
+        }
     }
     let here = RoomKey {
         map: mon.map,
         room: mon.room,
     };
-    if let Some(s) = world.room_state.get_mut(&here) {
+    let here_changed = world.room_state.get_mut(&here).is_some_and(|s| {
+        let mut changed = false;
         for m in &mut s.monsters {
             if *m == n {
                 *m = ActiveMonsterId(0);
+                changed = true;
             }
         }
+        changed
+    });
+    if here_changed {
+        save_room(world, here);
     }
-    save_room(world, here);
     if let Some(k) = world.monsters.get_mut(&mon.knownnum)
         && k.curalive > 0
     {

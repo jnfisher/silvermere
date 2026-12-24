@@ -641,7 +641,7 @@ fn the_right_password_carries_it_out() {
     assert_deleted(&h, id);
 }
 
-// commit_suicide: he no longer counts as having searched the room.
+// a suicide clears his search flag and marks the room changed.
 #[test]
 fn suicide_clears_the_search_flags() {
     let mut h = Harness::new();
@@ -650,9 +650,15 @@ fn suicide_clears_the_search_flags() {
     let st = h.engine.world.room_state.get_mut(&start()).unwrap();
     st.searchers = 1;
     st.foundmask = 1;
+    let mark = h.log.len();
     h.line(id, "suicide now");
     let st = &h.engine.world.room_state[&start()];
     assert_eq!((st.searchers, st.foundmask), (0, 0));
+    assert!(h.log[mark..].iter().any(|o| matches!(
+        o,
+        EngineOutput::Persist(PersistRequest::RoomState(s))
+            if s.key == start() && s.searchers == 0 && s.foundmask == 0
+    )));
 }
 
 // ---------------------------------------------------------------------------------------

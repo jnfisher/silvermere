@@ -32,6 +32,7 @@ use super::exits::{DirNames, exits_msg};
 use super::light::can_see;
 use super::room_items::items_msg;
 use super::who::UserList;
+use crate::items::room_items::mark_changed;
 use crate::world::World;
 
 /// Evil points from which a character is an Outlaw.
@@ -450,13 +451,10 @@ fn also_here(world: &mut World, id: SessionId, key: RoomKey, palette: Palette) -
             if listed_there {
                 tracing::warn!(monster = monnum.0, room = ?key, own = ?own, "monbadroom");
                 clear_slot(world, key, i);
-            } else if let Some(m) = world
-                .active_monsters
-                .values_mut()
-                .find(|m| m.number == monnum)
-            {
+            } else if let Some(m) = world.active_monsters.peek_mut(monnum) {
                 m.room = key.room;
                 m.map = key.map;
+                world.active_monsters.mark_dirty(monnum);
             }
             continue;
         }
@@ -520,4 +518,5 @@ fn clear_slot(world: &mut World, key: RoomKey, i: usize) {
     if let Some(s) = world.room_state.get_mut(&key) {
         s.monsters[i] = ActiveMonsterId(0);
     }
+    mark_changed(world, key);
 }

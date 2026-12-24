@@ -24,7 +24,9 @@ use silvermere_engine::monsters::visibility::monster_can_see_user;
 use silvermere_engine::movement::move_user;
 use silvermere_engine::tell::palette_of;
 use silvermere_engine::world::blank;
-use silvermere_engine::{Engine, EngineInput, EngineOutput, SeededRng, SessionId, World};
+use silvermere_engine::{
+    Engine, EngineInput, EngineOutput, PersistRequest, SeededRng, SessionId, World,
+};
 use silvermere_rules::combat::Move;
 use silvermere_text::strip_ansi;
 use silvermere_types::enums::{
@@ -1138,7 +1140,7 @@ fn monster_texts_match_the_generated_families() {
 
 // `%s moves to attack %s.` to the room when a player starts on a
 // monster; `%s appears!` when the attacking monster is missing from
-// its room's list (it is put back).
+// its room's list (it is put back and the room marked changed).
 #[test]
 fn moves_to_attack_and_appears() {
     let mut w = world();
@@ -1162,8 +1164,11 @@ fn moves_to_attack_and_appears() {
     *slots.iter_mut().find(|s| **s == rat).unwrap() = ActiveMonsterId(0);
     reset(&mut w, rat, &[]);
     text(&mut w, id);
-    attack_monster_user(&mut w, rat, id);
-    let ls = text(&mut w, id);
+    let (tx, rx) = std::sync::mpsc::channel();
+    let mut eng = Engine::new(w, TestClock::new(), SeededRng::new(36), tx);
+    let w = &mut eng.world;
+    attack_monster_user(w, rat, id);
+    let ls = text(w, id);
     let appears = ls
         .iter()
         .find(|l| l.ends_with("appears!"))
@@ -1171,6 +1176,11 @@ fn moves_to_attack_and_appears() {
         .clone();
     assert!(static_pattern("summoned_appears").is_match(&appears));
     assert!(w.room_state[&key].monsters.contains(&rat), "put back");
+    let reqs = common::drain_persist(&mut eng, &rx);
+    assert!(reqs.iter().any(|r| matches!(
+        r,
+        PersistRequest::RoomState(s) if s.key == key && s.monsters.contains(&rat)
+    )));
     insta::assert_snapshot!("moves_to_attack_and_appears", format!("{moves}\n{appears}"));
 }
 

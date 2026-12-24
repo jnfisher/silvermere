@@ -772,11 +772,7 @@ pub fn attack_monster_user(
                 mon: mon.name.clone(),
             },
         );
-        if let Some(s) = world.room_state.get_mut(&mkey)
-            && let Some(slot) = s.monsters.iter_mut().find(|n| n.0 == 0)
-        {
-            *slot = monnum;
-        }
+        crate::monsters::active::add_monster_to_room(world, mkey, monnum);
     }
     if mon.room != plr.room || mon.map != plr.map {
         return None;

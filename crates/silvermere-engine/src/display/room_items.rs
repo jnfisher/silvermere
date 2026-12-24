@@ -9,6 +9,7 @@ use silvermere_types::ids::{ItemNo, RoomKey, SessionId};
 use silvermere_types::records::{Coins, RoomItem};
 use silvermere_types::sizes::NHIDITEMS;
 
+use crate::items::room_items::mark_changed;
 use crate::world::World;
 
 /// The coin words (singular for one, else plural) with the runic coins under the sysop's
@@ -46,8 +47,9 @@ pub(crate) fn coin_words(world: &World, coins: &Coins) -> Vec<String> {
 /// out in the reverse of the order their first slot has (`large sign, newbie manual` for
 /// room 1/2140, whose slots hold 1098 then 11). Slots whose item no longer exists are
 /// emptied.
-fn tally<const N: usize>(world: &World, slots: &mut [RoomItem; N]) -> Vec<(ItemNo, i32)> {
+fn tally<const N: usize>(world: &World, slots: &mut [RoomItem; N]) -> (Vec<(ItemNo, i32)>, bool) {
     let mut list: [(ItemNo, i32); N] = [(ItemNo(0), 0); N];
+    let mut changed = false;
     for s in slots.iter_mut() {
         if s.item.0 == 0 {
             continue;
@@ -58,11 +60,15 @@ fn tally<const N: usize>(world: &World, slots: &mut [RoomItem; N]) -> Vec<(ItemN
                 uses: s.uses,
                 count: 0,
             };
+            changed = true;
             continue;
         }
         add(&mut list, s.item, s.count);
     }
-    list.into_iter().filter(|(n, _)| n.0 != 0).collect()
+    (
+        list.into_iter().filter(|(n, _)| n.0 != 0).collect(),
+        changed,
+    )
 }
 
 /// One item into the tally.
@@ -102,9 +108,12 @@ fn item_words(world: &World, list: &[(ItemNo, i32)]) -> Vec<String> {
 pub fn items_here(world: &mut World, key: RoomKey) -> Option<String> {
     let mut state = world.room_state.get(&key)?.clone();
     let mut words = coin_words(world, &state.coins);
-    let list = tally(world, &mut state.items);
+    let (list, changed) = tally(world, &mut state.items);
     words.extend(item_words(world, &list));
     world.room_state.insert(key, state);
+    if changed {
+        mark_changed(world, key);
+    }
     (!words.is_empty()).then(|| words.join(", "))
 }
 
@@ -133,6 +142,7 @@ pub fn search_room(world: &mut World, id: SessionId) -> bool {
     let mut words = coin_words(world, &state.hidcoins);
     let mut list = [(ItemNo(0), 0); NHIDITEMS];
     let mut searched = false;
+    let mut changed = false;
     for i in 0..NHIDITEMS {
         let s = state.hiditems[i];
         if s.item.0 == 0 {
@@ -146,6 +156,7 @@ pub fn search_room(world: &mut World, id: SessionId) -> bool {
                         state.foundmask |= 1 << i;
                     }
                     searched = true;
+                    changed = true;
                     // (sic) a byte: past 255 it starts again from 0
                     state.searchers = state.searchers.wrapping_add(1);
                     add(&mut list, s.item, s.count);
@@ -154,12 +165,16 @@ pub fn search_room(world: &mut World, id: SessionId) -> bool {
             None => {
                 state.hiditems[i].item = ItemNo(0);
                 state.hiditems[i].count = 0;
+                changed = true;
             }
         }
     }
     let list: Vec<(ItemNo, i32)> = list.into_iter().filter(|(n, _)| n.0 != 0).collect();
     words.extend(item_words(world, &list));
     world.room_state.insert(key, state);
+    if changed {
+        mark_changed(world, key);
+    }
     if searched && let Some(p) = world.session_mut(id).and_then(|s| s.character.as_mut()) {
         p.status |= PlayerStatus::SEARCHED;
     }

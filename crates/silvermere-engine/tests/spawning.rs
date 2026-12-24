@@ -12,7 +12,9 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::time::Duration;
 
 use common::{TestClock, drain, enter, test_config, tiny_snapshot};
-use silvermere_engine::monsters::active::remove_active_monster;
+use silvermere_engine::monsters::active::{
+    add_monster_to_room, remove_active_monster, take_monster_from_room,
+};
 use silvermere_engine::monsters::following::fast_update_monster;
 use silvermere_engine::monsters::generate::{Request, generate_monster};
 use silvermere_engine::monsters::move_monster::{Moved, move_monster};
@@ -1316,4 +1318,57 @@ fn any_action_target_finds_a_cached_monster_by_part_of_its_name() {
         Target::Monster
     ));
     assert!(matches!(find_any_action_target(&w, "elf"), Target::None));
+}
+
+// A spawn writes the room once, with both the monster slot and the room's counters.
+#[test]
+fn generate_monster_persists_the_room_once() {
+    let (tx, rx) = std::sync::mpsc::channel();
+    let mut eng = Engine::new(world(), TestClock::new(), SeededRng::new(35), tx);
+    let req = Request {
+        areatype: -1,
+        monnum: MonsterNo(1),
+        minlevel: 0,
+        maxlevel: 0,
+        owner: None,
+        ally: false,
+        force: true,
+    };
+    let m = generate_monster(&mut eng.world, key(NORMAL), req).expect("placed");
+    let reqs = common::drain_persist(&mut eng, &rx);
+    let rooms: Vec<_> = reqs
+        .iter()
+        .filter_map(|r| match r {
+            PersistRequest::RoomState(s) if s.key == key(NORMAL) => Some(s),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(rooms.len(), 1, "one room write per spawn");
+    assert!(rooms[0].monsters.contains(&m));
+    assert_eq!(rooms[0].nummonsters, 1);
+}
+
+// The room monster-list add/take helpers mark the room changed themselves.
+#[test]
+fn room_list_helpers_persist_the_room() {
+    let (tx, rx) = std::sync::mpsc::channel();
+    let mut eng = Engine::new(world(), TestClock::new(), SeededRng::new(35), tx);
+    let k = key(NORMAL);
+    let m = {
+        let w = &mut eng.world;
+        let m = place(w, 1, NORMAL);
+        assert!(take_monster_from_room(w, k, m).is_some());
+        m
+    };
+    let reqs = common::drain_persist(&mut eng, &rx);
+    assert!(reqs.iter().any(|r| matches!(
+        r,
+        PersistRequest::RoomState(s) if s.key == k && !s.monsters.contains(&m)
+    )));
+    assert!(add_monster_to_room(&mut eng.world, k, m).is_some());
+    let reqs = common::drain_persist(&mut eng, &rx);
+    assert!(reqs.iter().any(|r| matches!(
+        r,
+        PersistRequest::RoomState(s) if s.key == k && s.monsters.contains(&m)
+    )));
 }

@@ -14,8 +14,8 @@ use silvermere_engine::player_session::Caps;
 use silvermere_engine::scheduler::Clock;
 use silvermere_engine::world::blank;
 use silvermere_engine::{
-    Engine, EngineInput, EngineOutput, PlayerSession, SeededRng, SessionId, World, WorldSnapshot,
-    clear_player,
+    Engine, EngineInput, EngineOutput, PersistRequest, PlayerSession, SeededRng, SessionId, World,
+    WorldSnapshot, clear_player,
 };
 use silvermere_types::config::GameConfig;
 use silvermere_types::enums::{InGame, MessageLevel, SessionState, StatlineMode};
@@ -197,6 +197,25 @@ pub fn drain(rx: &Receiver<EngineOutput>) -> Vec<EngineOutput> {
         out.push(o);
     }
     out
+}
+
+/// Flushes the world's queued output through an engine and returns its persistence
+/// requests.
+pub fn drain_persist(
+    engine: &mut Engine<TestClock, SeededRng>,
+    rx: &Receiver<EngineOutput>,
+) -> Vec<PersistRequest> {
+    engine.handle(EngineInput::Custom {
+        session: None,
+        run: Box::new(|_| {}),
+    });
+    drain(rx)
+        .into_iter()
+        .filter_map(|o| match o {
+            EngineOutput::Persist(r) => Some(r),
+            _ => None,
+        })
+        .collect()
 }
 
 /// Puts a playing character named `name` into `room` (map 1) on a fresh session and

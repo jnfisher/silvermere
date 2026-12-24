@@ -77,11 +77,6 @@ pub fn find_action_target(
     let mut options: Vec<String> = Vec::new();
     let mut found = Found::None;
     if flags.monsters {
-        let mons: Vec<_> = world
-            .room_state
-            .get(&key)
-            .map(|rs| rs.monsters.iter().copied().filter(|n| n.0 != 0).collect())
-            .unwrap_or_default();
         let passes: &[Option<bool>] = if flags.charmed_last {
             &[Some(false), Some(true)]
         } else {
@@ -92,8 +87,20 @@ pub fn find_action_target(
             let mut dropped = false;
             for _ in 0..MAX_PASSES {
                 let typed = words.join(" ");
-                for &n in &mons {
+                let slots = world
+                    .room_state
+                    .get(&key)
+                    .map(|rs| rs.monsters)
+                    .unwrap_or_default();
+                for (i, &n) in slots.iter().enumerate() {
+                    if n.0 == 0 {
+                        continue;
+                    }
                     let Some(m) = combat::monster(world, n) else {
+                        if let Some(rs) = world.room_state.get_mut(&key) {
+                            rs.monsters[i] = ActiveMonsterId(0);
+                        }
+                        crate::items::room_items::mark_changed(world, key);
                         continue;
                     };
                     if let Some(c) = charmed
