@@ -33,6 +33,9 @@ pub fn check_kill_monster(
     monnum: ActiveMonsterId,
     killer: Option<SessionId>,
 ) -> bool {
+    if monnum == crate::monsters::active::NOACTNUM {
+        return false;
+    }
     // the game is handed the record: the cache is not touched
     let mon = world.active_monsters.peek(monnum).cloned();
     let Some(mon) = mon.or_else(|| monster(world, monnum).cloned()) else {

@@ -146,6 +146,10 @@ Stated here so they are not read as differences from a stock install.
   `tfsrdl`/`tfspfx`/`tfspst` behaviour is not known, so silvermere does what MBBSEmu does:
   each line loses its leading and trailing blanks, and the file's text ends at its first blank
   line. A real GSBL kernel may differ ([room code](../crates/silvermere-engine/src/display/room.rs)).
+- **The active-monster sentinel 65535 is not a monster.** Silvermere skips 65535 when
+  allocating a new active-monster number, ignores records numbered 65535 on load, never
+  frees a record numbered 65535, and returns no monster for that number
+  ([active-monster code](../crates/silvermere-engine/src/monsters/active.rs)).
 - **MAP sends a `%` as it stands.** The original passed each line of a room's map file to `prf` as its
   format string, so a `%` in the file was read as a format. silvermere sends the
   line literally; no stock map file has a `%` ([info code](../crates/silvermere-engine/src/commands/info.rs)).

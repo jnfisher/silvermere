@@ -1372,3 +1372,193 @@ fn room_list_helpers_persist_the_room() {
         PersistRequest::RoomState(s) if s.key == k && s.monsters.contains(&m)
     )));
 }
+
+// A knocked-down monster that gets up in the fast pass stays clean; the move pass's
+// knocked-down turn marks it changed.
+// MBBSEmu run of the original (2026-12-24): a smashed-down monster was saved with
+// the knocked-down flag and its down rounds, and a later write cleared them.
+#[test]
+fn down_rounds_are_quiet_in_the_fast_pass_but_dirty_in_the_move() {
+    let mut w = world();
+    let m = place(&mut w, 1, ARENA);
+    {
+        let mon = w.active_monsters.peek_mut(m).unwrap();
+        mon.flags.insert(ActiveMonsterFlags::DOWN);
+        mon.downrounds = 1;
+    }
+    assert!(!w.active_monsters.is_dirty(m));
+    fast_update_monster(&mut w, m);
+    assert!(!w.active_monsters.is_dirty(m));
+
+    let m = place(&mut w, 1, ARENA);
+    {
+        let mon = w.active_monsters.peek_mut(m).unwrap();
+        mon.flags.insert(ActiveMonsterFlags::DOWN);
+        mon.downrounds = 1;
+    }
+    assert!(!w.active_monsters.is_dirty(m));
+    assert_eq!(
+        move_monster(&mut w, m, Direction::North, None, false),
+        Moved::No
+    );
+    assert!(w.active_monsters.is_dirty(m));
+}
+
+// A clean guard that rises takes no extra mover place.
+// MBBSEmu run of the original (2026-12-24): a smashed-down monster was saved with
+// the knocked-down flag and its down rounds, and a later write cleared them; the rise
+// left it clean.
+#[test]
+fn a_risen_guard_does_not_take_an_extra_mover_place() {
+    let mut w = world();
+    add_known(&mut w, 68, MonsterType::Guard, 0);
+    let g = place(&mut w, 68, ARENA);
+    {
+        let mon = w.active_monsters.peek_mut(g).unwrap();
+        mon.flags.insert(ActiveMonsterFlags::DOWN);
+        mon.downrounds = 1;
+    }
+    assert!(!w.active_monsters.is_dirty(g));
+    fast_update_monster(&mut w, g);
+    assert!(!w.active_monsters.is_dirty(g));
+    w.spawn.mediummoved = 3;
+    silvermere_engine::monsters::following::medium_update_monster(&mut w, g);
+    assert_eq!(w.spawn.mediummoved, 3);
+}
+
+// Saving a clean monster writes nothing; a changed one still writes.
+// MBBSEmu run of the original (2026-12-24): an untouched generated active monster
+// stayed at its single inserted row across save cycles, while changed active monsters
+// were written again.
+#[test]
+fn saving_a_clean_monster_writes_nothing() {
+    use silvermere_engine::{EngineInput, PersistRequest};
+    let (tx, rx) = std::sync::mpsc::channel();
+    let mut eng = Engine::new(world(), TestClock::new(), SeededRng::new(35), tx);
+    let m = place(&mut eng.world, 1, NORMAL);
+    eng.handle(EngineInput::Custom {
+        session: None,
+        run: Box::new(|_| {}),
+    });
+    let _ = drain(&rx);
+    silvermere_engine::monsters::active::save_active_monster(&mut eng.world, m);
+    eng.handle(EngineInput::Custom {
+        session: None,
+        run: Box::new(|_| {}),
+    });
+    assert!(
+        !drain(&rx)
+            .iter()
+            .any(|o| matches!(o, EngineOutput::Persist(PersistRequest::ActiveMonster(_)))),
+        "clean monster was not written"
+    );
+    w_hp(&mut eng.world, m);
+    silvermere_engine::monsters::active::save_active_monster(&mut eng.world, m);
+    eng.handle(EngineInput::Custom {
+        session: None,
+        run: Box::new(|_| {}),
+    });
+    assert!(
+        drain(&rx)
+            .iter()
+            .any(|o| matches!(o, EngineOutput::Persist(PersistRequest::ActiveMonster(_)))),
+        "changed monster was written"
+    );
+}
+
+fn w_hp(w: &mut World, m: ActiveMonsterId) {
+    w.active_monsters.peek_mut(m).unwrap().hp -= 1;
+}
+
+// Silvermere's documented normalization (docs/differences.md): removing, killing or
+// deleting 65535 leaves the record and room state alone, frees nothing, and writes
+// nothing.
+#[test]
+fn removing_or_deleting_65535_leaves_the_record_alone() {
+    use silvermere_engine::EngineInput;
+    use silvermere_engine::world::blank;
+    let (tx, rx) = std::sync::mpsc::channel();
+    let mut eng = Engine::new(world(), TestClock::new(), SeededRng::new(35), tx);
+    let mut sentinel = blank::clear_active_monster(silvermere_engine::monsters::active::NOACTNUM);
+    sentinel.map = silvermere_types::ids::MapId(1);
+    sentinel.room = RoomId(ARENA);
+    sentinel.genroom = RoomId(ARENA);
+    sentinel.hp = -1;
+    eng.world.active_monsters.insert(sentinel);
+    let k = key(ARENA);
+    {
+        let rs = eng.world.room_state.get_mut(&k).unwrap();
+        rs.nummonsters = 1;
+        rs.monsters[0] = silvermere_engine::monsters::active::NOACTNUM;
+    }
+    eng.handle(EngineInput::Custom {
+        session: None,
+        run: Box::new(|_| {}),
+    });
+    let _ = drain(&rx);
+    remove_active_monster(
+        &mut eng.world,
+        silvermere_engine::monsters::active::NOACTNUM,
+        true,
+    );
+    assert!(!silvermere_engine::combat::check_kill_monster(
+        &mut eng.world,
+        silvermere_engine::monsters::active::NOACTNUM,
+        None,
+    ));
+    assert!(
+        eng.world
+            .active_monsters
+            .peek(silvermere_engine::monsters::active::NOACTNUM)
+            .is_some()
+    );
+    assert_eq!(eng.world.room_state[&k].nummonsters, 1);
+    assert_eq!(
+        eng.world.room_state[&k].monsters[0],
+        silvermere_engine::monsters::active::NOACTNUM
+    );
+    silvermere_engine::monsters::active::delete_active_record(
+        &mut eng.world,
+        silvermere_engine::monsters::active::NOACTNUM,
+    );
+    assert!(
+        eng.world
+            .active_monsters
+            .peek(silvermere_engine::monsters::active::NOACTNUM)
+            .is_some()
+    );
+    let hits = eng.world.active_monsters.cache().hits();
+    let last = eng.world.active_monsters.cache().last_used_slot();
+    assert!(
+        eng.world
+            .active_monsters
+            .by_number(silvermere_engine::monsters::active::NOACTNUM)
+            .is_none()
+    );
+    assert!(
+        silvermere_engine::combat::monster_slot(
+            &eng.world,
+            silvermere_engine::monsters::active::NOACTNUM
+        )
+        .is_none()
+    );
+    assert_eq!(eng.world.active_monsters.cache().hits(), hits);
+    assert_eq!(eng.world.active_monsters.cache().last_used_slot(), last);
+    assert!(
+        !eng.world
+            .active_monsters
+            .numbers
+            .waiting()
+            .any(|n| n == silvermere_engine::monsters::active::NOACTNUM)
+    );
+    eng.handle(EngineInput::Custom {
+        session: None,
+        run: Box::new(|_| {}),
+    });
+    let drained = drain(&rx);
+    assert!(!drained.iter().any(|o| matches!(
+        o,
+        EngineOutput::Persist(PersistRequest::ActiveMonsterDelete(n))
+            if *n == silvermere_engine::monsters::active::NOACTNUM
+    )));
+}

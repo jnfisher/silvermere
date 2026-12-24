@@ -292,3 +292,38 @@ fn an_area_blast_shows_each_player_his_figures_of_the_moment() {
         [line("Alf"), prompt(100), line("you"), prompt(90)].concat()
     );
 }
+
+// A failed or successful area cast marks the caster changed even when the cost is 0
+// and the record is otherwise unchanged.
+// MBBSEmu run of the original (2026-12-24): a monster's area cast left its record
+// unchanged and the next buffer save still wrote its row.
+#[test]
+fn area_casts_mark_the_caster_dirty() {
+    let mut w = fx::world();
+    let _a = enter(&mut w, "Alf", ROOM);
+    let shaman = spawn(&mut w, SHAMAN, ROOM);
+    crate::monsters::active::save_active_monster(&mut w, shaman);
+    assert!(!w.active_monsters.is_dirty(shaman));
+    // no attack slot: 100% chance, no energy, a lasting spell on self/room
+    let n = add_spell(
+        &mut w,
+        area(976, SpellTarget::FullArea, 4, 7, &[(Ability::Damage, 0)]),
+    );
+    assert_eq!(
+        monster_area_cast(&mut w, shaman, None, n, 0),
+        AreaCastResult::Cast
+    );
+    assert!(w.active_monsters.is_dirty(shaman));
+
+    crate::monsters::active::save_active_monster(&mut w, shaman);
+    assert!(!w.active_monsters.is_dirty(shaman));
+    w.monsters.get_mut(&SHAMAN).unwrap().attacks[1].min = 0;
+    w.monsters.get_mut(&SHAMAN).unwrap().attacks[1].energy = 0;
+    let before = combat::monster(&w, shaman).unwrap().clone();
+    assert_eq!(
+        monster_area_cast(&mut w, shaman, Some(1), QUAKE, 10),
+        AreaCastResult::Cast
+    );
+    assert_eq!(*combat::monster(&w, shaman).unwrap(), before);
+    assert!(w.active_monsters.is_dirty(shaman));
+}

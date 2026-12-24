@@ -1180,3 +1180,57 @@ fn a_buff_caster_casts_on_itself() {
     cast_by_number(&mut w, m, SpellNo(36), 12, Some(id));
     assert_eq!(mon(&mut w, m).spells[1].spell, SpellNo(0));
 }
+
+// A cast marks the monster's record changed even when the cost and effects leave it
+// equal to the last written copy (a free cast, a failed or resisted one).
+// MBBSEmu run of the original (2026-12-24): a monster's single-target hit spell
+// (acid hits) cast at a player and its active-monster row was written at the next
+// buffer save.
+#[test]
+fn every_cast_marks_the_monster_dirty() {
+    use silvermere_engine::monsters::active::save_active_monster;
+    let (mut w, id, _, m) = scene(SHAMAN);
+    let slot = 1;
+    w.monsters.get_mut(&MonsterNo(SHAMAN)).unwrap().attacks[slot].energy = 0;
+    w.monsters.get_mut(&MonsterNo(SHAMAN)).unwrap().attacks[slot].min = 100;
+    plr(&mut w, id).mr = 0;
+    mon(&mut w, m).energy = 7;
+    save_active_monster(&mut w, m);
+    assert!(!w.active_monsters.is_dirty(m));
+    let before = mon(&mut w, m).clone();
+    assert_eq!(cast_at_player(&mut w, m, Some(slot), id, 0), R::Applied);
+    assert_eq!(*mon(&mut w, m), before);
+    assert!(w.active_monsters.is_dirty(m), "successful cost-0 cast");
+
+    // failed cast, cost 0
+    w.monsters.get_mut(&MonsterNo(SHAMAN)).unwrap().attacks[slot].min = 0;
+    save_active_monster(&mut w, m);
+    assert!(!w.active_monsters.is_dirty(m));
+    assert_eq!(cast_at_player(&mut w, m, Some(slot), id, 0), R::Failed);
+    assert!(w.active_monsters.is_dirty(m), "failed cost-0 cast");
+
+    // resisted cast, cost 0
+    w.monsters.get_mut(&MonsterNo(SHAMAN)).unwrap().attacks[slot].min = 100;
+    w.spells
+        .get_mut(&SpellNo(
+            w.monsters[&MonsterNo(SHAMAN)].attacks[slot].accuracy,
+        ))
+        .unwrap()
+        .resmode = ResistMode::Always;
+    let c = plr(&mut w, id);
+    (c.wil, c.mr) = (255, 191);
+    let mut resisted = false;
+    for _ in 0..200 {
+        mon(&mut w, m).energy = 7;
+        save_active_monster(&mut w, m);
+        let c = plr(&mut w, id);
+        (c.wil, c.mr) = (255, 191);
+        if cast_at_player(&mut w, m, Some(slot), id, 0) == R::Resisted {
+            resisted = true;
+            break;
+        }
+        text(&mut w, id);
+    }
+    assert!(resisted);
+    assert!(w.active_monsters.is_dirty(m), "resisted cost-0 cast");
+}

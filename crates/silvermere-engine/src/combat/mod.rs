@@ -168,7 +168,7 @@ impl component::Rng for PickRng<'_> {
 
 /// The slot of the active monster numbered `n`.
 pub fn monster_slot(world: &World, n: ActiveMonsterId) -> Option<ActiveSlot> {
-    if n.0 == 0 {
+    if n.0 == 0 || n == crate::monsters::active::NOACTNUM {
         return None;
     }
     // the cache walk (T-086), then the number index, not a scan: the start-up fill (T-076)

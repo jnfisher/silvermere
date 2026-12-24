@@ -70,7 +70,8 @@ pub fn medium_update_monster(world: &mut World, n: ActiveMonsterId) {
                 MonsterType::Guard => {
                     // a guard takes a mover place before the confusion test.
                     // `dirty` (changed since the last write) is the record differing
-                    // from its last saved copy.
+                    // from its last saved copy, apart from the fields that do not mark
+                    // it changed.
                     let dirty = world.active_monsters.is_dirty(n);
                     if (dirty || world.spawn.mediummoved < MAXMOVERS)
                         && !mon.flags.contains(ActiveMonsterFlags::FOUGHT)
