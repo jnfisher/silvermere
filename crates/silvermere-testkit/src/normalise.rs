@@ -8,7 +8,9 @@
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
+use std::sync::LazyLock;
 
+use regex::Regex;
 use serde::Deserialize;
 
 use crate::patterns::Event;
@@ -78,8 +80,21 @@ impl MaskSpec {
     }
 }
 
+static SGR: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\x1b\[[0-9;]*m").expect("SGR regex"));
+
+/// The silent-meditation exit's progress line is dots only, which the registry's loose
+/// `chargen_values` pattern also matches.
+fn is_exit_progress(line: &str) -> bool {
+    let plain = SGR.replace_all(line, "");
+    let s = plain.trim();
+    !s.is_empty() && s.bytes().all(|b| b == b'.')
+}
+
 /// Masks the random fields of `events`: a masked field keeps its key, its value becomes
 /// [`MASKED`], and its name is recorded in `Event::masked`.
+///
+/// Also performs the post-classification rename of a `chargen_values` event whose line (SGR
+/// stripped, trimmed) is one or more dots to `exit_progress`, after masking its fields.
 pub fn normalise(events: &[Event], masks: &MaskSpec) -> Vec<Event> {
     events
         .iter()
@@ -90,6 +105,9 @@ pub fn normalise(events: &[Event], masks: &MaskSpec) -> Vec<Event> {
                     *value = MASKED.to_owned();
                     e.masked.insert(field.clone());
                 }
+            }
+            if e.name == "chargen_values" && is_exit_progress(&e.line) {
+                e.name = "exit_progress".to_owned();
             }
             e
         })

@@ -191,6 +191,7 @@ def rejoin_steps(steps, kinds=KINDS):
 
 _DOTS = re.compile(r"^\.+$")
 _SGR = re.compile(r"\x1b\[[0-9;]*m")
+_MARKER = re.compile(r">>> (['\"])(.*)\1$")
 
 
 def _dot_progress(line):
@@ -200,6 +201,23 @@ def _dot_progress(line):
     return bool(_DOTS.match(_SGR.sub("", line or "").strip()))
 
 
+def _event_name(name, line):
+    """The registry's loose `chargen_values` also matches a line of dots: the exit's progress
+    line gets its own name. One event per line, so a line break among the dots (a real
+    difference) still shows as an extra event."""
+    if name == "chargen_values" and _dot_progress(line):
+        return "exit_progress"
+    return name
+
+
+def _event_fields(e, masks):
+    fields = {k: str(v) for k, v in e.fields.items() if v is not None}
+    for k in fields:
+        if _masked(masks, e.name, k):
+            fields[k] = MASKED
+    return fields
+
+
 def events_for(raw, sends, masks, registry=None):
     """Masked events of a whole run. `sends` as in `combined_lines`."""
     _, _, pt = load_play()
@@ -207,19 +225,34 @@ def events_for(raw, sends, masks, registry=None):
     lines, steps = combined_lines(raw, sends)
     out = []
     for e in registry.iter_events(lines):
-        fields = {k: str(v) for k, v in e.fields.items() if v is not None}
-        for k in fields:
-            if _masked(masks, e.name, k):
-                fields[k] = MASKED
         ev = {"step": steps[e.lineno] if e.lineno < len(steps) else steps[-1] if steps else 0,
-              "name": e.name, "cat": e.cat, "fields": fields}
+              "name": _event_name(e.name, e.line), "cat": e.cat,
+              "fields": _event_fields(e, masks)}
         if e.name == "unknown":
             ev["line"] = e.line
-        if e.name == "chargen_values" and _dot_progress(e.line):
-            # the registry's loose `chargen_values` also matches a line of dots: the exit's
-            # progress line gets its own name. One event per line, so a line break among the
-            # dots (a real difference) still shows as an extra event.
-            ev["name"] = "exit_progress"
+        out.append(ev)
+    return out
+
+
+def events_from_transcript(lines, masks, registry=None):
+    """Masked events of a plain transcript (`plain.txt` lines, with `>>> 'cmd'` markers).
+
+    Markers become sent markers as Rust's `PatternSet::classify_transcript` and the vendored
+    `capture.classify` do: the text between the matching outer quotes is taken literally, with
+    no escape decoding (markers such as `>>> '\\r'` and `>>> '\\x1b[A'` rely on this). Events have
+    the same shape as `events_for` except `step`, which the markers do not record."""
+    _, _, pt = load_play()
+    registry = registry or pt.Registry.load(data=False)
+    converted = []
+    for line in lines:
+        m = _MARKER.match(line)
+        converted.append(pt.sent_marker(m.group(2)) if m else line)
+    out = []
+    for e in registry.iter_events(converted):
+        ev = {"name": _event_name(e.name, e.line), "cat": e.cat,
+              "fields": _event_fields(e, masks)}
+        if e.name == "unknown":
+            ev["line"] = e.line
         out.append(ev)
     return out
 

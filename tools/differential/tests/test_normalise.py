@@ -39,6 +39,40 @@ class ExitProgress(unittest.TestCase):
         self.assertEqual(self.names(b"40   50   none   black\r\n"), ["chargen_values"])
 
 
+class TranscriptEvents(unittest.TestCase):
+    def test_markers_are_taken_literally_without_escape_decoding(self):
+        events = normalise.events_from_transcript(
+            [">>> '\\x1b[A'", "\\x1b[A", "[HP=35]:"], normalise.load_masks())
+        self.assertIn(("echo", {"cmd": "\\x1b[A"}),
+                      [(e["name"], e["fields"]) for e in events])
+        self.assertNotIn("step", events[0])
+
+    def test_dot_line_becomes_exit_progress(self):
+        events = normalise.events_from_transcript(
+            ["................"], normalise.load_masks())
+        self.assertEqual([e["name"] for e in events], ["exit_progress"])
+
+
+class AnchorSends(unittest.TestCase):
+    def test_burst_markers_move_onto_their_own_echoes_in_order(self):
+        raw = (b"[HP=35]:search\r\nSearching...\r\n"
+               b"[HP=35]:exp\r\nNothing.\r\n"
+               b"[HP=35]:exp\r\nNothing.\r\n")
+        sends = [(6, 0, "search"), (7, 0, "exp"), (8, 0, "exp")]
+        anchored = normalise.anchor_sends(raw, sends)
+        self.assertEqual([step for step, _, _ in anchored], [6, 7, 8])
+        offsets = [off for _, off, _ in anchored]
+        self.assertEqual(len(set(offsets)), 3)
+        self.assertEqual([text for _, _, text in anchored], ["search", "exp", "exp"])
+        for step, off, text in anchored:
+            self.assertTrue(raw[off:].startswith(text.encode() + b"\r"), (step, text))
+
+    def test_a_send_with_no_echo_keeps_its_recorded_offset(self):
+        raw = b"[HP=35]:look\r\nNothing.\r\n"
+        self.assertEqual(normalise.anchor_sends(raw, [(3, 11, "dropped")]),
+                         [(3, 11, "dropped")])
+
+
 class MaskTests(unittest.TestCase):
     def test_statistical_masks_add_the_prompt_hp(self):
         m = normalise.load_masks()
