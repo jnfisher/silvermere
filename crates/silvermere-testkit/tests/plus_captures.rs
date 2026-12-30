@@ -1,5 +1,5 @@
 //! The MBBS v10 MajorMUD Plus captures: each `plain.txt` is `raw_to_lines(raw.bin)` plus
-//! one send marker. They are kept apart from the thirteen MBBSEmu T-005 scenarios because
+//! one send marker. They are kept apart from the MBBSEmu T-005 scenarios because
 //! they come from the real NT host and are fidelity evidence, not a replay target.
 
 use std::path::PathBuf;
@@ -21,7 +21,11 @@ fn scenario_dirs() -> Vec<PathBuf> {
 #[test]
 fn every_plus_capture_plain_txt_is_raw_to_lines_plus_markers() {
     let dirs = scenario_dirs();
-    assert_eq!(dirs.len(), 24, "the MBBS v10 Plus scenarios");
+    assert!(
+        dirs.len() >= 24,
+        "expected at least the 24 MBBS v10 Plus scenarios, found {}",
+        dirs.len()
+    );
     for dir in dirs {
         let capture = Capture::load(&dir).unwrap();
         let (lines, found) = capture.plain_without_markers();

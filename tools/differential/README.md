@@ -61,7 +61,7 @@ no secrets.
 | `stage.py` | `--stage` |
 | `vendor/` | `play/{bridge,capture,patterns}.py`, `test/{stage.sh,run.sh,keygen.py,config/}`, `dist/` zip; `SOURCE.md` lists the edits made on copying |
 | `scenarios/NAME.json` | overlay on `tests/captures/NAME/script.json` |
-| `tests/` | `cross_check.py` (Python vs Rust normalisation), `test_replay.py`, `test_differential.py`, `test_normalise.py`, `test_vendor.py` (vendored registry export equals `tests/fixtures/patterns.json`) |
+| `tests/` | `test_cross_check.py` (Python vs Rust normalisation on the same `plain.txt` transcript lines; needs cargo), `test_replay.py`, `test_differential.py`, `test_normalise.py`, `test_vendor.py` (vendored registry export equals `tests/fixtures/patterns.json`) |
 
 `events.jsonl`: one object per event, `{step, name, cat, fields}`, masked fields `"*"`;
 `unknown` events also carry `line`. `step` is the script step whose send most recently preceded

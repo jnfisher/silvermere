@@ -94,3 +94,33 @@ fn lives_are_masked_only_when_the_script_says() {
     let scripted = masks().with_script_events();
     assert!(diff_events(&normalise(&a, &scripted), &normalise(&b, &scripted)).is_empty());
 }
+
+// the T-005 captures (creation-fsd, logoff-in-realm): the silent-meditation exit's dot line
+#[test]
+fn the_dot_line_is_one_exit_progress_event() {
+    let events = normalise(&classify(&["................"]), &masks());
+    let names: Vec<&str> = events.iter().map(|e| e.name.as_str()).collect();
+    assert_eq!(names, ["exit_progress"]);
+    assert!(!names.contains(&"chargen_values"));
+}
+
+// the T-005 captures (creation-fsd, logoff-in-realm): the silent-meditation exit's dot line
+#[test]
+fn a_line_break_among_the_exit_dots_is_a_second_event() {
+    let whole = normalise(&classify(&["................"]), &masks());
+    let broken = normalise(&classify(&["........", "........"]), &masks());
+    assert_eq!(
+        broken.iter().filter(|e| e.name == "exit_progress").count(),
+        2,
+        "{broken:?}"
+    );
+    assert_ne!(whole, broken);
+}
+
+// the T-005 captures: character creation's stat values are not the exit's dot line
+#[test]
+fn other_chargen_value_lines_stay_chargen_values() {
+    let events = normalise(&classify(&["40   50   none   black"]), &masks());
+    let names: Vec<&str> = events.iter().map(|e| e.name.as_str()).collect();
+    assert_eq!(names, ["chargen_values"]);
+}
