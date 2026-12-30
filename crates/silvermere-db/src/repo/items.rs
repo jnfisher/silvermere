@@ -323,7 +323,7 @@ impl<'a> Items<'a> {
 
     /// Inserts `item`; `DbError::Duplicate` when the number exists.
     pub async fn insert(&self, item: &Item) -> Result<()> {
-        let mut tx = self.db.pool().begin().await?;
+        let mut tx = self.db.begin_write().await?;
         insert(&mut tx, item).await?;
         tx.commit().await?;
         Ok(())
@@ -333,7 +333,7 @@ impl<'a> Items<'a> {
     /// live `active` count of an item that exists is kept unless `state` is
     /// [`StateWrite::Reset`]. The importer's table writer.
     pub async fn put_many(&self, items: &[Item], state: StateWrite) -> Result<()> {
-        let mut tx = self.db.pool().begin().await?;
+        let mut tx = self.db.begin_write().await?;
         put_many_in(&mut tx, items, state).await?;
         tx.commit().await?;
         Ok(())
@@ -341,7 +341,7 @@ impl<'a> Items<'a> {
 
     /// Upserts `item` (content refresh).
     pub async fn put(&self, item: &Item) -> Result<()> {
-        let mut tx = self.db.pool().begin().await?;
+        let mut tx = self.db.begin_write().await?;
         put(&mut tx, item).await?;
         tx.commit().await?;
         Ok(())

@@ -208,7 +208,7 @@ impl<'a> Accounts<'a> {
 
     /// Inserts `account`; `DbError::Duplicate` when the username exists in any case.
     pub async fn insert(&self, account: &Account) -> Result<AccountId> {
-        let mut tx = self.db.pool().begin().await?;
+        let mut tx = self.db.begin_write().await?;
         let id = insert(&mut tx, account).await?;
         tx.commit().await?;
         Ok(id)
@@ -216,7 +216,7 @@ impl<'a> Accounts<'a> {
 
     /// Rewrites the account `id`; `false` when there is no such account.
     pub async fn update(&self, id: AccountId, account: &Account) -> Result<bool> {
-        let mut tx = self.db.pool().begin().await?;
+        let mut tx = self.db.begin_write().await?;
         let done = update(&mut tx, id, account).await?;
         tx.commit().await?;
         Ok(done)

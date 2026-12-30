@@ -390,6 +390,47 @@ async fn a_write_that_meets_a_held_lock_is_retried_not_dropped() {
     test.close().await;
 }
 
+/// A batch that reads before it writes (a room's id, a character's row) waits its turn when
+/// another connection of this server, such as the event log's, is writing. In a deferred
+/// transaction that read pins a snapshot, and SQLite then refuses the first write at once
+/// (`SQLITE_BUSY`, `SQLITE_BUSY_SNAPSHOT`) without waiting `busy_timeout`.
+#[tokio::test]
+async fn a_batch_waits_for_another_writer_rather_than_failing() {
+    let test = db().await;
+    if test.db().dialect() != silvermere_db::Dialect::Sqlite {
+        eprintln!("skipped: needs SQLite's single-writer lock");
+        test.close().await;
+        return;
+    }
+    let mut seq = Seq::new(35);
+    seed_rooms(&test, &mut seq).await;
+    let db: Arc<silvermere_db::Db> = Arc::clone(test.db());
+    let mut other = db.pool().acquire().await.unwrap();
+    sqlx::query("BEGIN IMMEDIATE")
+        .execute(&mut *other)
+        .await
+        .unwrap();
+    let (persist, worker) = Persist::spawn(db, PersistConfig::default());
+    persist.send(Write::RoomState(state(1, 5))).await.unwrap();
+    // Far longer than the batch window, far shorter than busy_timeout.
+    for _ in 0..50 {
+        tokio::time::sleep(Duration::from_millis(20)).await;
+        assert_eq!(persist.status(), PersistStatus::Healthy);
+    }
+    sqlx::query("COMMIT").execute(&mut *other).await.unwrap();
+    drop(other);
+    tokio::time::timeout(Duration::from_secs(30), persist.flush())
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(persist.status(), PersistStatus::Healthy);
+    let saved = test.room_state().get(RoomKey::new(1, 1)).await.unwrap();
+    assert_eq!(saved.unwrap().coins.copper, 5);
+    drop(persist);
+    worker.await.unwrap();
+    test.close().await;
+}
+
 /// A SQLite file on a full filesystem (`SQLITE_FULL`) is an outage: the write is retried,
 /// not dropped, and once there is room it commits and reads back. SQLite rolls the
 /// transaction back by itself when the disk fills; the connection it ran on must not go

@@ -60,7 +60,7 @@ impl Db {
     pub async fn begin_import(&self) -> Result<ImportTx<'_>> {
         Ok(ImportTx {
             db: self,
-            tx: self.pool().begin().await?,
+            tx: self.begin_write().await?,
             started: jiff::Timestamp::now().to_string(),
         })
     }

@@ -90,7 +90,7 @@ impl<'a> Messages<'a> {
     /// Writes many messages in one transaction (upsert by number, children replaced): the
     /// importer's table writer. Content only, so there is no state mode.
     pub async fn put_many(&self, rows: &[Message]) -> Result<()> {
-        let mut tx = self.db.pool().begin().await?;
+        let mut tx = self.db.begin_write().await?;
         put_many_in(&mut tx, rows).await?;
         tx.commit().await?;
         Ok(())

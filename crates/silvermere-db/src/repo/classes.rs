@@ -159,7 +159,7 @@ impl<'a> Classes<'a> {
 
     /// Inserts `c`.
     pub async fn insert(&self, c: &Class) -> Result<()> {
-        let mut tx = self.db.pool().begin().await?;
+        let mut tx = self.db.begin_write().await?;
         insert(&mut tx, c).await?;
         tx.commit().await?;
         Ok(())
@@ -168,7 +168,7 @@ impl<'a> Classes<'a> {
     /// Writes many classes in one transaction (upsert by number, children replaced): the
     /// importer's table writer. Content only, so there is no state mode.
     pub async fn put_many(&self, rows: &[Class]) -> Result<()> {
-        let mut tx = self.db.pool().begin().await?;
+        let mut tx = self.db.begin_write().await?;
         put_many_in(&mut tx, rows).await?;
         tx.commit().await?;
         Ok(())
@@ -176,7 +176,7 @@ impl<'a> Classes<'a> {
 
     /// Upserts `c`.
     pub async fn put(&self, c: &Class) -> Result<()> {
-        let mut tx = self.db.pool().begin().await?;
+        let mut tx = self.db.begin_write().await?;
         put(&mut tx, c).await?;
         tx.commit().await?;
         Ok(())

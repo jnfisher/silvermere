@@ -500,7 +500,7 @@ impl<'a> Monsters<'a> {
 
     /// Inserts `m` (content and its state from the record).
     pub async fn insert(&self, m: &KnownMonster) -> Result<()> {
-        let mut tx = self.db.pool().begin().await?;
+        let mut tx = self.db.begin_write().await?;
         insert(&mut tx, m).await?;
         tx.commit().await?;
         Ok(())
@@ -510,7 +510,7 @@ impl<'a> Monsters<'a> {
     /// (children replaced), `monster_state` per `state` from the record. The importer's
     /// table writer.
     pub async fn put_many(&self, monsters: &[KnownMonster], state: StateWrite) -> Result<()> {
-        let mut tx = self.db.pool().begin().await?;
+        let mut tx = self.db.begin_write().await?;
         put_many_in(&mut tx, monsters, state).await?;
         tx.commit().await?;
         Ok(())
@@ -518,7 +518,7 @@ impl<'a> Monsters<'a> {
 
     /// Upserts the content of `m` (content refresh); the state is kept when present.
     pub async fn put(&self, m: &KnownMonster) -> Result<()> {
-        let mut tx = self.db.pool().begin().await?;
+        let mut tx = self.db.begin_write().await?;
         put(&mut tx, m).await?;
         tx.commit().await?;
         Ok(())

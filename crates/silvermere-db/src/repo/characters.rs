@@ -937,7 +937,7 @@ impl<'a> Characters<'a> {
     /// Creates `c` for `account` (awaited, never queued). `DbError::Duplicate` when the
     /// account has a character or the userid or first name exists in any case.
     pub async fn insert(&self, account: AccountId, c: &Character) -> Result<CharacterId> {
-        let mut tx = self.db.pool().begin().await?;
+        let mut tx = self.db.begin_write().await?;
         let id = insert(&mut tx, account, c).await?;
         tx.commit().await?;
         Ok(id)
@@ -945,7 +945,7 @@ impl<'a> Characters<'a> {
 
     /// Saves `c` as character `id` (`save_player`); `false` when there is no such row.
     pub async fn update(&self, id: CharacterId, c: &Character) -> Result<bool> {
-        let mut tx = self.db.pool().begin().await?;
+        let mut tx = self.db.begin_write().await?;
         let done = update(&mut tx, id, c).await?;
         tx.commit().await?;
         Ok(done)

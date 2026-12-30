@@ -288,7 +288,7 @@ impl<'a> Shops<'a> {
 
     /// Inserts `s` (content plus the virgin stock).
     pub async fn insert(&self, s: &Shop) -> Result<()> {
-        let mut tx = self.db.pool().begin().await?;
+        let mut tx = self.db.begin_write().await?;
         insert(&mut tx, s).await?;
         tx.commit().await?;
         Ok(())
@@ -298,7 +298,7 @@ impl<'a> Shops<'a> {
     /// replaced), `shop_stock` per `state` from the record's `qty[]`. The importer's
     /// table writer.
     pub async fn put_many(&self, shops: &[Shop], state: StateWrite) -> Result<()> {
-        let mut tx = self.db.pool().begin().await?;
+        let mut tx = self.db.begin_write().await?;
         put_many_in(&mut tx, shops, state).await?;
         tx.commit().await?;
         Ok(())
@@ -306,7 +306,7 @@ impl<'a> Shops<'a> {
 
     /// Upserts the content of `s`; live stock is kept when present.
     pub async fn put(&self, s: &Shop) -> Result<()> {
-        let mut tx = self.db.pool().begin().await?;
+        let mut tx = self.db.begin_write().await?;
         put(&mut tx, s).await?;
         tx.commit().await?;
         Ok(())
@@ -357,7 +357,7 @@ impl<'a> ShopStocks<'a> {
 
     /// Writes `stock` (the shop save on stock change).
     pub async fn put(&self, stock: &ShopStock) -> Result<()> {
-        let mut tx = self.db.pool().begin().await?;
+        let mut tx = self.db.begin_write().await?;
         put_stock(&mut tx, stock).await?;
         tx.commit().await?;
         Ok(())

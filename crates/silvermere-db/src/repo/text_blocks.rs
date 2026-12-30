@@ -168,7 +168,7 @@ impl<'a> TextBlocks<'a> {
     /// Writes many text block parts in one transaction (upsert by `(part, number)`, children replaced): the
     /// importer's table writer. Content only, so there is no state mode.
     pub async fn put_many(&self, rows: &[TextBlock]) -> Result<()> {
-        let mut tx = self.db.pool().begin().await?;
+        let mut tx = self.db.begin_write().await?;
         put_texts_in(&mut tx, rows).await?;
         tx.commit().await?;
         Ok(())
@@ -423,7 +423,7 @@ impl<'a> Actions<'a> {
 
     /// Inserts `action`; `DbError::Duplicate` when the name exists in any case.
     pub async fn insert(&self, action: &Action) -> Result<()> {
-        let mut tx = self.db.pool().begin().await?;
+        let mut tx = self.db.begin_write().await?;
         insert_action(&mut tx, self.db, action).await?;
         tx.commit().await?;
         Ok(())
@@ -432,7 +432,7 @@ impl<'a> Actions<'a> {
     /// Writes many actions in one transaction (upsert by name, case-insensitive, children replaced): the
     /// importer's table writer. Content only, so there is no state mode.
     pub async fn put_many(&self, rows: &[Action]) -> Result<()> {
-        let mut tx = self.db.pool().begin().await?;
+        let mut tx = self.db.begin_write().await?;
         put_actions(&mut tx, rows).await?;
         tx.commit().await?;
         Ok(())
@@ -440,7 +440,7 @@ impl<'a> Actions<'a> {
 
     /// Upserts `action` by name.
     pub async fn put(&self, action: &Action) -> Result<()> {
-        let mut tx = self.db.pool().begin().await?;
+        let mut tx = self.db.begin_write().await?;
         put_action(&mut tx, self.db, action).await?;
         tx.commit().await?;
         Ok(())

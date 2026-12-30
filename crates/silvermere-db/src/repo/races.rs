@@ -172,7 +172,7 @@ impl<'a> Races<'a> {
 
     /// Inserts `r`.
     pub async fn insert(&self, r: &Race) -> Result<()> {
-        let mut tx = self.db.pool().begin().await?;
+        let mut tx = self.db.begin_write().await?;
         insert(&mut tx, r).await?;
         tx.commit().await?;
         Ok(())
@@ -181,7 +181,7 @@ impl<'a> Races<'a> {
     /// Writes many races in one transaction (upsert by number, children replaced): the
     /// importer's table writer. Content only, so there is no state mode.
     pub async fn put_many(&self, rows: &[Race]) -> Result<()> {
-        let mut tx = self.db.pool().begin().await?;
+        let mut tx = self.db.begin_write().await?;
         put_many_in(&mut tx, rows).await?;
         tx.commit().await?;
         Ok(())
@@ -189,7 +189,7 @@ impl<'a> Races<'a> {
 
     /// Upserts `r`.
     pub async fn put(&self, r: &Race) -> Result<()> {
-        let mut tx = self.db.pool().begin().await?;
+        let mut tx = self.db.begin_write().await?;
         put(&mut tx, r).await?;
         tx.commit().await?;
         Ok(())

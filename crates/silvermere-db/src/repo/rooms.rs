@@ -848,7 +848,7 @@ impl<'a> Rooms<'a> {
     /// Inserts `room`: content plus its state (a fresh import copies the virgin state
     /// from the record). `DbError::Duplicate` when the key exists.
     pub async fn insert(&self, room: &Room) -> Result<()> {
-        let mut tx = self.db.pool().begin().await?;
+        let mut tx = self.db.begin_write().await?;
         if room_id(&mut tx, room.key).await?.is_some() {
             return Err(DbError::Duplicate(format!(
                 "room {}/{}",
@@ -864,7 +864,7 @@ impl<'a> Rooms<'a> {
     /// Upserts the content of `room`; the state is created from the record only when the
     /// room is new (a content-only re-import leaves play state alone).
     pub async fn put_content(&self, room: &Room) -> Result<()> {
-        let mut tx = self.db.pool().begin().await?;
+        let mut tx = self.db.begin_write().await?;
         let existed = room_id(&mut tx, room.key).await?.is_some();
         let id = put_content(&mut tx, room).await?;
         if !existed {
@@ -879,7 +879,7 @@ impl<'a> Rooms<'a> {
     /// statements, 500 rooms per batch. The importer's table writer; `rooms` must not
     /// repeat a key.
     pub async fn put_many(&self, rooms: &[Room], state: StateWrite) -> Result<()> {
-        let mut tx = self.db.pool().begin().await?;
+        let mut tx = self.db.begin_write().await?;
         put_many(&mut tx, rooms, state).await?;
         tx.commit().await?;
         Ok(())
@@ -918,7 +918,7 @@ impl<'a> RoomStates<'a> {
 
     /// Writes `state` (the room's write-back). The room must exist.
     pub async fn put(&self, state: &RoomState) -> Result<()> {
-        let mut tx = self.db.pool().begin().await?;
+        let mut tx = self.db.begin_write().await?;
         put_state(&mut tx, state).await?;
         tx.commit().await?;
         Ok(())

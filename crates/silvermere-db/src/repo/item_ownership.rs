@@ -157,7 +157,7 @@ impl<'a> ItemOwnerships<'a> {
     /// inserted, with [`StateWrite::Untouched`] nothing is written. The importer's table
     /// writer.
     pub async fn put_many(&self, rows: &[ItemOwnership], state: StateWrite) -> Result<()> {
-        let mut tx = self.db.pool().begin().await?;
+        let mut tx = self.db.begin_write().await?;
         put_many_in(&mut tx, rows, state).await?;
         tx.commit().await?;
         Ok(())
