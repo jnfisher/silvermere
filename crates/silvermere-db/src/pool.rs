@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use sqlx::AnyPool;
 use sqlx::any::AnyPoolOptions;
-use sqlx::{Connection, Executor};
+use sqlx::{Any, Connection, Executor, Transaction};
 
 use crate::dialect::Dialect;
 use crate::events::Events;
@@ -84,6 +84,24 @@ impl Db {
     /// The current pool (a cheap handle).
     pub fn pool(&self) -> AnyPool {
         self.pool.read().expect("pool lock").clone()
+    }
+
+    /// Begins a transaction that will write; use it rather than `pool().begin()`.
+    pub(crate) async fn begin_write(&self) -> Result<Transaction<'static, Any>> {
+        Ok(self.pool().begin_with(self.begin_write_sql()).await?)
+    }
+
+    /// The statement that opens a transaction that will write.
+    ///
+    /// On SQLite it takes the write lock up front, waiting `busy_timeout` for it. A
+    /// deferred transaction that reads first cannot wait: when another connection is
+    /// writing, or has written since the read, its first write fails at once with
+    /// `SQLITE_BUSY` or `SQLITE_BUSY_SNAPSHOT` ("database is locked").
+    pub(crate) fn begin_write_sql(&self) -> &'static str {
+        match self.dialect {
+            Dialect::Sqlite => "BEGIN IMMEDIATE",
+            Dialect::Postgres => "BEGIN",
+        }
     }
 
     /// Closes the pool: every later query fails until [`Db::reconnect`].

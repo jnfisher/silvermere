@@ -218,7 +218,7 @@ impl<'a> Spells<'a> {
 
     /// Inserts `s`.
     pub async fn insert(&self, s: &Spell) -> Result<()> {
-        let mut tx = self.db.pool().begin().await?;
+        let mut tx = self.db.begin_write().await?;
         insert(&mut tx, s).await?;
         tx.commit().await?;
         Ok(())
@@ -227,7 +227,7 @@ impl<'a> Spells<'a> {
     /// Writes many spells in one transaction (upsert by number, children replaced): the
     /// importer's table writer. Content only, so there is no state mode.
     pub async fn put_many(&self, rows: &[Spell]) -> Result<()> {
-        let mut tx = self.db.pool().begin().await?;
+        let mut tx = self.db.begin_write().await?;
         put_many_in(&mut tx, rows).await?;
         tx.commit().await?;
         Ok(())
@@ -235,7 +235,7 @@ impl<'a> Spells<'a> {
 
     /// Upserts `s`.
     pub async fn put(&self, s: &Spell) -> Result<()> {
-        let mut tx = self.db.pool().begin().await?;
+        let mut tx = self.db.begin_write().await?;
         put(&mut tx, s).await?;
         tx.commit().await?;
         Ok(())

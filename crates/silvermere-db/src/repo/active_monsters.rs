@@ -426,7 +426,7 @@ impl<'a> ActiveMonsters<'a> {
 
     /// Inserts `m`; `DbError::Duplicate` when the number exists.
     pub async fn insert(&self, m: &ActiveMonster) -> Result<()> {
-        let mut tx = self.db.pool().begin().await?;
+        let mut tx = self.db.begin_write().await?;
         insert(&mut tx, m).await?;
         tx.commit().await?;
         Ok(())
@@ -434,7 +434,7 @@ impl<'a> ActiveMonsters<'a> {
 
     /// Writes `m` (upsert).
     pub async fn update(&self, m: &ActiveMonster) -> Result<()> {
-        let mut tx = self.db.pool().begin().await?;
+        let mut tx = self.db.begin_write().await?;
         update(&mut tx, m).await?;
         tx.commit().await?;
         Ok(())
@@ -444,7 +444,7 @@ impl<'a> ActiveMonsters<'a> {
     /// each is upserted, with [`StateWrite::CreateMissing`] only new numbers are inserted,
     /// with [`StateWrite::Untouched`] nothing is written. The importer's table writer.
     pub async fn put_many(&self, monsters: &[ActiveMonster], state: StateWrite) -> Result<()> {
-        let mut tx = self.db.pool().begin().await?;
+        let mut tx = self.db.begin_write().await?;
         put_many_in(&mut tx, monsters, state).await?;
         tx.commit().await?;
         Ok(())

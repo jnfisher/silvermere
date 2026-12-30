@@ -1082,7 +1082,7 @@ impl Worker {
         writes: &[Write],
     ) -> std::result::Result<(), CommitError> {
         let mut tx = conn
-            .begin()
+            .begin_with(self.db.begin_write_sql())
             .await
             .map_err(|e| CommitError::Outage(e.into()))?;
         if self.config.per_row_reference {
