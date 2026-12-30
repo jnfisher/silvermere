@@ -1,6 +1,6 @@
 //! `normalise DIR... [--masks FILE]`: prints the normalised event list of
 //! each T-005 capture directory as JSON lines (`{capture, name, cat, fields}`), the Rust side
-//! of `tools/differential/tests/cross_check.py`.
+//! of `tools/differential/tests/test_cross_check.py`.
 
 use std::process::ExitCode;
 

@@ -1,0 +1,1233 @@
+{
+ "scenario": "deletion-cleanup",
+ "port": 2323,
+ "description": "Permanent character deletion on the original: a leader of a gang (Wolves) with a 523-copper bank book at the Bank of Godfrey dies on the last life to an Ebon Blade assassin; after reconnecting, Topten Gangs no longer shows the gang, and the account's next character (Alicia) at the bank sees no balance and cannot withdraw. Alicia then founds Ravens, deposits 523 copper, and rerolls; the next character (Robert) sees no gang and no balance either.",
+ "character": {
+  "user": "sysop",
+  "password": "sysop",
+  "name": "Sysadm Operator (then Alicia and Robert)",
+  "race": "Human",
+  "class": "Warrior",
+  "level": 1
+ },
+ "naws": null,
+ "behaviours": [
+  "last-life death removes the character's gang membership and disbands the leader's gang",
+  "permanent deletion removes every bank book of the account",
+  "the next character on the same account sees no old balance and cannot withdraw it",
+  "deleting REROLL removes the gang and every bank book too",
+  "the account's next character after the reroll sees neither"
+ ],
+ "mask": [
+  {
+   "regex": "\\(Dec 30 2005 14:20:05\\)",
+   "why": "build stamp of the DLL (mud_title)"
+  },
+  {
+   "regex": " \\[\\d+ game minutes left\\]| \\[Last chance\\]",
+   "why": "menu time-left suffix"
+  },
+  {
+   "regex": "[A-Z ]\\x08",
+   "why": "direction names' random capital letter and backspace"
+  },
+  {
+   "regex": "\\[HP=-?\\d+(?:/(?:MA|KAI)=-?\\d+)?",
+   "why": "the prompt's hit point and mana numbers"
+  },
+  {
+   "regex": "(?:slices|slashes|lunges at|stabs|bites|claws|hits) you.*?\\d+ damage|for \\d+ damage",
+   "why": "fight damage numbers"
+  },
+  {
+   "regex": "\\d{2}[/-](?:\\d{2}|[A-Z]{3})[/-]\\d{2}",
+   "why": "the gang's founding date in TOP GANGS (the run's date)"
+  },
+  {
+   "regex": "[-\\\\|/]\\x08",
+   "why": "name-validation spinner frames"
+  }
+ ],
+ "notes": [
+  "Needs the developer code on the original (CODEC_OF_TWINKS=78), the WCCSYSOP BBS key on the sysop account and the stock death_hp -200; the sysop account's character Sysadm Operator already exists (m4/setup/orig-sysadm).",
+  "The bank is the Bank of Godfrey (1:297), reached with SYSOP EXPRESS_TRAIN for deposits and withdrawals; the bank balance is read with BANKBOOK 8 in the quiet Village Entrance (1:2140), away from the bank's wandering guardsman. The death is in the quiet Sysop Support Chamber (1:164), where sysop monster 989 summons the Ebon Blade assassin; later steps avoid that chamber so the surviving assassin is not met again.",
+  "SYSOP BUFFERS SAVE writes the original's record buffers to disk before each deletion, so the bank book is in WCCBANKS when the character is deleted (without it the original's cached copy survives; the differential scenario ignores that step's buffer statistics).",
+  "After the last-life death and the reroll the original leaves the old connection in a mortally-wounded state that refuses menu commands, so the capture reconnects; the account's character is gone by then.",
+  "Alicia and Robert are created mid-capture through the same full-screen editor as Sysadm; the profile restores the previous given and family name, so the new given name is typed over the old one. The creation steps wait for quiet rather than a cursor position, which the two form libraries place differently after a redraw.",
+  "The capture holds the three connections back to back; `script.json` has the disconnect offsets."
+ ],
+ "steps": [
+  {
+   "op": "connect",
+   "until": "Username:",
+   "timeout": 20,
+   "result": {
+    "offset": 0,
+    "waited": 0.0,
+    "matched": true
+   }
+  },
+  {
+   "send": "sysop",
+   "until": "Password:",
+   "result": {
+    "offset": 2085,
+    "waited": 0.0,
+    "matched": true
+   }
+  },
+  {
+   "send": "sysop",
+   "until": "Make your selection",
+   "result": {
+    "offset": 2115,
+    "waited": 0.0,
+    "matched": true
+   }
+  },
+  {
+   "send": "M",
+   "until": "\\[MAJORMUD\\]:",
+   "note": "MajorMUD from the BBS menu",
+   "result": {
+    "offset": 2369,
+    "waited": 0.0,
+    "matched": true
+   }
+  },
+  {
+   "send": "E",
+   "until": "\\[HP=-?\\d+[^\\]\\n]*\\]:",
+   "timeout": 20,
+   "required": true,
+   "note": "enter the realm as Sysadm",
+   "result": {
+    "offset": 3021,
+    "waited": 0.0,
+    "matched": true
+   }
+  },
+  {
+   "send": "sysop express_train 164 1",
+   "until": "\\[HP=-?\\d+[^\\]\\n]*\\]:",
+   "note": "the quiet Sysop Support Chamber (1:164)",
+   "result": {
+    "offset": 3698,
+    "waited": 0.01,
+    "matched": true
+   }
+  },
+  {
+   "send": "sysop tweak clear",
+   "until": "\\[HP=-?\\d+[^\\]\\n]*\\]:",
+   "note": "a known start",
+   "result": {
+    "offset": 3765,
+    "waited": 0.01,
+    "matched": true
+   }
+  },
+  {
+   "send": "st",
+   "until": "\\[HP=-?\\d+[^\\]\\n]*\\]:",
+   "note": "before any deletion: lives, experience, no gang",
+   "result": {
+    "offset": 3831,
+    "waited": 0.0,
+    "matched": true
+   }
+  },
+  {
+   "send": "sysop tweak experience 100000",
+   "until": "\\[HP=-?\\d+[^\\]\\n]*\\]:",
+   "note": "enough experience to found a gang",
+   "result": {
+    "offset": 4664,
+    "waited": 0.0,
+    "matched": true
+   }
+  },
+  {
+   "send": "create gang Wolves",
+   "until": "\\[HP=-?\\d+[^\\]\\n]*\\]:",
+   "result": {
+    "offset": 4772,
+    "waited": 0.0,
+    "matched": true
+   }
+  },
+  {
+   "send": "top gangs",
+   "until": "\\[HP=-?\\d+[^\\]\\n]*\\]:",
+   "note": "Wolves with one member",
+   "result": {
+    "offset": 4802,
+    "waited": 0.01,
+    "matched": true
+   }
+  },
+  {
+   "send": "sysop express_train 297 1",
+   "until": "\\[HP=-?\\d+[^\\]\\n]*\\]:",
+   "note": "Bank of Godfrey (1:297)",
+   "result": {
+    "offset": 4877,
+    "waited": 0.0,
+    "matched": true
+   }
+  },
+  {
+   "send": "sysop tweak gold 10",
+   "until": "\\[HP=-?\\d+[^\\]\\n]*\\]:",
+   "result": {
+    "offset": 5242,
+    "waited": 0.01,
+    "matched": true
+   }
+  },
+  {
+   "send": "deposit 523",
+   "until": "\\[HP=-?\\d+[^\\]\\n]*\\]:",
+   "note": "a bank book with 523 copper",
+   "result": {
+    "offset": 5309,
+    "waited": 0.0,
+    "matched": true
+   }
+  },
+  {
+   "send": "sysop express_train 2140 1",
+   "until": "\\[HP=-?\\d+[^\\]\\n]*\\]:",
+   "note": "back to the quiet Village Entrance (1:2140)",
+   "result": {
+    "offset": 5370,
+    "waited": 0.01,
+    "matched": true
+   }
+  },
+  {
+   "send": "bankbook 8",
+   "until": "\\[HP=-?\\d+[^\\]\\n]*\\]:",
+   "note": "523 copper on deposit",
+   "result": {
+    "offset": 5503,
+    "waited": 0.01,
+    "matched": true
+   }
+  },
+  {
+   "send": "sysop buffers save",
+   "until": "\\[HP=-?\\d+[^\\]\\n]*\\]:",
+   "timeout": 20,
+   "note": "write the original's record buffers",
+   "result": {
+    "offset": 5571,
+    "waited": 0.0,
+    "matched": true
+   }
+  },
+  {
+   "send": "sysop tweak lives 1",
+   "until": "\\[HP=-?\\d+[^\\]\\n]*\\]:",
+   "note": "last life",
+   "result": {
+    "offset": 5737,
+    "waited": 0.27,
+    "matched": true
+   }
+  },
+  {
+   "send": "st",
+   "until": "\\[HP=-?\\d+[^\\]\\n]*\\]:",
+   "note": "Lives/CP: 1",
+   "result": {
+    "offset": 6693,
+    "waited": 0.0,
+    "matched": true
+   }
+  },
+  {
+   "send": "sysop express_train 164 1",
+   "until": "\\[HP=-?\\d+[^\\]\\n]*\\]:",
+   "note": "the Sysop Support Chamber for the death",
+   "result": {
+    "offset": 6754,
+    "waited": 0.0,
+    "matched": true
+   }
+  },
+  {
+   "send": "sysop monster 989",
+   "until": "\\[HP=-?\\d+[^\\]\\n]*\\]:",
+   "note": "an Ebon Blade assassin",
+   "result": {
+    "offset": 7587,
+    "waited": 0.0,
+    "matched": true
+   }
+  },
+  {
+   "send": "attack assassin",
+   "until": "\\*Combat Engaged\\*|You don't see|You do not see",
+   "timeout": 20,
+   "result": {
+    "offset": 7654,
+    "waited": 0.01,
+    "matched": true
+   }
+  },
+  {
+   "op": "sleep",
+   "seconds": 120,
+   "until": "You have been killed![\\s\\S]*?\\[MAJORMUD\\]:",
+   "timeout": 120,
+   "note": "the last-life death and the menu after it",
+   "result": {
+    "offset": 7808,
+    "waited": 8.39,
+    "matched": true
+   }
+  },
+  {
+   "op": "sleep",
+   "seconds": 1,
+   "result": {
+    "offset": 9771,
+    "waited": 1.0
+   }
+  },
+  {
+   "op": "disconnect",
+   "note": "the dead session is left behind",
+   "result": {
+    "offset": 9771
+   }
+  },
+  {
+   "op": "sleep",
+   "seconds": 3,
+   "result": {
+    "offset": 9771,
+    "waited": 3
+   }
+  },
+  {
+   "op": "sleep",
+   "seconds": 3,
+   "result": {
+    "offset": 9771,
+    "waited": 3
+   }
+  },
+  {
+   "op": "connect",
+   "until": "Username:",
+   "timeout": 20,
+   "result": {
+    "offset": 9771,
+    "waited": 0.0,
+    "matched": true
+   }
+  },
+  {
+   "send": "sysop",
+   "until": "Password:",
+   "result": {
+    "offset": 11856,
+    "waited": 0.0,
+    "matched": true
+   }
+  },
+  {
+   "send": "sysop",
+   "until": "Make your selection",
+   "result": {
+    "offset": 11886,
+    "waited": 0.0,
+    "matched": true
+   }
+  },
+  {
+   "send": "M",
+   "until": "\\[MAJORMUD\\]:",
+   "note": "MajorMUD from the BBS menu",
+   "result": {
+    "offset": 12140,
+    "waited": 0.0,
+    "matched": true
+   }
+  },
+  {
+   "send": "G",
+   "until": "\\[MAJORMUD\\]:",
+   "timeout": 20,
+   "note": "Topten Gangs: the deleted gang is gone",
+   "result": {
+    "offset": 12792,
+    "waited": 0.01,
+    "matched": true
+   }
+  },
+  {
+   "send": "E",
+   "until": "choose your race",
+   "timeout": 10,
+   "note": "no character yet: creation starts",
+   "result": {
+    "offset": 12884,
+    "waited": 0.0,
+    "matched": true
+   }
+  },
+  {
+   "send": "1",
+   "until": "choose your class",
+   "timeout": 10,
+   "note": "Human",
+   "result": {
+    "offset": 13543,
+    "waited": 0.0,
+    "matched": true
+   }
+  },
+  {
+   "send": "1",
+   "until": "Lawful\\?",
+   "timeout": 10,
+   "note": "Warrior",
+   "result": {
+    "offset": 14282,
+    "waited": 0.0,
+    "matched": true
+   }
+  },
+  {
+   "send": "N",
+   "timeout": 15,
+   "required": true,
+   "note": "not lawful; the editor opens on the given name",
+   "wait": 0.5,
+   "result": {
+    "offset": 15041,
+    "waited": 0.5,
+    "matched": true
+   }
+  },
+  {
+   "send": "\b\b\b\b\b\bAlicia",
+   "note": "the given name Alicia (the profile starts with the old name)",
+   "result": {
+    "offset": 18726,
+    "waited": 1.0,
+    "matched": true
+   }
+  },
+  {
+   "send": "\\r",
+   "raw": true,
+   "timeout": 10,
+   "note": "accept the family name from the profile, to Strength",
+   "wait": 0.5,
+   "result": {
+    "offset": 18937,
+    "waited": 0.53,
+    "matched": true
+   }
+  },
+  {
+   "send": "5",
+   "raw": true,
+   "timeout": 10,
+   "wait": 0.5,
+   "result": {
+    "offset": 19122,
+    "waited": 0.5,
+    "matched": true
+   }
+  },
+  {
+   "send": "0",
+   "raw": true,
+   "timeout": 10,
+   "wait": 0.5,
+   "result": {
+    "offset": 19156,
+    "waited": 0.71,
+    "matched": true
+   }
+  },
+  {
+   "send": "\\r",
+   "raw": true,
+   "timeout": 10,
+   "note": "Strength 50: CP left redrawn at 20;33",
+   "wait": 0.5,
+   "result": {
+    "offset": 19157,
+    "waited": 0.5,
+    "matched": true
+   }
+  },
+  {
+   "send": "\\e[A",
+   "raw": true,
+   "timeout": 10,
+   "note": "up arrow: back to Strength",
+   "wait": 0.5,
+   "result": {
+    "offset": 19322,
+    "waited": 0.76,
+    "matched": true
+   }
+  },
+  {
+   "send": "\\e[B",
+   "raw": true,
+   "timeout": 10,
+   "note": "down arrow: Intellect again",
+   "wait": 0.5,
+   "result": {
+    "offset": 19486,
+    "waited": 0.5,
+    "matched": true
+   }
+  },
+  {
+   "send": "\\r",
+   "raw": true,
+   "timeout": 10,
+   "wait": 0.5,
+   "result": {
+    "offset": 19651,
+    "waited": 0.59,
+    "matched": true
+   }
+  },
+  {
+   "send": "\\r",
+   "raw": true,
+   "timeout": 10,
+   "wait": 0.5,
+   "result": {
+    "offset": 19818,
+    "waited": 0.5,
+    "matched": true
+   }
+  },
+  {
+   "send": "\\r",
+   "raw": true,
+   "timeout": 10,
+   "wait": 0.5,
+   "result": {
+    "offset": 19985,
+    "waited": 0.74,
+    "matched": true
+   }
+  },
+  {
+   "send": "5",
+   "raw": true,
+   "timeout": 10,
+   "wait": 0.5,
+   "result": {
+    "offset": 20152,
+    "waited": 0.5,
+    "matched": true
+   }
+  },
+  {
+   "send": "0",
+   "raw": true,
+   "timeout": 10,
+   "wait": 0.5,
+   "result": {
+    "offset": 20189,
+    "waited": 0.78,
+    "matched": true
+   }
+  },
+  {
+   "send": "\\r",
+   "raw": true,
+   "timeout": 10,
+   "note": "Health 50",
+   "wait": 0.5,
+   "result": {
+    "offset": 20190,
+    "waited": 0.5,
+    "matched": true
+   }
+  },
+  {
+   "send": "\\r",
+   "raw": true,
+   "timeout": 10,
+   "wait": 0.5,
+   "result": {
+    "offset": 20357,
+    "waited": 0.63,
+    "matched": true
+   }
+  },
+  {
+   "send": " ",
+   "raw": true,
+   "timeout": 10,
+   "note": "Space cycles hair length",
+   "wait": 0.5,
+   "result": {
+    "offset": 20538,
+    "waited": 0.5,
+    "matched": true
+   }
+  },
+  {
+   "send": "\\r",
+   "raw": true,
+   "timeout": 10,
+   "wait": 0.5,
+   "result": {
+    "offset": 20590,
+    "waited": 0.65,
+    "matched": true
+   }
+  },
+  {
+   "send": "\\r",
+   "raw": true,
+   "timeout": 10,
+   "wait": 0.5,
+   "result": {
+    "offset": 20772,
+    "waited": 0.5,
+    "matched": true
+   }
+  },
+  {
+   "send": "\\r",
+   "raw": true,
+   "timeout": 10,
+   "wait": 0.5,
+   "result": {
+    "offset": 20954,
+    "waited": 0.6,
+    "matched": true
+   }
+  },
+  {
+   "send": "\\r",
+   "raw": true,
+   "until": "\\[HP=-?\\d+[^\\]\\n]*\\]:",
+   "timeout": 120,
+   "required": true,
+   "note": "SAVE: suicide notice, name validation, st screen",
+   "result": {
+    "offset": 21124,
+    "waited": 3.56,
+    "matched": true
+   }
+  },
+  {
+   "send": "",
+   "until": "\\[HP=-?\\d+[^\\]\\n]*\\]:",
+   "timeout": 10,
+   "note": "Enter: the first room",
+   "result": {
+    "offset": 28328,
+    "waited": 0.01,
+    "matched": true
+   }
+  },
+  {
+   "send": "bankbook 8",
+   "until": "\\[HP=-?\\d+[^\\]\\n]*\\]:",
+   "note": "no old balance remains",
+   "result": {
+    "offset": 28515,
+    "waited": 0.02,
+    "matched": true
+   }
+  },
+  {
+   "send": "sysop express_train 297 1",
+   "until": "\\[HP=-?\\d+[^\\]\\n]*\\]:",
+   "note": "Bank of Godfrey",
+   "result": {
+    "offset": 28679,
+    "waited": 0.02,
+    "matched": true
+   }
+  },
+  {
+   "send": "withdraw 1",
+   "until": "\\[HP=-?\\d+[^\\]\\n]*\\]:",
+   "note": "nothing to withdraw",
+   "result": {
+    "offset": 28746,
+    "waited": 0.0,
+    "matched": true
+   }
+  },
+  {
+   "send": "sysop express_train 2140 1",
+   "until": "\\[HP=-?\\d+[^\\]\\n]*\\]:",
+   "note": "back to the quiet Village Entrance",
+   "result": {
+    "offset": 28788,
+    "waited": 0.02,
+    "matched": true
+   }
+  },
+  {
+   "send": "top gangs",
+   "until": "\\[HP=-?\\d+[^\\]\\n]*\\]:",
+   "note": "no Wolves after the last-life death",
+   "result": {
+    "offset": 28856,
+    "waited": 0.0,
+    "matched": true
+   }
+  },
+  {
+   "send": "sysop tweak experience 100000",
+   "until": "\\[HP=-?\\d+[^\\]\\n]*\\]:",
+   "result": {
+    "offset": 28950,
+    "waited": 0.01,
+    "matched": true
+   }
+  },
+  {
+   "send": "create gang Ravens",
+   "until": "\\[HP=-?\\d+[^\\]\\n]*\\]:",
+   "result": {
+    "offset": 29058,
+    "waited": 0.0,
+    "matched": true
+   }
+  },
+  {
+   "send": "top gangs",
+   "until": "\\[HP=-?\\d+[^\\]\\n]*\\]:",
+   "note": "Ravens with one member",
+   "result": {
+    "offset": 29088,
+    "waited": 0.02,
+    "matched": true
+   }
+  },
+  {
+   "send": "sysop tweak gold 10",
+   "until": "\\[HP=-?\\d+[^\\]\\n]*\\]:",
+   "result": {
+    "offset": 29163,
+    "waited": 0.0,
+    "matched": true
+   }
+  },
+  {
+   "send": "sysop express_train 297 1",
+   "until": "\\[HP=-?\\d+[^\\]\\n]*\\]:",
+   "note": "Bank of Godfrey",
+   "result": {
+    "offset": 29528,
+    "waited": 0.0,
+    "matched": true
+   }
+  },
+  {
+   "send": "deposit 523",
+   "until": "\\[HP=-?\\d+[^\\]\\n]*\\]:",
+   "note": "a second bank book with 523 copper",
+   "result": {
+    "offset": 29589,
+    "waited": 0.0,
+    "matched": true
+   }
+  },
+  {
+   "send": "sysop express_train 2140 1",
+   "until": "\\[HP=-?\\d+[^\\]\\n]*\\]:",
+   "note": "back to the quiet Village Entrance",
+   "result": {
+    "offset": 29656,
+    "waited": 0.01,
+    "matched": true
+   }
+  },
+  {
+   "send": "bankbook 8",
+   "until": "\\[HP=-?\\d+[^\\]\\n]*\\]:",
+   "note": "523 copper on deposit",
+   "result": {
+    "offset": 29789,
+    "waited": 0.01,
+    "matched": true
+   }
+  },
+  {
+   "send": "sysop buffers save",
+   "until": "\\[HP=-?\\d+[^\\]\\n]*\\]:",
+   "timeout": 20,
+   "note": "write the original's record buffers",
+   "result": {
+    "offset": 29857,
+    "waited": 0.0,
+    "matched": true
+   }
+  },
+  {
+   "send": "reroll",
+   "until": "\\[MAJORMUD\\]:",
+   "timeout": 60,
+   "note": "the deleting suicide branch",
+   "result": {
+    "offset": 30023,
+    "waited": 0.69,
+    "matched": true
+   }
+  },
+  {
+   "op": "sleep",
+   "seconds": 1,
+   "result": {
+    "offset": 31697,
+    "waited": 1.0
+   }
+  },
+  {
+   "op": "disconnect",
+   "note": "the rerolled session is left behind",
+   "result": {
+    "offset": 31697
+   }
+  },
+  {
+   "op": "sleep",
+   "seconds": 3,
+   "result": {
+    "offset": 31697,
+    "waited": 3
+   }
+  },
+  {
+   "op": "sleep",
+   "seconds": 3,
+   "result": {
+    "offset": 31697,
+    "waited": 3
+   }
+  },
+  {
+   "op": "connect",
+   "until": "Username:",
+   "timeout": 20,
+   "result": {
+    "offset": 31697,
+    "waited": 0.0,
+    "matched": true
+   }
+  },
+  {
+   "send": "sysop",
+   "until": "Password:",
+   "result": {
+    "offset": 33782,
+    "waited": 0.0,
+    "matched": true
+   }
+  },
+  {
+   "send": "sysop",
+   "until": "Make your selection",
+   "result": {
+    "offset": 33812,
+    "waited": 0.0,
+    "matched": true
+   }
+  },
+  {
+   "send": "M",
+   "until": "\\[MAJORMUD\\]:",
+   "note": "MajorMUD from the BBS menu",
+   "result": {
+    "offset": 34066,
+    "waited": 0.0,
+    "matched": true
+   }
+  },
+  {
+   "send": "G",
+   "until": "\\[MAJORMUD\\]:",
+   "timeout": 20,
+   "note": "Topten Gangs: the deleted gang is gone",
+   "result": {
+    "offset": 34718,
+    "waited": 0.01,
+    "matched": true
+   }
+  },
+  {
+   "send": "E",
+   "until": "choose your race",
+   "timeout": 10,
+   "note": "no character yet: creation starts",
+   "result": {
+    "offset": 34810,
+    "waited": 0.0,
+    "matched": true
+   }
+  },
+  {
+   "send": "1",
+   "until": "choose your class",
+   "timeout": 10,
+   "note": "Human",
+   "result": {
+    "offset": 35469,
+    "waited": 0.0,
+    "matched": true
+   }
+  },
+  {
+   "send": "1",
+   "until": "Lawful\\?",
+   "timeout": 10,
+   "note": "Warrior",
+   "result": {
+    "offset": 36208,
+    "waited": 0.0,
+    "matched": true
+   }
+  },
+  {
+   "send": "N",
+   "timeout": 15,
+   "required": true,
+   "note": "not lawful; the editor opens on the given name",
+   "wait": 0.5,
+   "result": {
+    "offset": 36967,
+    "waited": 0.5,
+    "matched": true
+   }
+  },
+  {
+   "send": "\b\b\b\b\b\bRobert",
+   "note": "the given name Robert (the profile starts with the old name)",
+   "result": {
+    "offset": 40652,
+    "waited": 1.0,
+    "matched": true
+   }
+  },
+  {
+   "send": "\\r",
+   "raw": true,
+   "timeout": 10,
+   "note": "accept the family name from the profile, to Strength",
+   "wait": 0.5,
+   "result": {
+    "offset": 40863,
+    "waited": 0.5,
+    "matched": true
+   }
+  },
+  {
+   "send": "5",
+   "raw": true,
+   "timeout": 10,
+   "wait": 0.5,
+   "result": {
+    "offset": 41048,
+    "waited": 0.8,
+    "matched": true
+   }
+  },
+  {
+   "send": "0",
+   "raw": true,
+   "timeout": 10,
+   "wait": 0.5,
+   "result": {
+    "offset": 41082,
+    "waited": 0.5,
+    "matched": true
+   }
+  },
+  {
+   "send": "\\r",
+   "raw": true,
+   "timeout": 10,
+   "note": "Strength 50: CP left redrawn at 20;33",
+   "wait": 0.5,
+   "result": {
+    "offset": 41083,
+    "waited": 0.5,
+    "matched": true
+   }
+  },
+  {
+   "send": "\\e[A",
+   "raw": true,
+   "timeout": 10,
+   "note": "up arrow: back to Strength",
+   "wait": 0.5,
+   "result": {
+    "offset": 41248,
+    "waited": 0.5,
+    "matched": true
+   }
+  },
+  {
+   "send": "\\e[B",
+   "raw": true,
+   "timeout": 10,
+   "note": "down arrow: Intellect again",
+   "wait": 0.5,
+   "result": {
+    "offset": 41412,
+    "waited": 0.5,
+    "matched": true
+   }
+  },
+  {
+   "send": "\\r",
+   "raw": true,
+   "timeout": 10,
+   "wait": 0.5,
+   "result": {
+    "offset": 41577,
+    "waited": 0.5,
+    "matched": true
+   }
+  },
+  {
+   "send": "\\r",
+   "raw": true,
+   "timeout": 10,
+   "wait": 0.5,
+   "result": {
+    "offset": 41744,
+    "waited": 0.5,
+    "matched": true
+   }
+  },
+  {
+   "send": "\\r",
+   "raw": true,
+   "timeout": 10,
+   "wait": 0.5,
+   "result": {
+    "offset": 41911,
+    "waited": 0.74,
+    "matched": true
+   }
+  },
+  {
+   "send": "5",
+   "raw": true,
+   "timeout": 10,
+   "wait": 0.5,
+   "result": {
+    "offset": 42078,
+    "waited": 0.5,
+    "matched": true
+   }
+  },
+  {
+   "send": "0",
+   "raw": true,
+   "timeout": 10,
+   "wait": 0.5,
+   "result": {
+    "offset": 42115,
+    "waited": 0.57,
+    "matched": true
+   }
+  },
+  {
+   "send": "\\r",
+   "raw": true,
+   "timeout": 10,
+   "note": "Health 50",
+   "wait": 0.5,
+   "result": {
+    "offset": 42116,
+    "waited": 0.5,
+    "matched": true
+   }
+  },
+  {
+   "send": "\\r",
+   "raw": true,
+   "timeout": 10,
+   "wait": 0.5,
+   "result": {
+    "offset": 42283,
+    "waited": 0.56,
+    "matched": true
+   }
+  },
+  {
+   "send": " ",
+   "raw": true,
+   "timeout": 10,
+   "note": "Space cycles hair length",
+   "wait": 0.5,
+   "result": {
+    "offset": 42464,
+    "waited": 0.5,
+    "matched": true
+   }
+  },
+  {
+   "send": "\\r",
+   "raw": true,
+   "timeout": 10,
+   "wait": 0.5,
+   "result": {
+    "offset": 42516,
+    "waited": 0.67,
+    "matched": true
+   }
+  },
+  {
+   "send": "\\r",
+   "raw": true,
+   "timeout": 10,
+   "wait": 0.5,
+   "result": {
+    "offset": 42698,
+    "waited": 0.5,
+    "matched": true
+   }
+  },
+  {
+   "send": "\\r",
+   "raw": true,
+   "timeout": 10,
+   "wait": 0.5,
+   "result": {
+    "offset": 42880,
+    "waited": 0.56,
+    "matched": true
+   }
+  },
+  {
+   "send": "\\r",
+   "raw": true,
+   "until": "\\[HP=-?\\d+[^\\]\\n]*\\]:",
+   "timeout": 120,
+   "required": true,
+   "note": "SAVE: suicide notice, name validation, st screen",
+   "result": {
+    "offset": 43050,
+    "waited": 1.21,
+    "matched": true
+   }
+  },
+  {
+   "send": "",
+   "until": "\\[HP=-?\\d+[^\\]\\n]*\\]:",
+   "timeout": 10,
+   "note": "Enter: the first room",
+   "result": {
+    "offset": 46496,
+    "waited": 0.0,
+    "matched": true
+   }
+  },
+  {
+   "send": "bankbook 8",
+   "until": "\\[HP=-?\\d+[^\\]\\n]*\\]:",
+   "note": "no old balance remains",
+   "result": {
+    "offset": 46736,
+    "waited": 0.02,
+    "matched": true
+   }
+  },
+  {
+   "send": "sysop express_train 297 1",
+   "until": "\\[HP=-?\\d+[^\\]\\n]*\\]:",
+   "note": "Bank of Godfrey",
+   "result": {
+    "offset": 46900,
+    "waited": 0.01,
+    "matched": true
+   }
+  },
+  {
+   "send": "withdraw 1",
+   "until": "\\[HP=-?\\d+[^\\]\\n]*\\]:",
+   "note": "nothing to withdraw",
+   "result": {
+    "offset": 46967,
+    "waited": 0.0,
+    "matched": true
+   }
+  },
+  {
+   "send": "sysop express_train 2140 1",
+   "until": "\\[HP=-?\\d+[^\\]\\n]*\\]:",
+   "note": "back to the quiet Village Entrance",
+   "result": {
+    "offset": 47009,
+    "waited": 0.11,
+    "matched": true
+   }
+  },
+  {
+   "send": "top gangs",
+   "until": "\\[HP=-?\\d+[^\\]\\n]*\\]:",
+   "note": "no Ravens after the reroll",
+   "result": {
+    "offset": 47077,
+    "waited": 0.01,
+    "matched": true
+   }
+  },
+  {
+   "send": "x",
+   "until": "\\[MAJORMUD\\]:",
+   "timeout": 90,
+   "result": {
+    "offset": 47171,
+    "waited": 5.6,
+    "matched": true
+   }
+  },
+  {
+   "send": "X",
+   "until": "Make your selection",
+   "result": {
+    "offset": 47414,
+    "waited": 0.0,
+    "matched": true
+   }
+  },
+  {
+   "send": "X",
+   "until": "Are you sure",
+   "result": {
+    "offset": 47568,
+    "waited": 0.0,
+    "matched": true
+   }
+  },
+  {
+   "send": "Y",
+   "wait": 2,
+   "timeout": 10,
+   "result": {
+    "offset": 47682,
+    "waited": 0.0,
+    "matched": true
+   }
+  }
+ ],
+ "captured": "2026-12-24 12:26",
+ "dll_sha256": "e308533696e1e64cf52715921d94d4245f4708f56ea048e4f7c6ec9b564b725f"
+}

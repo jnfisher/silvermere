@@ -20,6 +20,7 @@ differential harness (T-019).
 | `death-rebirth` | one rest in the arena, then fighting each spawn with fists until killed, negative HP, rebirth, empty inventory | Corvin |
 | `logoff-in-realm` | `x`, the meditation, USREXIT, BBS logoff | Aldric |
 | `disconnect-punish` | socket dropped in the realm, reconnect, the two punishment lines | Aldric |
+| `deletion-cleanup` | a gang leader's last-life death and a deleting `REROLL` remove the gang and the account's bank books; the next characters see neither | Sysadm (then Alicia and Robert) |
 
 `plus-v10/` holds a separate set of captures of MajorMUD Plus on the real MBBS v10 board;
 they are fidelity evidence, not replay targets, and have their own README.

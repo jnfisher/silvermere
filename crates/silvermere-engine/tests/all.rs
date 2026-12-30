@@ -44,6 +44,7 @@ mod cleanup;
 mod combat_flow;
 mod comms;
 mod cycles;
+mod deletion_cleanup;
 mod deps;
 mod dismiss_hunters;
 mod evil;
