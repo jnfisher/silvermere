@@ -1,0 +1,709 @@
+╔══════════════════════════════════════════════════════════╗
+║█████████████████▄███████▄███████▄████████████████████████║
+║██████████████▀▀██████▀▀██████▀▀▀▀███▀▀▀▀█████████████████║
+║██████████████████▀███████▀███████████████████████████████║
+║███▀███▀██████▀▀██████▀▀███▀▀▀▀██████▀▀▀████▀███▀█████████║
+║████▀▀▀███████████▀███████▀██████████████████▀▀▀████▀████▀║
+║▀▀▀█████▀▀▀▀▀▀▀▀▀▀█▀▀▀▀▀▀▀█▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀█████▀▀▀█▀▀▀▀▀║
+║██████████████╘═╡ The MajorBBS Emulator ╞═╛███████████████║
+║████████████████│ By: MBBSEmu Community │█████████████████║
+║                │https://www.mbbsemu.com│                 ║
+╚══════════════════════════════════════════════════════════╝
+ 
+Enter Username or enter "NEW" to create a new Account
+>>> 'sysop'
+Username: sysop
+>>> 'sysop'
+Password: *****
+/SYS to access SYSOP commands
+
+Fantasy awaits you in MajorMUD v1.11p-WG!
+
+
+Please select one of the following:
+
+   M ... MajorMUD
+
+Main Menu
+>>> 'M'
+Make your selection (X to exit): M
+
+ M A J O R  M U D v1.11p-WG (Dec 30 2005 14:20:05)
+{Realm Of Legends}
+*ANSI RECOMMENDED*
+
+[E] . Enter the Realm
+[H] . Help
+[A] . About the Game
+[C] . Game Counts
+[T] . Topten Adventurers
+[G] . Topten Gangs
+[W] . Who's in the Realm
+[R] . Release Notes
+[I] . Information
+[X] . Exit Game
+
+[SYSOP] . For Sysop Menu
+
+>>> 'E'
+[MAJORMUD]: E
+
+MajorMUD - ROL
+
+=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=
+
+
+Newhaven, Village Entrance
+
+    Welcome to Newhaven! You are standing at the crude wooden gates of the
+village entrance, in the middle of a dusty path. A low wooden palisade
+surrounds the village, to protect against creatures of the night and random
+raiders. You can see small buildings to the north and south, and a dusty path
+that leads to the west and southeast. 
+You notice large sign, newbie manual here.
+Obvious exits: north, south, west, southeast
+
+>>> 'sysop express_train 164 1'
+[HP=35]:sysop express_train 164 1
+
+>>> 'sysop tweak clear'
+[HP=35]:sysop tweak clear
+Done.
+
+>>> 'st'
+[HP=35]:st
+
+Name: Sysadm Operator                  Lives/CP:      9/80   
+Race: Human       Exp: 0               Perception:     40
+Class: Warrior    Level: 1             Stealth:         0
+Hits:    35/35    Armour Class:   0/0  Thievery:        0
+                                       Traps:           0
+                                       Picklocks:       0
+Strength:  50     Agility: 40          Tracking:        0
+Intellect: 40     Health:  50          Martial Arts:   13
+Willpower: 40     Charm:   40          MagicRes:       40
+
+>>> 'sysop tweak experience 100000'
+[HP=35]:sysop tweak experience 100000
+
+You gain 100000 experience.
+
+>>> 'create gang Wolves'
+[HP=35]:
+>>> 'top gangs'
+[HP=35]:create gang Wolves
+Gang created.
+
+>>> 'sysop express_train 297 1'
+[HP=35]:top gangs
+
+Top Gangs of the Realm
+-=-==-=-=-=-=-=-=-=-=-
+
+Rank Gangname            Leader      Members Created
+=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+  1. Wolves              Sysadm         1    24/12/26
+
+>>> 'sysop tweak gold 10'
+[HP=35]:sysop express_train 297 1
+
+>>> 'deposit 523'
+[HP=35]:sysop tweak gold 10
+
+>>> 'sysop express_train 2140 1'
+[HP=35]:deposit 523
+
+You deposit 5 gold crowns, 2 silver nobles, 3 copper farthings.
+
+>>> 'bankbook 8'
+[HP=35]:sysop express_train 2140 1
+
+>>> 'sysop buffers save'
+[HP=35]:bankbook 8
+
+Your balance at Bank of Godfrey (#8) is:
+On deposit: 523 copper farthings [5.23 gold crowns]
+
+>>> 'sysop tweak lives 1'
+[HP=35]:sysop buffers save
+Buffer Statistics: (2097179 - 32 Sec)
+Rooms:           Size: 51    Used: 10    Hits: 1497  Miss: 1248  Mod: 11   
+Items:           Size: 51    Used: 27    Hits: 133   Miss: 28    Mod: 5    
+Active Monsters: Size: 21    Used: 3     Hits: 7     Miss: 3     Mod: 3    
+Known Monsters:  Size: 41    Used: 41    Hits: 230   Miss: 80    Mod: 15   
+Spells:          Size: 51    Used: 51    Hits: 8     Miss: 1400  Mod: 0    
+Classes:         Size: 11    Used: 1     Hits: 77    Miss: 1     Mod: 0    
+Races:           Size: 11    Used: 1     Hits: 90    Miss: 1     Mod: 0    
+Shops:           Size: 50    Used: 50    Hits: 2     Miss: 200   Mod: 0    
+Bankbooks:       Size: 6     Used: 0     Hits: 1     Miss: 1     Mod: 1    
+Messages:        Size: 51    Used: 51    Hits: 233   Miss: 3925  Mod: 0    
+Gangs:           Size: 36    Used: 0     Hits: 0     Miss: 1     Mod: 0    
+
+>>> 'st'
+[HP=35]:sysop tweak lives 1
+
+>>> 'sysop express_train 164 1'
+[HP=35]:st
+
+Name: Sysadm Operator                  Lives/CP:      1/80   
+Race: Human       Exp: 100000          Perception:     40
+Class: Warrior    Level: 1             Stealth:         0
+Hits:    35/35    Armour Class:   0/0  Thievery:        0
+                                       Traps:           0
+                                       Picklocks:       0
+Strength:  50     Agility: 40          Tracking:        0
+Intellect: 40     Health:  50          Martial Arts:   13
+Willpower: 40     Charm:   40          MagicRes:       40
+
+>>> 'sysop monster 989'
+[HP=35]:sysop express_train 164 1
+
+>>> 'attack assassin'
+[HP=35]:sysop monster 989
+
+
+[HP=35]:
+[HP=35]:attack assassin
+
+*Combat Engaged*
+
+[HP=35]:
+You swing at Ebon Blade assassin who dodges your attack!
+
+The Ebon Blade assassin slices you for 24 damage!
+
+[HP=11]:
+The Ebon Blade assassin slices you for 11 damage!
+
+[HP=0]:
+Sysadm drops to the ground!
+
+[HP=0]:
+The Ebon Blade assassin all-out slices you for 23 damage!
+
+[HP=-23]:
+The Ebon Blade assassin slices you for 14 damage!
+
+[HP=-37]:
+The Ebon Blade assassin slices you for 7 damage!
+
+[HP=-44]:
+*Combat Off*
+
+[HP=-44]:
+The Ebon Blade assassin slices you for 21 damage!
+
+[HP=-65]:
+The Ebon Blade assassin all-out slices you for 38 damage!
+
+[HP=-103]:
+The Ebon Blade assassin all-out slices you for 76 damage!
+
+[HP=-179]:
+The Ebon Blade assassin slices you for 23 damage!
+
+[HP=-202]:
+You have been killed!
+
+You have no lives remaining!
+
+ M A J O R  M U D v1.11p-WG (Dec 30 2005 14:20:05)
+{Realm Of Legends}
+*ANSI RECOMMENDED*
+
+[E] . Enter the Realm
+[H] . Help
+[A] . About the Game
+[C] . Game Counts
+[T] . Topten Adventurers
+[G] . Topten Gangs
+[W] . Who's in the Realm
+[R] . Release Notes
+[I] . Information
+[X] . Exit Game
+
+[SYSOP] . For Sysop Menu
+
+[MAJORMUD]: ╔══════════════════════════════════════════════════════════╗
+║█████████████████▄███████▄███████▄████████████████████████║
+║██████████████▀▀██████▀▀██████▀▀▀▀███▀▀▀▀█████████████████║
+║██████████████████▀███████▀███████████████████████████████║
+║███▀███▀██████▀▀██████▀▀███▀▀▀▀██████▀▀▀████▀███▀█████████║
+║████▀▀▀███████████▀███████▀██████████████████▀▀▀████▀████▀║
+║▀▀▀█████▀▀▀▀▀▀▀▀▀▀█▀▀▀▀▀▀▀█▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀█████▀▀▀█▀▀▀▀▀║
+║██████████████╘═╡ The MajorBBS Emulator ╞═╛███████████████║
+║████████████████│ By: MBBSEmu Community │█████████████████║
+║                │https://www.mbbsemu.com│                 ║
+╚══════════════════════════════════════════════════════════╝
+ 
+Enter Username or enter "NEW" to create a new Account
+>>> 'sysop'
+Username: sysop
+>>> 'sysop'
+Password: *****
+/SYS to access SYSOP commands
+
+Fantasy awaits you in MajorMUD v1.11p-WG!
+
+
+Please select one of the following:
+
+   M ... MajorMUD
+
+Main Menu
+>>> 'M'
+Make your selection (X to exit): M
+
+ M A J O R  M U D v1.11p-WG (Dec 30 2005 14:20:05)
+{Realm Of Legends}
+*ANSI RECOMMENDED*
+
+[E] . Enter the Realm
+[H] . Help
+[A] . About the Game
+[C] . Game Counts
+[T] . Topten Adventurers
+[G] . Topten Gangs
+[W] . Who's in the Realm
+[R] . Release Notes
+[I] . Information
+[X] . Exit Game
+
+[SYSOP] . For Sysop Menu
+
+>>> 'G'
+[MAJORMUD]: G
+There are no gangs currently established!
+
+>>> 'E'
+[MAJORMUD]: E
+Please choose a race from the following list:
+[1]  Human
+[2]  Dwarf
+[3]  Gnome
+[4]  Halfling
+[5]  Elf
+[6]  Half-Elf
+[7]  Dark-Elf
+[8]  Half-Orc
+[9]  Goblin
+[10] Half-Ogre
+[11] Kang
+[12] Nekojin
+[13] Gaunt One
+
+>>> '1'
+Please choose your race [ ? for help ] : 1
+Please choose a class from the following list:
+[1]  Warrior
+[2]  Witchunter
+[3]  Paladin
+[4]  Cleric
+[5]  Priest
+[6]  Missionary
+[7]  Ninja
+[8]  Thief
+[9]  Bard
+[10] Gypsy
+[11] Warlock
+[12] Mage
+[13] Druid
+[14] Ranger
+[15] Mystic
+
+>>> '1'
+Please choose your class [ ? for help ] : 1
+
+You must now choose if you want to be a truly 'lawful' citizen of the realm.
+If you answer YES to this question then you will never be allowed to instigate
+any action which would give you evil points, and any player that attacks or
+robs from you will receive three times the regular evil points in return. You
+can still attack those with a bad reputation. This option is designed
+solely for those who want to stay away from the player combat aspects of the
+game, and choosing it for any other reason (Item storage, etc...) is strictly
+prohibited.
+
+Remember, this is a very important choice. Once you have chosen Lawfulness,
+you may not remove this title, unless you start a new character.
+
+>>> 'N'
+Do you want to be Lawful?  [Yes/No] N
+    .─────────────────────────────────────.──.
+   / M A J O R  M U D Character Creation /    \  ┌─    Point Cost Chart    ─┐
+  │                                     ├──.   │ │                          │
+  │ » Given Name   ?????????????????? « │___\_/  │ 1st 10 points: 1 CP each │
+  │ » Family Name  ?????????????????? « │        │ 2nd 10 points: 2 CP each │
+  │ » Race         ?????????????????? « │        │ 3rd 10 points: 3 CP each │
+  │ » Class        ?????????????????? « │        │     ... and so on ...    │
+  │                                     │        │                          │
+  │ » Strength   ($$$$ to $$$$)  $$$$ « │        │ +10 to base stat:  10 CP │
+  │ » Intellect  ($$$$ to $$$$)  $$$$ « │ ──────┤ +20 to base stat:  30 CP │
+  │ » Willpower  ($$$$ to $$$$)  $$$$ « │        │ +30 to base stat:  60 CP │
+  │ » Agility    ($$$$ to $$$$)  $$$$ « │        │ +40 to base stat: 100 CP │
+  │ » Health     ($$$$ to $$$$)  $$$$ « │        │ +50 to base stat: 150 CP │
+  │ » Charm      ($$$$ to $$$$)  $$$$ « │        └─    ... and so on ...   ─┘
+  │                                     │
+  │ »  Hair Length   ???????????????  « │        ┌ Use the Space Bar to
+  │ »  Hair Colour   ???????????????  « │ ──────┤ toggle between choices for
+  │ »  Eye Colour    ???????????????  « │        └ your physical description
+  │                                     │
+  │ »  Exit: ???? «  » CP Left:       « │ ─────── SAVE your character or EXIT
+ ⌐┴───────────────────────────────.     │
+ \_________________________________\___/
+>>> '\x08\x08\x08\x08\x08\x08Alicia'
+>>> '\r'
+>>> '5'
+>>> '0'
+>>> '\r'
+>>> '\x1b[A'
+>>> '\x1b[B'
+>>> '\r'
+>>> '\r'
+>>> '\r'
+>>> '5'
+>>> '0'
+>>> '\r'
+>>> '\r'
+>>> ' '
+>>> '\r'
+>>> '\r'
+>>> '\r'
+>>> '\r'
+!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!! 100                  Sysadm                  Operator                  Human                  Warrior    40    100    40    40    100    40    40    100    40    40    100    40    40    100    40    40    100    40               short               black               black    SAVE                                                                               Alicia                                                                               Alicia                  Operator 100                                                                               Operator    40    50  90                                                                 50    40  90                                                                 40    50  90                                                                 50    40  90                                                                 40    40  90                                                                 40    40  90                                                                 40    40    50  80                                                                 50    40  80                                                                 40               short               SHORT                                                                            SHORT               black                                                                            black               black                                                                            black    SAVE                                                                 SAVE
+To prevent accidental suicide or reroll, these commands
+have been password protected.  You have not yet entered
+your suicide password, so please do so soon using the
+SET SUICIDE command.
+Please wait - Validating your name.
+ Validating your name, please wait.
+
+Name: Alicia Operator                  Lives/CP:      9/80   
+Race: Human       Exp: 0               Perception:     40
+Class: Warrior    Level: 1             Stealth:         0
+Hits:    35/35    Armour Class:   0/0  Thievery:        0
+                                       Traps:           0
+                                       Picklocks:       0
+Strength:  50     Agility: 40          Tracking:        0
+Intellect: 40     Health:  50          Martial Arts:   13
+Willpower: 40     Charm:   40          MagicRes:       40
+
+>>> ''
+[HP=35]:
+
+Newhaven, Village Entrance
+You notice large sign, newbie manual here.
+Obvious exits: north, south, west, southeast
+
+>>> 'bankbook 8'
+[HP=35]:bankbook 8
+
+Your balance at Bank of Godfrey (#8) is:
+On deposit: 0 copper farthings [0. 0 gold crowns]
+
+>>> 'sysop express_train 297 1'
+[HP=35]:sysop express_train 297 1
+
+>>> 'withdraw 1'
+[HP=35]:withdraw 1
+
+>>> 'sysop express_train 2140 1'
+[HP=35]:sysop express_train 2140 1
+
+>>> 'top gangs'
+[HP=35]:top gangs
+There are no gangs currently established!
+
+>>> 'sysop tweak experience 100000'
+[HP=35]:sysop tweak experience 100000
+
+You gain 100000 experience.
+
+>>> 'create gang Ravens'
+[HP=35]:
+>>> 'top gangs'
+[HP=35]:create gang Ravens
+Gang created.
+
+>>> 'sysop tweak gold 10'
+[HP=35]:top gangs
+
+Top Gangs of the Realm
+-=-==-=-=-=-=-=-=-=-=-
+
+Rank Gangname            Leader      Members Created
+=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+  1. Ravens              Alicia         1    24/12/26
+
+>>> 'sysop express_train 297 1'
+[HP=35]:sysop tweak gold 10
+
+>>> 'deposit 523'
+[HP=35]:sysop express_train 297 1
+
+>>> 'sysop express_train 2140 1'
+[HP=35]:deposit 523
+
+You deposit 5 gold crowns, 2 silver nobles, 3 copper farthings.
+
+>>> 'bankbook 8'
+[HP=35]:sysop express_train 2140 1
+
+>>> 'sysop buffers save'
+[HP=35]:bankbook 8
+
+Your balance at Bank of Godfrey (#8) is:
+On deposit: 523 copper farthings [5.23 gold crowns]
+
+>>> 'reroll'
+[HP=35]:sysop buffers save
+Buffer Statistics: (4064195 - 62 Sec)
+Rooms:           Size: 51    Used: 65525 Hits: 3709  Miss: 4390  Mod: 1    
+Items:           Size: 51    Used: 51    Hits: 484   Miss: 2093  Mod: 17   
+Active Monsters: Size: 21    Used: 4     Hits: 34    Miss: 4     Mod: 2    
+Known Monsters:  Size: 41    Used: 41    Hits: 546   Miss: 1279  Mod: 26   
+Spells:          Size: 51    Used: 51    Hits: 17    Miss: 2779  Mod: 0    
+Classes:         Size: 11    Used: 11    Hits: 205   Miss: 16    Mod: 0    
+Races:           Size: 11    Used: 11    Hits: 218   Miss: 14    Mod: 0    
+Shops:           Size: 50    Used: 50    Hits: 7     Miss: 377   Mod: 0    
+Bankbooks:       Size: 6     Used: 0     Hits: 5     Miss: 1     Mod: 1    
+Messages:        Size: 51    Used: 51    Hits: 560   Miss: 3998  Mod: 0    
+Gangs:           Size: 36    Used: 1     Hits: 0     Miss: 3     Mod: 0    
+
+[HP=35]:reroll
+
+After a LONG thought, you take your own life
+
+ M A J O R  M U D v1.11p-WG (Dec 30 2005 14:20:05)
+{Realm Of Legends}
+*ANSI RECOMMENDED*
+
+[E] . Enter the Realm
+[H] . Help
+[A] . About the Game
+[C] . Game Counts
+[T] . Topten Adventurers
+[G] . Topten Gangs
+[W] . Who's in the Realm
+[R] . Release Notes
+[I] . Information
+[X] . Exit Game
+
+[SYSOP] . For Sysop Menu
+
+[MAJORMUD]: ╔══════════════════════════════════════════════════════════╗
+║█████████████████▄███████▄███████▄████████████████████████║
+║██████████████▀▀██████▀▀██████▀▀▀▀███▀▀▀▀█████████████████║
+║██████████████████▀███████▀███████████████████████████████║
+║███▀███▀██████▀▀██████▀▀███▀▀▀▀██████▀▀▀████▀███▀█████████║
+║████▀▀▀███████████▀███████▀██████████████████▀▀▀████▀████▀║
+║▀▀▀█████▀▀▀▀▀▀▀▀▀▀█▀▀▀▀▀▀▀█▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀█████▀▀▀█▀▀▀▀▀║
+║██████████████╘═╡ The MajorBBS Emulator ╞═╛███████████████║
+║████████████████│ By: MBBSEmu Community │█████████████████║
+║                │https://www.mbbsemu.com│                 ║
+╚══════════════════════════════════════════════════════════╝
+ 
+Enter Username or enter "NEW" to create a new Account
+>>> 'sysop'
+Username: sysop
+>>> 'sysop'
+Password: *****
+/SYS to access SYSOP commands
+
+Fantasy awaits you in MajorMUD v1.11p-WG!
+
+
+Please select one of the following:
+
+   M ... MajorMUD
+
+Main Menu
+>>> 'M'
+Make your selection (X to exit): M
+
+ M A J O R  M U D v1.11p-WG (Dec 30 2005 14:20:05)
+{Realm Of Legends}
+*ANSI RECOMMENDED*
+
+[E] . Enter the Realm
+[H] . Help
+[A] . About the Game
+[C] . Game Counts
+[T] . Topten Adventurers
+[G] . Topten Gangs
+[W] . Who's in the Realm
+[R] . Release Notes
+[I] . Information
+[X] . Exit Game
+
+[SYSOP] . For Sysop Menu
+
+>>> 'G'
+[MAJORMUD]: G
+There are no gangs currently established!
+
+>>> 'E'
+[MAJORMUD]: E
+Please choose a race from the following list:
+[1]  Human
+[2]  Dwarf
+[3]  Gnome
+[4]  Halfling
+[5]  Elf
+[6]  Half-Elf
+[7]  Dark-Elf
+[8]  Half-Orc
+[9]  Goblin
+[10] Half-Ogre
+[11] Kang
+[12] Nekojin
+[13] Gaunt One
+
+>>> '1'
+Please choose your race [ ? for help ] : 1
+Please choose a class from the following list:
+[1]  Warrior
+[2]  Witchunter
+[3]  Paladin
+[4]  Cleric
+[5]  Priest
+[6]  Missionary
+[7]  Ninja
+[8]  Thief
+[9]  Bard
+[10] Gypsy
+[11] Warlock
+[12] Mage
+[13] Druid
+[14] Ranger
+[15] Mystic
+
+>>> '1'
+Please choose your class [ ? for help ] : 1
+
+You must now choose if you want to be a truly 'lawful' citizen of the realm.
+If you answer YES to this question then you will never be allowed to instigate
+any action which would give you evil points, and any player that attacks or
+robs from you will receive three times the regular evil points in return. You
+can still attack those with a bad reputation. This option is designed
+solely for those who want to stay away from the player combat aspects of the
+game, and choosing it for any other reason (Item storage, etc...) is strictly
+prohibited.
+
+Remember, this is a very important choice. Once you have chosen Lawfulness,
+you may not remove this title, unless you start a new character.
+
+>>> 'N'
+Do you want to be Lawful?  [Yes/No] N
+    .─────────────────────────────────────.──.
+   / M A J O R  M U D Character Creation /    \  ┌─    Point Cost Chart    ─┐
+  │                                     ├──.   │ │                          │
+  │ » Given Name   ?????????????????? « │___\_/  │ 1st 10 points: 1 CP each │
+  │ » Family Name  ?????????????????? « │        │ 2nd 10 points: 2 CP each │
+  │ » Race         ?????????????????? « │        │ 3rd 10 points: 3 CP each │
+  │ » Class        ?????????????????? « │        │     ... and so on ...    │
+  │                                     │        │                          │
+  │ » Strength   ($$$$ to $$$$)  $$$$ « │        │ +10 to base stat:  10 CP │
+  │ » Intellect  ($$$$ to $$$$)  $$$$ « │ ──────┤ +20 to base stat:  30 CP │
+  │ » Willpower  ($$$$ to $$$$)  $$$$ « │        │ +30 to base stat:  60 CP │
+  │ » Agility    ($$$$ to $$$$)  $$$$ « │        │ +40 to base stat: 100 CP │
+  │ » Health     ($$$$ to $$$$)  $$$$ « │        │ +50 to base stat: 150 CP │
+  │ » Charm      ($$$$ to $$$$)  $$$$ « │        └─    ... and so on ...   ─┘
+  │                                     │
+  │ »  Hair Length   ???????????????  « │        ┌ Use the Space Bar to
+  │ »  Hair Colour   ???????????????  « │ ──────┤ toggle between choices for
+  │ »  Eye Colour    ???????????????  « │        └ your physical description
+  │                                     │
+  │ »  Exit: ???? «  » CP Left:       « │ ─────── SAVE your character or EXIT
+ ⌐┴───────────────────────────────.     │
+ \_________________________________\___/
+>>> '\x08\x08\x08\x08\x08\x08Robert'
+>>> '\r'
+>>> '5'
+>>> '0'
+>>> '\r'
+>>> '\x1b[A'
+>>> '\x1b[B'
+>>> '\r'
+>>> '\r'
+>>> '\r'
+>>> '5'
+>>> '0'
+>>> '\r'
+>>> '\r'
+>>> ' '
+>>> '\r'
+>>> '\r'
+>>> '\r'
+>>> '\r'
+!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!! 100                  Alicia                  Operator                  Human                  Warrior    40    100    40    40    100    40    40    100    40    40    100    40    40    100    40    40    100    40               short               black               black    SAVE                                                                               Robert                                                                               Robert                  Operator 100                                                                               Operator    40    50  90                                                                 50    40  90                                                                 40    50  90                                                                 50    40  90                                                                 40    40  90                                                                 40    40  90                                                                 40    40    50  80                                                                 50    40  80                                                                 40               short               SHORT                                                                            SHORT               black                                                                            black               black                                                                            black    SAVE                                                                 SAVE
+To prevent accidental suicide or reroll, these commands
+have been password protected.  You have not yet entered
+your suicide password, so please do so soon using the
+SET SUICIDE command.
+Please wait - Validating your name.
+ Validating your name, please wait.
+
+Name: Robert Operator                  Lives/CP:      9/80   
+Race: Human       Exp: 0               Perception:     40
+Class: Warrior    Level: 1             Stealth:         0
+Hits:    35/35    Armour Class:   0/0  Thievery:        0
+                                       Traps:           0
+                                       Picklocks:       0
+Strength:  50     Agility: 40          Tracking:        0
+Intellect: 40     Health:  50          Martial Arts:   13
+Willpower: 40     Charm:   40          MagicRes:       40
+
+>>> ''
+[HP=35]:
+
+Newhaven, Village Entrance
+You notice 4 gold crowns, 7 silver nobles, 7 copper farthings, large sign,
+newbie manual here.
+Obvious exits: north, south, west, southeast
+
+>>> 'bankbook 8'
+[HP=35]:bankbook 8
+
+Your balance at Bank of Godfrey (#8) is:
+On deposit: 0 copper farthings [0. 0 gold crowns]
+
+>>> 'sysop express_train 297 1'
+[HP=35]:sysop express_train 297 1
+
+>>> 'withdraw 1'
+[HP=35]:withdraw 1
+
+>>> 'sysop express_train 2140 1'
+[HP=35]:sysop express_train 2140 1
+
+>>> 'top gangs'
+[HP=35]:top gangs
+There are no gangs currently established!
+
+>>> 'x'
+[HP=35]:x
+You will exit after a period of silent meditation.
+................
+Your character has been saved. If you have any comments or suggestions, please
+leave them in E-mail to Sysop. Thanks.
+
+>>> 'X'
+[MAJORMUD]: X
+
+Please select one of the following:
+
+   M ... MajorMUD
+
+Main Menu
+>>> 'X'
+Make your selection (X to exit): X
+You are about to terminate this connection!
+
+>>> 'Y'
+Are you sure (Y/N, or R to re-logon)? Y
+
+
+Ok, thanks for calling!
+
+Have a nice day...
+

@@ -13,9 +13,8 @@
 //!
 //! Parts that belong to other cards and are not done here yet:
 //! `unequip_apply_item_abilities` (T-030/T-032), the spells' endings (T-050: the spell
-//! slots are cleared without the ending messages), `remove_from_gang` (T-044), the bank
-//! books (T-042) and leaving the split-screen display (not carried). The death text runs
-//! through `scripts::run_text_block` (T-054).
+//! slots are cleared without the ending messages) and leaving the split-screen display
+//! (not carried). The death text runs through `scripts::run_text_block` (T-054).
 
 use silvermere_text::Msg;
 use silvermere_types::enums::Ability;
@@ -270,9 +269,9 @@ pub fn commit_suicide(world: &mut World, id: SessionId, today: i64) -> Suicide {
         // nobody follows him any more and he leaves any group (before retire's
         // clear_player, so his followers still read his name)
         crate::party::stop_following_all(world, id);
-        // evil points, deathdate, the profile, the top list, delete_player
+        // evil points, deathdate, the profile, the top list, the bank books,
+        // delete_player
         profile::retire(world, id, today, Retire::Suicide);
-        // the bank books (T-042): TODO.
         // the original's line here shows a blank name (sic); this one carries it
         if world.config.sys_log_deaths {
             tracing::info!(target: "audit", ?id, name = %name, "User {name} has rerolled.");

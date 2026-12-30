@@ -11,7 +11,7 @@ fn every_capture_plain_txt_is_raw_to_lines_plus_markers() {
         eprintln!("skipped: no captures under tests/captures/");
         return;
     }
-    assert_eq!(captures.len(), 12, "the twelve T-005 scenarios");
+    assert_eq!(captures.len(), 13, "the thirteen T-005 scenarios");
     for c in &captures {
         let (lines, found) = c.plain_without_markers();
         assert_eq!(lines, raw_to_lines(&c.raw), "{}", c.name);

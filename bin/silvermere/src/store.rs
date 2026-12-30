@@ -396,6 +396,11 @@ async fn handle(
         Job::Persist(PersistRequest::BankBook { account, book }) => {
             persist.send(Write::BankBook { account, book }).await?;
         }
+        Job::Persist(PersistRequest::DeleteBankBook { account, bank }) => {
+            persist
+                .send(Write::BankBookDelete { account, bank })
+                .await?;
+        }
         Job::Persist(PersistRequest::Flush) => persist.flush().await?,
         Job::Persist(PersistRequest::DeleteEvilPoints(a)) => {
             persist.send(Write::EvilPointsDelete(a)).await?;
